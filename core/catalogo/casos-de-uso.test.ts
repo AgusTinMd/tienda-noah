@@ -1,0 +1,270 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  listarCategorias,
+  listarProductos,
+  verificarDisponibilidad,
+  verMailClub,
+  verProducto,
+  type DependenciasCatalogo,
+} from "./casos-de-uso";
+import { categoriaDePrueba, productoDePrueba } from "./pruebas/fabricas";
+import { RepositorioCatalogoEnMemoria } from "./pruebas/repositorio-en-memoria";
+import type { Producto } from "./tipos";
+
+const AHORA = new Date("2026-12-10T12:00:00-03:00");
+
+let repositorio: RepositorioCatalogoEnMemoria;
+let deps: DependenciasCatalogo;
+
+beforeEach(() => {
+  repositorio = new RepositorioCatalogoEnMemoria();
+  deps = {
+    repositorio,
+    reloj: { ahora: () => AHORA },
+    configuracion: { diaCorteMailClub: async () => 20 },
+  };
+});
+
+function mailClub(mes: string, datos: Partial<Producto> = {}): Producto {
+  return productoDePrueba({
+    tipo: "mail_club",
+    slug: `mail-club-${mes}`,
+    formatoFisico: { precio: 9000, stock: null },
+    formatoDigital: { precio: 4000 },
+    edicionMailClub: { mes, tematica: "Bosque", textoBanner: "", imagenBanner: null },
+    ...datos,
+  });
+}
+
+describe("listarCategorias", () => {
+  it("devuelve solo las visibles, por orden", async () => {
+    repositorio.categorias = [
+      categoriaDePrueba({ slug: "pins", orden: 2 }),
+      categoriaDePrueba({ slug: "oculta", visible: false }),
+      categoriaDePrueba({ slug: "stickers", orden: 1 }),
+    ];
+    const categorias = await listarCategorias(deps);
+    expect(categorias.map((c) => c.slug)).toEqual(["stickers", "pins"]);
+  });
+});
+
+describe("listarProductos", () => {
+  it("no muestra productos ocultos, de categorías ocultas ni del mail club", async () => {
+    const oculta = categoriaDePrueba({ visible: false });
+    repositorio.productos = [
+      productoDePrueba({ slug: "visible", formatoFisico: { precio: 100, stock: 1 } }),
+      productoDePrueba({ slug: "oculto", visible: false }),
+      productoDePrueba({ slug: "en-categoria-oculta", categoria: oculta }),
+      mailClub("2026-12"),
+    ];
+    const productos = await listarProductos(deps);
+    expect(productos.map((p) => p.slug)).toEqual(["visible"]);
+  });
+
+  it("muestra los agotados, marcados como agotados", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "agotado", formatoFisico: { precio: 100, stock: 0 } }),
+    ];
+    const [producto] = await listarProductos(deps);
+    expect(producto.agotado).toBe(true);
+    expect(producto.disponibilidad.fisico).toEqual({ disponible: false, stock: 0 });
+    expect(producto.disponibilidad.digital).toBeNull();
+  });
+
+  it("filtra por categoría y por texto", async () => {
+    const stickers = categoriaDePrueba({ slug: "stickers" });
+    repositorio.productos = [
+      productoDePrueba({ slug: "gato", nombre: "Sticker gato", categoria: stickers }),
+      productoDePrueba({ slug: "perro", nombre: "Sticker perro", categoria: stickers }),
+      productoDePrueba({ slug: "pin-gato", nombre: "Pin gato" }),
+    ];
+    const resultado = await listarProductos(deps, { categoriaSlug: "stickers", texto: "gato" });
+    expect(resultado.map((p) => p.slug)).toEqual(["gato"]);
+  });
+
+  it("filtra por formato y por disponibles", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "solo-fisico", formatoFisico: { precio: 100, stock: 2 } }),
+      productoDePrueba({ slug: "con-digital", formatoDigital: { precio: 50 } }),
+      productoDePrueba({ slug: "agotado", formatoFisico: { precio: 100, stock: 0 } }),
+    ];
+    expect((await listarProductos(deps, { formato: "digital" })).map((p) => p.slug)).toEqual([
+      "con-digital",
+    ]);
+    expect(
+      (await listarProductos(deps, { soloDisponibles: true })).map((p) => p.slug).sort(),
+    ).toEqual(["con-digital", "solo-fisico"]);
+  });
+
+  it("por defecto ordena destacados primero, después por orden y nombre", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "b", nombre: "B", orden: 1 }),
+      productoDePrueba({ slug: "a", nombre: "A", orden: 1 }),
+      productoDePrueba({ slug: "primero", nombre: "Z", orden: 0 }),
+      productoDePrueba({ slug: "destacado", nombre: "Y", orden: 9, destacado: true }),
+    ];
+    const productos = await listarProductos(deps);
+    expect(productos.map((p) => p.slug)).toEqual(["destacado", "primero", "a", "b"]);
+  });
+
+  it("ordena por precio y por más nuevos", async () => {
+    repositorio.productos = [
+      productoDePrueba({
+        slug: "caro",
+        formatoFisico: { precio: 900, stock: 1 },
+        creadoEn: new Date("2026-11-01"),
+      }),
+      productoDePrueba({
+        slug: "barato",
+        formatoDigital: { precio: 100 },
+        creadoEn: new Date("2026-12-01"),
+      }),
+    ];
+    expect((await listarProductos(deps, { orden: "precio_asc" })).map((p) => p.slug)).toEqual([
+      "barato",
+      "caro",
+    ]);
+    expect((await listarProductos(deps, { orden: "precio_desc" })).map((p) => p.slug)).toEqual([
+      "caro",
+      "barato",
+    ]);
+    expect((await listarProductos(deps, { orden: "nuevos" })).map((p) => p.slug)).toEqual([
+      "barato",
+      "caro",
+    ]);
+  });
+
+  it("incluye el precio desde", async () => {
+    repositorio.productos = [
+      productoDePrueba({
+        formatoFisico: { precio: 900, stock: 1 },
+        formatoDigital: { precio: 300 },
+      }),
+    ];
+    const [producto] = await listarProductos(deps);
+    expect(producto.precioDesde).toBe(300);
+  });
+});
+
+describe("verProducto", () => {
+  it("devuelve un producto visible con su disponibilidad", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "pin", formatoFisico: { precio: 100, stock: 4 } }),
+    ];
+    const producto = await verProducto(deps, "pin");
+    expect(producto?.slug).toBe("pin");
+    expect(producto?.disponibilidad.fisico).toEqual({ disponible: true, stock: 4 });
+  });
+
+  it("devuelve null si no existe, está oculto o su categoría está oculta", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "oculto", visible: false }),
+      productoDePrueba({ slug: "cat-oculta", categoria: categoriaDePrueba({ visible: false }) }),
+    ];
+    expect(await verProducto(deps, "no-existe")).toBeNull();
+    expect(await verProducto(deps, "oculto")).toBeNull();
+    expect(await verProducto(deps, "cat-oculta")).toBeNull();
+  });
+
+  it("muestra una edición del mail club solo si es la vigente", async () => {
+    repositorio.productos = [mailClub("2026-11"), mailClub("2026-12")];
+    expect(await verProducto(deps, "mail-club-2026-12")).not.toBeNull();
+    expect(await verProducto(deps, "mail-club-2026-11")).toBeNull();
+  });
+});
+
+describe("verMailClub", () => {
+  it("devuelve la edición vigente, el mes de entrega y el día de corte", async () => {
+    repositorio.productos = [mailClub("2026-12")];
+    const resultado = await verMailClub(deps);
+    expect(resultado.mesEntrega).toBe("2026-12");
+    expect(resultado.diaCorte).toBe(20);
+    expect(resultado.edicion?.slug).toBe("mail-club-2026-12");
+    expect(resultado.edicion?.disponibilidad.fisico).toEqual({ disponible: true, stock: null });
+  });
+
+  it("sin edición cargada para el mes de entrega devuelve edicion null", async () => {
+    repositorio.productos = [mailClub("2026-11")];
+    const resultado = await verMailClub(deps);
+    expect(resultado.edicion).toBeNull();
+    expect(resultado.mesEntrega).toBe("2026-12");
+  });
+});
+
+describe("verificarDisponibilidad", () => {
+  it("devuelve las líneas con el precio actual cuando todo se puede vender", async () => {
+    repositorio.productos = [
+      productoDePrueba({
+        id: "p1",
+        formatoFisico: { precio: 1000, stock: 5 },
+        formatoDigital: { precio: 400 },
+      }),
+    ];
+    const resultado = await verificarDisponibilidad(deps, [
+      { productoId: "p1", formato: "fisico", cantidad: 2 },
+      { productoId: "p1", formato: "digital", cantidad: 1 },
+    ]);
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    expect(
+      resultado.lineas.map((l) => [l.producto.id, l.formato, l.cantidad, l.precioUnitario]),
+    ).toEqual([
+      ["p1", "fisico", 2, 1000],
+      ["p1", "digital", 1, 400],
+    ]);
+  });
+
+  it("suma las cantidades repetidas del mismo producto y formato antes de comparar con el stock", async () => {
+    repositorio.productos = [
+      productoDePrueba({ id: "p1", formatoFisico: { precio: 1, stock: 3 } }),
+    ];
+    const resultado = await verificarDisponibilidad(deps, [
+      { productoId: "p1", formato: "fisico", cantidad: 2 },
+      { productoId: "p1", formato: "fisico", cantidad: 2 },
+    ]);
+    expect(resultado).toEqual({
+      ok: false,
+      problemas: [{ productoId: "p1", formato: "fisico", motivo: "stock_insuficiente", stock: 3 }],
+    });
+  });
+
+  it("informa cada problema con su motivo", async () => {
+    repositorio.productos = [
+      productoDePrueba({ id: "agotado", formatoFisico: { precio: 1, stock: 0 } }),
+      productoDePrueba({ id: "oculto", visible: false, formatoFisico: { precio: 1, stock: 9 } }),
+      productoDePrueba({ id: "solo-digital", formatoDigital: { precio: 1 } }),
+      mailClub("2026-11", { id: "mail-club-viejo" }),
+    ];
+    const resultado = await verificarDisponibilidad(deps, [
+      { productoId: "agotado", formato: "fisico", cantidad: 1 },
+      { productoId: "oculto", formato: "fisico", cantidad: 1 },
+      { productoId: "solo-digital", formato: "fisico", cantidad: 1 },
+      { productoId: "no-existe", formato: "digital", cantidad: 1 },
+      { productoId: "mail-club-viejo", formato: "fisico", cantidad: 1 },
+    ]);
+    expect(resultado.ok).toBe(false);
+    if (resultado.ok) return;
+    expect(resultado.problemas.map((p) => [p.productoId, p.motivo])).toEqual([
+      ["agotado", "agotado"],
+      ["oculto", "no_disponible"],
+      ["solo-digital", "formato_inexistente"],
+      ["no-existe", "no_existe"],
+      ["mail-club-viejo", "no_disponible"],
+    ]);
+  });
+
+  it("rechaza cantidades que no son enteros positivos", async () => {
+    repositorio.productos = [productoDePrueba({ id: "p1", formatoDigital: { precio: 1 } })];
+    const resultado = await verificarDisponibilidad(deps, [
+      { productoId: "p1", formato: "digital", cantidad: 0 },
+    ]);
+    expect(resultado).toEqual({
+      ok: false,
+      problemas: [{ productoId: "p1", formato: "digital", motivo: "cantidad_invalida" }],
+    });
+  });
+
+  it("rechaza un pedido sin ítems", async () => {
+    expect(await verificarDisponibilidad(deps, [])).toEqual({ ok: false, problemas: [] });
+  });
+});
