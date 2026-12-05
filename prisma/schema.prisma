@@ -397,6 +397,8 @@ model ConfigTienda {
   emailAvisos        String   @default("")
   telefonoAvisos     String   @default("")
   diasDespacho       String[] @default([])
+  /// Día del mes hasta el cual una compra del mail club entra en la carta de ese mes.
+  diaCorteMailClub   Int      @default(20)
   actualizadoEn      DateTime @updatedAt
 
   @@map("config_tienda")
