@@ -155,7 +155,7 @@ Esta es la forma de los datos que usan **tanto el chat visual (datos de prueba) 
 - **Producto:** id, slug, nombre, descripción, categoría, imágenes (con orden), visible, destacado, orden, tipo (`normal` | `mail_club`), fechas.
   - **FormatoFisico** (opcional): precio, stock (entero; el mail club no tiene límite), peso o tamaño (para el envío).
   - **FormatoDigital** (opcional): precio, archivos (en el bucket privado).
-- **EdicionMailClub:** es un Producto de tipo `mail_club` con mes, temática, texto del banner, imagen del banner y un indicador de si es la edición activa (solo una a la vez).
+- **EdicionMailClub:** es un Producto de tipo `mail_club` con mes, temática, texto del banner, imagen del banner, fecha de corte (día 20 del mes, configurable) y un indicador de si es la edición activa (solo una a la vez). Tiene formato físico y digital, cada uno con su precio.
 - **ZonaEnvio:** id, nombre, provincias (y opcionalmente códigos postales), precio, plazo estimado.
 - **Pedido:**
   - id y número legible (por ejemplo `NS-0001`).
@@ -171,7 +171,7 @@ Esta es la forma de los datos que usan **tanto el chat visual (datos de prueba) 
 - **Suscriptor:** email, estado (`pendiente` | `confirmado` | `baja`), tokens, id en Resend.
 - **Newsletter:** asunto, contenido (bloques), estado (`borrador` | `programado` | `enviado`), fecha.
 - **SuscripcionPush:** usuario admin, endpoint, claves.
-- **ConfigTienda** (editable por Noah): alias, CBU y titular de la cuenta para transferencias, email y teléfono para avisos, días de despacho.
+- **ConfigTienda** (editable por Noah): alias, CBU y titular de la cuenta para transferencias, email y teléfono para avisos, días de despacho, día de corte del mail club (20).
 
 ### Estados del pedido
 
@@ -231,7 +231,10 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 ### 7.6 Mail club
 - Es un producto de tipo `mail_club` con stock ilimitado. Solo una edición activa a la vez, que se muestra en el banner de la portada.
 - Noah crea la edición del mes desde el panel.
-- **Pendiente de Noah:** fecha de corte, día de despacho, temática anunciada o sorpresa, y si hay versión digital. El modelo admite formato digital por si dice que sí.
+- **Fecha de corte: día 20** (respuesta de Noah). Lo que se compra hasta el 20 entra en la carta de ese mes; lo que se compra después, en la del mes siguiente. El día de corte se guarda en `ConfigTienda` para poder cambiarlo.
+- **Al pasar el corte (criterio propio):** la edición del mes se cierra sola. Si Noah ya cargó la del mes siguiente, esa pasa a ser la activa y se muestra en el banner. Si no la cargó, el banner muestra "La próxima edición abre pronto" con la suscripción al newsletter. El banner y la ficha muestran "Comprá hasta el 20 para recibir la carta de [mes]".
+- **Versión física y digital** (respuesta de Noah), igual que los demás productos, cada una con su precio.
+- **Pendiente de Noah:** día de despacho (lo está averiguando), si la temática se anuncia o es sorpresa, y cuándo se entrega la versión digital (al comprar o el día del despacho).
 
 ### 7.7 Newsletter
 - **Alta:** formulario → email de confirmación (doble opt-in) → `confirmado` → se sincroniza con la audiencia de Resend.
@@ -311,7 +314,7 @@ El rol `desarrollador` además ve integraciones y módulos. Los colores y textos
 ## 12. Pendientes
 
 - **De Noah:**
-  - Mail club: fecha de corte, día de despacho, temática anunciada o sorpresa, versión digital.
+  - Mail club: día de despacho, temática anunciada o sorpresa, y cuándo se entrega la versión digital.
   - Si puede abrir cuenta en Andreani con DNI.
 - **De ustedes:** nombre de dominio y hosting de producción (antes de abrir).
 - **Textos legales:** términos y condiciones, política de privacidad, política de cambios y devoluciones (brief 6.3). Hacen falta antes de abrir.
