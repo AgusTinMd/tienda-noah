@@ -1,0 +1,110 @@
+/**
+ * Datos de ejemplo para la base de desarrollo. Son genéricos: los productos reales los carga
+ * la dueña desde el panel. Se puede correr varias veces (usa upsert).
+ *   npx prisma db seed
+ */
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../generated/prisma/client";
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL }),
+});
+
+async function main() {
+  await prisma.configTienda.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+
+  const categorias = [
+    { slug: "stickers", nombre: "Stickers", orden: 1 },
+    { slug: "pins", nombre: "Pins", orden: 2 },
+    { slug: "llaveros", nombre: "Llaveros", orden: 3 },
+    { slug: "prints", nombre: "Prints", orden: 4 },
+  ];
+  for (const c of categorias) {
+    await prisma.categoria.upsert({ where: { slug: c.slug }, update: {}, create: c });
+  }
+
+  const productos = [
+    {
+      slug: "sticker-ejemplo",
+      nombre: "Sticker de ejemplo",
+      categoria: "stickers",
+      fisico: { precio: 150000, stock: 20 },
+      digital: { precio: 80000 },
+    },
+    {
+      slug: "pin-ejemplo",
+      nombre: "Pin de ejemplo",
+      categoria: "pins",
+      fisico: { precio: 450000, stock: 0 },
+    },
+    {
+      slug: "print-ejemplo",
+      nombre: "Print de ejemplo",
+      categoria: "prints",
+      fisico: { precio: 600000, stock: 5 },
+      digital: { precio: 250000 },
+    },
+  ];
+  for (const p of productos) {
+    await prisma.producto.upsert({
+      where: { slug: p.slug },
+      update: {},
+      create: {
+        slug: p.slug,
+        nombre: p.nombre,
+        descripcion: "Producto de prueba para desarrollo.",
+        categoria: { connect: { slug: p.categoria } },
+        formatoFisico: { create: p.fisico },
+        ...(p.digital ? { formatoDigital: { create: p.digital } } : {}),
+      },
+    });
+  }
+
+  await prisma.producto.upsert({
+    where: { slug: "mail-club-ejemplo" },
+    update: {},
+    create: {
+      slug: "mail-club-ejemplo",
+      nombre: "Mail club de ejemplo",
+      tipo: "mail_club",
+      formatoFisico: { create: { precio: 900000, stock: null } },
+      edicionMailClub: {
+        create: {
+          mes: "2026-12",
+          tematica: "Ejemplo",
+          textoBanner: "Edición de prueba",
+          activa: true,
+        },
+      },
+    },
+  });
+
+  const zonas = [
+    {
+      nombre: "Tucumán",
+      provincias: ["Tucumán"],
+      precio: 300000,
+      plazoEstimado: "2 a 4 días hábiles",
+      orden: 1,
+    },
+    {
+      nombre: "Resto del país",
+      provincias: [],
+      precio: 650000,
+      plazoEstimado: "4 a 8 días hábiles",
+      orden: 2,
+    },
+  ];
+  if ((await prisma.zonaEnvio.count()) === 0) {
+    await prisma.zonaEnvio.createMany({ data: zonas });
+  }
+}
+
+main()
+  .then(() => console.log("Seed listo."))
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
