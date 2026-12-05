@@ -26,3 +26,19 @@ npm run lint           # ESLint (incluye las reglas de dependencias de core/)
 npm run typecheck      # TypeScript
 npm run format         # Prettier
 ```
+
+## Base de datos
+
+Supabase Postgres + Prisma 7 (`prisma/schema.prisma`, configuración en `prisma.config.ts`).
+El cliente se genera en `generated/prisma` (fuera de git) con `npm install` o `npx prisma generate`,
+y la app lo usa desde `infra/prisma/cliente.ts`.
+
+```bash
+npm run db:migrate   # crea y aplica migraciones en desarrollo
+npm run db:deploy    # aplica migraciones pendientes (producción)
+npm run db:seed      # carga datos de ejemplo
+npm run db:studio    # explorador de datos
+```
+
+- Todas las tablas tienen RLS activo y sin políticas: la Data API de Supabase no ve nada; la app entra solo por Prisma.
+- Reglas que Prisma no expresa (una sola edición de mail club activa, stock y montos no negativos, puntaje 1 a 5) están como SQL en la migración inicial.
