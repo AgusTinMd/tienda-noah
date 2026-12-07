@@ -21,7 +21,8 @@ Requiere Node 24.
 npm install
 cp .env.example .env   # y completar valores
 npm run dev            # http://localhost:3000
-npm test               # tests (Vitest)
+npm test               # tests de core (Vitest, sin base)
+npm run test:integracion  # tests de infra/ contra el esquema `pruebas` de la base
 npm run lint           # ESLint (incluye las reglas de dependencias de core/)
 npm run typecheck      # TypeScript
 npm run format         # Prettier
@@ -42,3 +43,26 @@ npm run db:studio    # explorador de datos
 
 - Todas las tablas tienen RLS activo y sin políticas: la Data API de Supabase no ve nada; la app entra solo por Prisma.
 - Reglas que Prisma no expresa (stock y montos no negativos, puntaje 1 a 5, día de corte del mail club entre 1 y 28) están como CHECK en SQL dentro de las migraciones.
+
+## Leer el catálogo desde las pantallas
+
+Del lado del servidor (Server Components o Server Actions):
+
+```ts
+import { catalogo } from "@/infra/catalogo";
+
+const categorias = await catalogo.listarCategorias();
+const productos = await catalogo.listarProductos({
+  categoriaSlug: "stickers",
+  orden: "precio_asc",
+});
+const producto = await catalogo.verProducto("sticker-ejemplo"); // null si no se puede mostrar
+const mailClub = await catalogo.verMailClub(); // edición a la venta, mes de entrega y día de corte
+```
+
+Los precios vienen en centavos. Cada producto trae `disponibilidad`, `agotado` y `precioDesde`.
+
+## Tests de integración
+
+`npm run test:integracion` aplica las migraciones a un esquema aparte (`pruebas`) de la base
+de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de cada test y nunca tocan `public`.
