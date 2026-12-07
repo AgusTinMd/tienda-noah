@@ -96,7 +96,8 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/toda
 
 - **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).
 - **Vencimiento perezoso:** antes de leer el catálogo (como mucho una vez por minuto) y siempre antes de crear un pedido, se vencen las reservas. Así el stock de un pedido de Mercado Pago sin pagar vuelve a la venta a los 30 minutos aunque el cron no haya corrido.
-- **Recordatorio de transferencia:** sale a partir de las **12 h** sin comprobante (`PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`). Con el cron diario llega entre las 12 y las 36 h, siempre antes de la cancelación de las 48 h. Con el despliegue se suma Supabase Cron (pg_cron + pg_net) cada 15 minutos y el umbral vuelve a 24 h.
+- **Supabase Cron** (pg_cron + pg_net): `/api/cron/todas` cada 15 minutos desde la base, con `CRON_SECRET` guardado en Supabase Vault. Se programa con `npm run cron:programar -- https://<dominio>` (ver [Despliegue](#despliegue-en-vercel)); `npm run cron:programar -- --quitar` lo saca. El código está en `infra/cron/programar-supabase.ts`: el secreto sale del `.env` local y nunca entra al repo.
+- **Recordatorio de transferencia:** sale a partir de las **12 h** sin comprobante (`PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`). Con el cron diario llega entre las 12 y las 36 h, siempre antes de la cancelación de las 48 h. Cuando Supabase Cron esté corriendo, el umbral vuelve a 24 h.
 - Los avisos a clientes pasan por el puerto `NotificadorClientes`. Por ahora la implementación solo registra en el log (sin datos personales), hasta integrar Resend.
 
 ## Imágenes y archivos (Supabase Storage)
@@ -115,3 +116,48 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/toda
 
 `npm run test:integracion` aplica las migraciones a un esquema aparte (`pruebas`) de la base
 de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de cada test y nunca tocan `public`.
+
+## Variables de entorno
+
+| Variable       | Dónde                         | Para qué                                                                                        |
+| -------------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`) |
+| `DIRECT_URL`   | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                |
+| `SUPABASE_URL` | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                    |
+| `CRON_SECRET`  | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)      |
+| `DB_POOL_MAX`  | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                         |
+
+## Despliegue en Vercel
+
+Previsualización para desarrollo y demos, plan Hobby. El build no necesita la base ni secretos
+(el cliente de Prisma se crea en el primer uso) y **no aplica migraciones**.
+
+- Región de las funciones: `gru1` (São Paulo, al lado de la base en `sa-east-1`), fijada en `vercel.json`.
+- La app se conecta por el pooler en modo transacción (6543): es el que corresponde para funciones serverless, que abren y cierran conexiones todo el tiempo. Cada instancia usa como mucho `DB_POOL_MAX` conexiones.
+- Vercel Cron solo corre en el despliegue de producción, y los despliegues de previsualización tienen protección de acceso. Por eso, mientras esto sea solo para demos, la **rama de producción de Vercel es `DEV`**: su URL fija es la que llama Supabase Cron.
+
+### Pasos (los hace Agustín, una sola vez)
+
+1. En Vercel: **Add New → Project** e importar el repo de GitHub. Framework: Next.js (lo detecta solo). No hace falta tocar el comando de build ni el de instalación.
+2. **Settings → Environments → Production → Branch Tracking** (en la interfaz vieja, **Settings → Git → Production Branch**): rama `DEV`.
+3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL` y `CRON_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
+4. Redeploy de `DEV` para que tome las variables.
+5. Pasar la URL de producción (`https://<proyecto>.vercel.app`) para programar Supabase Cron.
+
+### Cada vez que haya migraciones nuevas
+
+Antes de mergear a `DEV` un PR con migraciones, aplicarlas desde una máquina con el `.env`:
+
+```bash
+npm run db:deploy
+```
+
+### Programar Supabase Cron (una vez, con la URL)
+
+```bash
+npm run cron:programar -- https://<proyecto>.vercel.app
+```
+
+Activa pg_cron y pg_net, guarda `CRON_SECRET` en Vault y programa el trabajo `tienda-cron-todas`
+cada 15 minutos. Se puede volver a correr (por ejemplo si cambia la URL o el secreto).
+Las respuestas quedan unas horas en `net._http_response` para revisar errores.
