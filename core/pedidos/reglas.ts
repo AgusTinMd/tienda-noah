@@ -6,10 +6,10 @@ export const PLAZOS = {
   reservaTransferenciaMs: 48 * 60 * 60 * 1000,
   /**
    * Transferencia sin comprobante: recordatorio al cliente a partir de este tiempo.
-   * 12 h mientras el cron corre una vez por día (06:00): el aviso sale entre las 12 y las 36 h,
-   * siempre antes de la cancelación de las 48 h. Con un cron cada 15 minutos vuelve a 24 h.
+   * Supabase Cron corre cada 15 minutos, así que el aviso sale a las 24 h (más 15 minutos como
+   * mucho), con otras 24 h por delante antes de la cancelación de las 48 h.
    */
-  recordatorioTransferenciaMs: 12 * 60 * 60 * 1000,
+  recordatorioTransferenciaMs: 24 * 60 * 60 * 1000,
   /** Despachado: se marca entregado solo después de este tiempo. */
   entregaAutomaticaMs: 15 * 24 * 60 * 60 * 1000,
 } as const;
