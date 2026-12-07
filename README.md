@@ -96,7 +96,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/toda
 
 - **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).
 - **Vencimiento perezoso:** antes de leer el catálogo (como mucho una vez por minuto) y siempre antes de crear un pedido, se vencen las reservas. Así el stock de un pedido de Mercado Pago sin pagar vuelve a la venta a los 30 minutos aunque el cron no haya corrido.
-- **Recordatorio de 24 h:** con el cron diario sale entre las 24 y las 48 h. Para que salga a tiempo se puede apuntar un cron externo gratuito (por ejemplo cron-job.org, cada 15 minutos) a `/api/cron/todas` con el mismo encabezado.
+- **Recordatorio de transferencia:** sale a partir de las **12 h** sin comprobante (`PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`). Con el cron diario llega entre las 12 y las 36 h, siempre antes de la cancelación de las 48 h. Con el despliegue se suma Supabase Cron (pg_cron + pg_net) cada 15 minutos y el umbral vuelve a 24 h.
 - Los avisos a clientes pasan por el puerto `NotificadorClientes`. Por ahora la implementación solo registra en el log (sin datos personales), hasta integrar Resend.
 
 ## Imágenes y archivos (Supabase Storage)
