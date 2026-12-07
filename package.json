@@ -17,7 +17,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "test:integracion": "vitest run --config vitest.integracion.config.mts"
+    "test:integracion": "vitest run --config vitest.integracion.config.mts",
+    "storage:preparar": "tsx infra/storage/preparar-buckets.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

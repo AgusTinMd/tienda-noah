@@ -137,7 +137,7 @@ tienda-noah/
 | Uso | Servicio |
 |---|---|
 | Base de datos | Supabase Postgres + Prisma |
-| Archivos | Supabase Storage. Bucket público: imágenes. Bucket privado: archivos digitales y comprobantes |
+| Archivos | Supabase Storage. Bucket público `imagenes`: fotos y banners, por URL pública que arma el backend. Bucket privado `privado`: archivos digitales y comprobantes, solo con links firmados. El redimensionado lo hace `next/image`, porque las transformaciones de Supabase no están en el plan gratis |
 | Login | Auth.js: credenciales con hash de contraseña, y Google |
 | Pagos | Mercado Pago Checkout Pro + webhook |
 | Emails | Resend: transaccionales, newsletter y audiencias |
