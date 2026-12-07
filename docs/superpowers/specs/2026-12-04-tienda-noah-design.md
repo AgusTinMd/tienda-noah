@@ -155,7 +155,7 @@ Esta es la forma de los datos que usan **tanto el chat visual (datos de prueba) 
 - **Producto:** id, slug, nombre, descripción, categoría, imágenes (con orden), visible, destacado, orden, tipo (`normal` | `mail_club`), fechas.
   - **FormatoFisico** (opcional): precio, stock (entero; el mail club no tiene límite), peso o tamaño (para el envío).
   - **FormatoDigital** (opcional): precio, archivos (en el bucket privado).
-- **EdicionMailClub:** es un Producto de tipo `mail_club` con mes, temática, texto del banner, imagen del banner, fecha de corte (día 20 del mes, configurable) y un indicador de si es la edición activa (solo una a la vez). Tiene formato físico y digital, cada uno con su precio.
+- **EdicionMailClub:** es un Producto de tipo `mail_club` con mes, temática, texto del banner, imagen del banner, fecha de corte (día 20 del mes, configurable) y un indicador `activa`, que significa **publicada** (decisión de Agustín). Una edición sale a la venta solo si está publicada **y** le corresponde por fecha según el día de corte. Puede haber varias publicadas a la vez: así Noah carga la edición del mes siguiente con tiempo y la deja oculta hasta que esté lista. Tiene formato físico y digital, cada uno con su precio.
 - **ZonaEnvio:** id, nombre, provincias (y opcionalmente códigos postales), precio, plazo estimado.
 - **Pedido:**
   - id y número legible (por ejemplo `NS-0001`).
@@ -229,10 +229,10 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 - Se generan cada vez que el cliente entra a la cuenta o al link del pedido, y también se mandan por email.
 
 ### 7.6 Mail club
-- Es un producto de tipo `mail_club` con stock ilimitado. Solo una edición activa a la vez, que se muestra en el banner de la portada.
+- Es un producto de tipo `mail_club` con stock ilimitado. Se vende como mucho una edición a la vez: la publicada que corresponde por fecha, que se muestra en el banner de la portada.
 - Noah crea la edición del mes desde el panel.
 - **Fecha de corte: día 20** (respuesta de Noah). Lo que se compra hasta el 20 entra en la carta de ese mes; lo que se compra después, en la del mes siguiente. El día de corte se guarda en `ConfigTienda` para poder cambiarlo.
-- **Al pasar el corte (criterio propio):** la edición del mes se cierra sola. Si Noah ya cargó la del mes siguiente, esa pasa a ser la activa y se muestra en el banner. Si no la cargó, el banner muestra "La próxima edición abre pronto" con la suscripción al newsletter. El banner y la ficha muestran "Comprá hasta el 20 para recibir la carta de [mes]".
+- **Al pasar el corte (criterio propio):** la edición del mes se cierra sola. Si Noah ya publicó la del mes siguiente, esa pasa a estar a la venta y se muestra en el banner. Si no la cargó o no la publicó, el banner muestra "La próxima edición abre pronto" con la suscripción al newsletter. El banner y la ficha muestran "Comprá hasta el 20 para recibir la carta de [mes]".
 - **Versión física y digital** (respuesta de Noah), igual que los demás productos, cada una con su precio.
 - **Pendiente de Noah:** día de despacho (lo está averiguando), si la temática se anuncia o es sorpresa, y cuándo se entrega la versión digital (al comprar o el día del despacho).
 
@@ -260,7 +260,7 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
   - Acciones: confirmar o rechazar transferencia, despachar con número de seguimiento, marcar entregado, cancelar.
 - **Productos:** alta, edición, fotos (arrastrar para ordenar), formatos, precio, stock, visible, destacado y orden.
 - **Categorías.**
-- **Mail club:** edición activa y banner.
+- **Mail club:** ediciones (cargar, publicar u ocultar) y banner.
 - **Envíos:** tabla de zonas.
 - **Newsletter:** suscriptores, envíos y programados.
 - **Reseñas:** aprobar o rechazar.

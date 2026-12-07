@@ -7,7 +7,7 @@ function edicion(mes: string, datos: Partial<Producto> = {}): Producto {
   return productoDePrueba({
     tipo: "mail_club",
     formatoFisico: { precio: 9000, stock: null },
-    edicionMailClub: { mes, tematica: "", textoBanner: "", imagenBanner: null },
+    edicionMailClub: { mes, tematica: "", textoBanner: "", imagenBanner: null, activa: true },
     ...datos,
   });
 }
@@ -48,6 +48,40 @@ describe("edicionVigente", () => {
   it("es null si la edición del mes de entrega todavía no está cargada", () => {
     const vigente = edicionVigente([edicion("2026-12")], new Date("2026-12-25T12:00:00-03:00"), 20);
     expect(vigente).toBeNull();
+  });
+
+  it("solo vende la edición del mes si está publicada (activa)", () => {
+    const vigente = edicionVigente(
+      [
+        edicion("2026-12", {
+          edicionMailClub: {
+            mes: "2026-12",
+            tematica: "",
+            textoBanner: "",
+            imagenBanner: null,
+            activa: false,
+          },
+        }),
+      ],
+      new Date("2026-12-10T12:00:00-03:00"),
+      20,
+    );
+    expect(vigente).toBeNull();
+  });
+
+  it("si la del mes siguiente está publicada pero no le toca por fecha, no se vende", () => {
+    const vigente = edicionVigente([edicion("2027-01")], new Date("2026-12-10T12:00:00-03:00"), 20);
+    expect(vigente).toBeNull();
+  });
+
+  it("pueden estar publicadas la actual y la siguiente a la vez", () => {
+    const ediciones = [edicion("2026-12"), edicion("2027-01")];
+    expect(
+      edicionVigente(ediciones, new Date("2026-12-10T12:00:00-03:00"), 20)?.edicionMailClub?.mes,
+    ).toBe("2026-12");
+    expect(
+      edicionVigente(ediciones, new Date("2026-12-21T12:00:00-03:00"), 20)?.edicionMailClub?.mes,
+    ).toBe("2027-01");
   });
 
   it("ignora ediciones ocultas", () => {
