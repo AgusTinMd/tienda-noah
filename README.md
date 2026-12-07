@@ -41,4 +41,4 @@ npm run db:studio    # explorador de datos
 ```
 
 - Todas las tablas tienen RLS activo y sin políticas: la Data API de Supabase no ve nada; la app entra solo por Prisma.
-- Reglas que Prisma no expresa (una sola edición de mail club activa, stock y montos no negativos, puntaje 1 a 5) están como SQL en la migración inicial.
+- Reglas que Prisma no expresa (stock y montos no negativos, puntaje 1 a 5, día de corte del mail club entre 1 y 28) están como CHECK en SQL dentro de las migraciones.

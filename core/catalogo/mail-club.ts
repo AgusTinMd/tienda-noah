@@ -12,8 +12,9 @@ export function mesDeEntrega(ahora: Date, diaCorte: number): Mes {
 }
 
 /**
- * La edición que se puede comprar ahora: la del mes de entrega, si está cargada y visible.
- * Al pasar el corte, la edición del mes se cierra sola y queda vigente la del mes siguiente.
+ * La edición que se puede comprar ahora: la del mes de entrega, si está publicada (`activa`)
+ * y visible. Al pasar el corte, la edición del mes se cierra sola y queda vigente la del mes
+ * siguiente, si ya está publicada; si no, no hay edición a la venta ("La próxima edición abre pronto").
  */
 export function edicionVigente(
   ediciones: readonly Producto[],
@@ -24,7 +25,10 @@ export function edicionVigente(
   return (
     ediciones.find(
       (producto) =>
-        producto.tipo === "mail_club" && producto.visible && producto.edicionMailClub?.mes === mes,
+        producto.tipo === "mail_club" &&
+        producto.visible &&
+        producto.edicionMailClub?.activa === true &&
+        producto.edicionMailClub.mes === mes,
     ) ?? null
   );
 }

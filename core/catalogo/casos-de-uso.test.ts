@@ -31,7 +31,13 @@ function mailClub(mes: string, datos: Partial<Producto> = {}): Producto {
     slug: `mail-club-${mes}`,
     formatoFisico: { precio: 9000, stock: null },
     formatoDigital: { precio: 4000 },
-    edicionMailClub: { mes, tematica: "Bosque", textoBanner: "", imagenBanner: null },
+    edicionMailClub: {
+      mes,
+      tematica: "Bosque",
+      textoBanner: "",
+      imagenBanner: null,
+      activa: true,
+    },
     ...datos,
   });
 }
@@ -181,6 +187,14 @@ describe("verMailClub", () => {
     expect(resultado.diaCorte).toBe(20);
     expect(resultado.edicion?.slug).toBe("mail-club-2026-12");
     expect(resultado.edicion?.disponibilidad.fisico).toEqual({ disponible: true, stock: null });
+  });
+
+  it("si la edición del mes no está publicada devuelve edicion null", async () => {
+    const borrador = mailClub("2026-12");
+    borrador.edicionMailClub!.activa = false;
+    repositorio.productos = [borrador];
+    expect((await verMailClub(deps)).edicion).toBeNull();
+    expect(await verProducto(deps, "mail-club-2026-12")).toBeNull();
   });
 
   it("sin edición cargada para el mes de entrega devuelve edicion null", async () => {
