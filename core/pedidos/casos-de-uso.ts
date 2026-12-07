@@ -5,6 +5,7 @@ import {
   type ProblemaDisponibilidad,
 } from "../catalogo/casos-de-uso";
 import { multiplicar, sumar } from "../compartido/dinero";
+import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
 import type { CotizadorEnvio } from "../envios/puertos";
 import type { Reloj } from "../puertos/reloj";
 import { estaPago, puedeTransicionar } from "./estados";
@@ -103,7 +104,8 @@ export interface DatosPedido {
 
 export type ResultadoCreacion =
   | { ok: true; pedido: Pedido }
-  | { ok: false; error: "comprador_invalido" | "falta_direccion" | "sin_envio" }
+  | { ok: false; error: "comprador_invalido" | "falta_direccion" }
+  | { ok: false; error: "sin_envio"; mensaje: string }
   | { ok: false; error: "items_no_disponibles"; problemas: ProblemaDisponibilidad[] }
   | { ok: false; error: "sin_stock"; productoIds: string[] };
 
@@ -153,7 +155,7 @@ export async function crearPedido(
       provincia: direccion.provincia,
       codigoPostal: direccion.codigoPostal,
     });
-    if (!cotizacion) return { ok: false, error: "sin_envio" };
+    if (!cotizacion) return { ok: false, error: "sin_envio", mensaje: MENSAJE_SIN_ENVIO };
     costoEnvio = cotizacion.costo;
     zonaEnvioId = cotizacion.zonaEnvioId;
   }

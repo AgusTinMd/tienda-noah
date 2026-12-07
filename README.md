@@ -63,6 +63,28 @@ const mailClub = await catalogo.verMailClub(); // edición a la venta, mes de en
 Los precios vienen en centavos. Cada producto trae `disponibilidad`, `agotado` y `precioDesde`.
 Las imágenes vienen como `{ url, alt, orden }` y el banner del mail club como `urlBanner`, listos para `<Image>` de `next/image`.
 
+## Envíos y checkout
+
+```ts
+import { checkout, PROVINCIAS } from "@/infra/checkout";
+
+// En el checkout, antes de crear el pedido:
+const envio = await checkout.cotizarEnvio(["fisico", "digital"], { provincia, codigoPostal });
+// Solo digitales → { ok: true, requiereEnvio: false, costo: 0 }
+// Sin zona → { ok: false, error: "sin_envio", mensaje } (el checkout no puede seguir)
+
+// Al confirmar (vuelve a cotizar y guarda costo y zona en el pedido):
+const resultado = await checkout.crearPedido(datos);
+```
+
+Reglas de la tabla de zonas (`core/envios/zonas.ts`):
+
+- Un solo precio por pedido, el de la zona.
+- Solo cuentan las zonas activas.
+- El código postal (4 dígitos o CPA) gana sobre la provincia. Si dos zonas empatan, gana la de menor `orden`.
+- Una zona sin provincias ni códigos no cubre nada (no hay comodín): "Resto del país" lista sus provincias.
+- La provincia se compara sin tildes ni mayúsculas, y reconoce "CABA", "Capital Federal" y "Provincia de Buenos Aires". `PROVINCIAS` tiene las 24 jurisdicciones para el selector.
+
 ## Imágenes y archivos (Supabase Storage)
 
 | Bucket     | Acceso                                     | Qué guarda                                         |

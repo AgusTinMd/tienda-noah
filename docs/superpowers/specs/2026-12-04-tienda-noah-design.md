@@ -156,7 +156,7 @@ Esta es la forma de los datos que usan **tanto el chat visual (datos de prueba) 
   - **FormatoFisico** (opcional): precio, stock (entero; el mail club no tiene límite), peso o tamaño (para el envío).
   - **FormatoDigital** (opcional): precio, archivos (en el bucket privado).
 - **EdicionMailClub:** es un Producto de tipo `mail_club` con mes, temática, texto del banner, imagen del banner, fecha de corte (día 20 del mes, configurable) y un indicador `activa`, que significa **publicada** (decisión de Agustín). Una edición sale a la venta solo si está publicada **y** le corresponde por fecha según el día de corte. Puede haber varias publicadas a la vez: así Noah carga la edición del mes siguiente con tiempo y la deja oculta hasta que esté lista. Tiene formato físico y digital, cada uno con su precio.
-- **ZonaEnvio:** id, nombre, provincias (y opcionalmente códigos postales), precio, plazo estimado.
+- **ZonaEnvio:** id, nombre, provincias (y opcionalmente códigos postales), precio, plazo estimado, activa y orden. Solo cotizan las zonas activas. El código postal gana sobre la provincia, y si dos zonas empatan gana la de menor orden. Una zona sin provincias ni códigos no cubre nada (no hay comodín) **(criterio propio)**.
 - **Pedido:**
   - id y número legible (por ejemplo `NS-0001`).
   - Usuario (opcional), email y nombre del comprador, teléfono, dirección (si hay físicos).

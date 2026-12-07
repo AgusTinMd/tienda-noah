@@ -17,6 +17,7 @@ import {
   type DatosPedido,
   type DependenciasPedidos,
 } from "./casos-de-uso";
+import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
 import { RepositorioPedidosEnMemoria } from "./pruebas/repositorio-en-memoria";
 import type { Pedido } from "./tipos";
 
@@ -56,7 +57,9 @@ beforeEach(() => {
     },
     cotizador: {
       cotizar: async ({ provincia }) =>
-        provincia === "Tucumán" ? { zonaEnvioId: "zona-tuc", costo: 2500 } : null,
+        provincia === "Tucumán"
+          ? { zonaEnvioId: "zona-tuc", costo: 2500, nombreZona: "Tucumán", plazoEstimado: "" }
+          : null,
     },
     tokens: { token: () => `token-${++token}` },
   };
@@ -172,7 +175,7 @@ describe("crearPedido", () => {
       deps,
       datos({ direccion: { ...direccion, provincia: "Tierra del Fuego" } }),
     );
-    expect(resultado).toEqual({ ok: false, error: "sin_envio" });
+    expect(resultado).toEqual({ ok: false, error: "sin_envio", mensaje: MENSAJE_SIN_ENVIO });
   });
 
   it("valida el email y el nombre del comprador", async () => {
