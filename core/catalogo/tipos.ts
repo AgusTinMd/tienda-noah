@@ -33,6 +33,11 @@ export interface EdicionMailClub {
   tematica: string;
   textoBanner: string;
   imagenBanner: string | null;
+  /**
+   * Publicada: la dueña la dejó lista para vender. Se vende solo si además le corresponde por
+   * fecha (ver `edicionVigente`). Puede haber varias publicadas a la vez (la actual y la siguiente).
+   */
+  activa: boolean;
 }
 
 export interface Producto {

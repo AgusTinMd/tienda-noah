@@ -172,8 +172,7 @@ model ArchivoDigital {
   @@map("archivos_digitales")
 }
 
-/// Datos propios de un producto de tipo mail_club. Solo una edición activa a la vez
-/// (índice único parcial creado en la migración inicial).
+/// Datos propios de un producto de tipo mail_club.
 model EdicionMailClub {
   id           String   @id @default(cuid())
   productoId   String   @unique
@@ -182,6 +181,8 @@ model EdicionMailClub {
   tematica     String   @default("")
   textoBanner  String   @default("")
   imagenBanner String?
+  /// Publicada: lista para la venta. Se vende solo si además le corresponde por fecha
+  /// (día de corte). Pueden estar publicadas varias a la vez (la actual y la siguiente).
   activa       Boolean  @default(false)
   producto     Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
 
