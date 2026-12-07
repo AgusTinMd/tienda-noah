@@ -61,6 +61,19 @@ const mailClub = await catalogo.verMailClub(); // edición a la venta, mes de en
 ```
 
 Los precios vienen en centavos. Cada producto trae `disponibilidad`, `agotado` y `precioDesde`.
+Las imágenes vienen como `{ url, alt, orden }` y el banner del mail club como `urlBanner`, listos para `<Image>` de `next/image`.
+
+## Imágenes y archivos (Supabase Storage)
+
+| Bucket     | Acceso                                     | Qué guarda                                         |
+| ---------- | ------------------------------------------ | -------------------------------------------------- |
+| `imagenes` | Público (por URL)                          | Fotos de productos y banners del mail club         |
+| `privado`  | Privado (links firmados desde el servidor) | Archivos digitales y comprobantes de transferencia |
+
+- `npm run storage:preparar` crea o actualiza los buckets (usa `DIRECT_URL`, no necesita claves de Supabase).
+- No hay políticas sobre `storage.objects`: desde el navegador nadie lista ni sube archivos.
+- Las URLs públicas se arman en `infra/storage/urls.ts` con `SUPABASE_URL`.
+- El redimensionado lo hace `next/image` (`remotePatterns` en `next.config.ts`, solo para el bucket `imagenes`): las transformaciones de imagen de Supabase no están en el plan gratis.
 
 ## Tests de integración
 
