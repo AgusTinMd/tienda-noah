@@ -199,6 +199,9 @@ model ZonaEnvio {
   codigosPostales String[] @default([])
   precio          Int
   plazoEstimado   String   @default("")
+  /// Las zonas inactivas no se usan para cotizar.
+  activa          Boolean  @default(true)
+  /// Desempate cuando una dirección cae en dos zonas: gana la de menor orden.
   orden           Int      @default(0)
   pedidos         Pedido[]
 

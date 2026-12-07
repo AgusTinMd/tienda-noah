@@ -8,12 +8,8 @@ import {
   type FiltrosProductos,
   type MailClubActual,
 } from "@/core/catalogo/casos-de-uso";
+import { crearDependencias } from "./dependencias";
 import { prisma } from "./prisma/cliente";
-import {
-  ConfiguracionCatalogoPrisma,
-  RepositorioCatalogoPrisma,
-} from "./prisma/repositorio-catalogo";
-import { relojDelSistema } from "./sistema";
 import { conUrlsPublicas, type ProductoParaMostrar } from "./storage/urls";
 
 export type { FiltrosProductos, OrdenProductos } from "@/core/catalogo/casos-de-uso";
@@ -26,11 +22,7 @@ export type MailClubParaMostrar = Omit<MailClubActual, "edicion"> & {
 
 /** Casos de uso de catálogo armados con Prisma. Se usa solo del lado del servidor. */
 export function dependenciasCatalogo(): DependenciasCatalogo {
-  return {
-    repositorio: new RepositorioCatalogoPrisma(prisma),
-    configuracion: new ConfiguracionCatalogoPrisma(prisma),
-    reloj: relojDelSistema,
-  };
+  return crearDependencias(prisma).catalogo;
 }
 
 /** URL del proyecto de Supabase (no es secreta: es la base de las URLs públicas). */

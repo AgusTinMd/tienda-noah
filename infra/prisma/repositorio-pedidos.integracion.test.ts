@@ -246,7 +246,14 @@ describe("casos de uso de core sobre Prisma", () => {
       repositorio,
       reloj,
       tokens: { token: () => `token-${++tokens}` },
-      cotizador: { cotizar: async () => ({ zonaEnvioId: zona, costo: 2500 }) },
+      cotizador: {
+        cotizar: async () => ({
+          zonaEnvioId: zona,
+          costo: 2500,
+          nombreZona: "Tucumán",
+          plazoEstimado: "",
+        }),
+      },
       catalogo: {
         repositorio: new RepositorioCatalogoPrisma(db),
         configuracion: new ConfiguracionCatalogoPrisma(db),

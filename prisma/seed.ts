@@ -5,6 +5,7 @@
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { PROVINCIAS } from "../core/envios/zonas";
 import { PrismaClient } from "../generated/prisma/client";
 
 const prisma = new PrismaClient({
@@ -80,6 +81,8 @@ async function main() {
     },
   });
 
+  // Zonas de ejemplo: los precios reales los carga la dueña con el cotizador de Andreani.
+  const noa = ["Salta", "Jujuy", "Catamarca", "Santiago del Estero", "La Rioja"];
   const zonas = [
     {
       nombre: "Tucumán",
@@ -89,15 +92,27 @@ async function main() {
       orden: 1,
     },
     {
-      nombre: "Resto del país",
-      provincias: [],
-      precio: 650000,
-      plazoEstimado: "4 a 8 días hábiles",
+      nombre: "NOA",
+      provincias: noa,
+      precio: 500000,
+      plazoEstimado: "3 a 6 días hábiles",
       orden: 2,
     },
+    {
+      nombre: "Resto del país",
+      provincias: PROVINCIAS.filter((p) => p !== "Tucumán" && !noa.includes(p)),
+      precio: 650000,
+      plazoEstimado: "4 a 8 días hábiles",
+      orden: 3,
+    },
   ];
-  if ((await prisma.zonaEnvio.count()) === 0) {
-    await prisma.zonaEnvio.createMany({ data: zonas });
+  for (const zona of zonas) {
+    const existente = await prisma.zonaEnvio.findFirst({ where: { nombre: zona.nombre } });
+    if (existente) {
+      await prisma.zonaEnvio.update({ where: { id: existente.id }, data: zona });
+    } else {
+      await prisma.zonaEnvio.create({ data: zona });
+    }
   }
 }
 
