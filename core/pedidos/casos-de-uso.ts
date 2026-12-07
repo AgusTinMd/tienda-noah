@@ -7,6 +7,7 @@ import {
 import { multiplicar, sumar } from "../compartido/dinero";
 import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
 import type { CotizadorEnvio } from "../envios/puertos";
+import type { NotificadorClientes } from "../notificaciones/puertos";
 import type { Reloj } from "../puertos/reloj";
 import { estaPago, puedeTransicionar } from "./estados";
 import type { CambiosPedido, GeneradorTokens, RepositorioPedidos } from "./puertos";
@@ -355,13 +356,28 @@ export async function pedidosParaRecordatorio(deps: DependenciasPedidos): Promis
   return deps.repositorio.listarParaRecordatorio(limite);
 }
 
-export async function marcarRecordatorioEnviado(
-  deps: DependenciasPedidos,
-  pedidoId: string,
-): Promise<void> {
-  await deps.repositorio.actualizar(pedidoId, "pendiente_pago", {
-    recordatorioEnviadoEn: deps.reloj.ahora(),
-  });
+/**
+ * Recordatorio a las transferencias sin comprobante con más de 24 horas. Se puede correr las
+ * veces que haga falta: cada pedido se reclama antes de avisar, así nunca recibe dos. Si el aviso
+ * falla, se libera el reclamo para que la próxima corrida lo reintente.
+ */
+export async function enviarRecordatoriosTransferencia(
+  deps: DependenciasPedidos & { notificador: NotificadorClientes },
+): Promise<{ enviados: number; fallidos: number }> {
+  const ahora = deps.reloj.ahora();
+  let enviados = 0;
+  let fallidos = 0;
+  for (const pedido of await pedidosParaRecordatorio(deps)) {
+    if (!(await deps.repositorio.reclamarRecordatorio(pedido.id, ahora))) continue;
+    try {
+      await deps.notificador.recordatorioTransferencia(pedido);
+      enviados += 1;
+    } catch {
+      await deps.repositorio.reclamarRecordatorio(pedido.id, null);
+      fallidos += 1;
+    }
+  }
+  return { enviados, fallidos };
 }
 
 /** Los pedidos despachados hace más de 15 días se marcan entregados. */

@@ -199,6 +199,38 @@ describe("actualizar", () => {
   });
 });
 
+describe("reclamarRecordatorio", () => {
+  it("lo reclama una sola vez aunque lleguen dos pedidos a la vez, y se puede liberar", async () => {
+    const r = await repositorio.crear(
+      nuevoPedido([item(sticker, 1, "digital")], { medioPago: "transferencia" }),
+      [],
+    );
+    if (!r.ok) throw new Error("no se creó");
+    const ahora = new Date();
+    const reclamos = await Promise.all([
+      repositorio.reclamarRecordatorio(r.pedido.id, ahora),
+      repositorio.reclamarRecordatorio(r.pedido.id, ahora),
+    ]);
+    expect(reclamos.filter(Boolean)).toHaveLength(1);
+    expect((await repositorio.obtenerPorId(r.pedido.id))?.recordatorioEnviadoEn).toEqual(ahora);
+
+    expect(await repositorio.reclamarRecordatorio(r.pedido.id, null)).toBe(true);
+    expect((await repositorio.obtenerPorId(r.pedido.id))?.recordatorioEnviadoEn).toBeNull();
+  });
+
+  it("no reclama un pedido que ya no está pendiente de pago", async () => {
+    const r = await repositorio.crear(
+      nuevoPedido([item(sticker, 1, "digital")], {
+        medioPago: "transferencia",
+        estado: "en_revision",
+      }),
+      [],
+    );
+    if (!r.ok) throw new Error("no se creó");
+    expect(await repositorio.reclamarRecordatorio(r.pedido.id, new Date())).toBe(false);
+  });
+});
+
 describe("listados", () => {
   it("lista vencidos, transferencias para recordatorio y despachados viejos", async () => {
     const base = new Date("2026-12-10T15:00:00Z");

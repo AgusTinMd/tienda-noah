@@ -3,8 +3,7 @@ import type { Formato } from "@/core/catalogo/tipos";
 import { cotizarEnvio as cotizar } from "@/core/envios/casos-de-uso";
 import type { Destino } from "@/core/envios/puertos";
 import { crearPedido as crear, type DatosPedido } from "@/core/pedidos/casos-de-uso";
-import { crearDependencias } from "./dependencias";
-import { prisma } from "./prisma/cliente";
+import { dependencias, vencerReservasAlDia } from "./servidor";
 
 export { PROVINCIAS } from "@/core/envios/zonas";
 export { MENSAJE_SIN_ENVIO, type ResultadoCotizacionEnvio } from "@/core/envios/casos-de-uso";
@@ -20,6 +19,10 @@ export type { DatosPedido, ResultadoCreacion } from "@/core/pedidos/casos-de-uso
  */
 export const checkout = {
   cotizarEnvio: (formatos: readonly Formato[], destino: Destino | null) =>
-    cotizar(crearDependencias(prisma), { formatos, destino }),
-  crearPedido: (datos: DatosPedido) => crear(crearDependencias(prisma).pedidos, datos),
+    cotizar(dependencias(), { formatos, destino }),
+  crearPedido: async (datos: DatosPedido) => {
+    // Libera primero el stock de reservas vencidas, por si el cron todavía no corrió.
+    await vencerReservasAlDia({ forzar: true });
+    return crear(dependencias().pedidos, datos);
+  },
 };

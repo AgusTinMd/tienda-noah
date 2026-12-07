@@ -8,8 +8,7 @@ import {
   despacharPedido,
   entregarDespachadosAntiguos,
   marcarEntregado,
-  marcarRecordatorioEnviado,
-  pedidosParaRecordatorio,
+  enviarRecordatoriosTransferencia,
   rechazarTransferencia,
   registrarPagoAprobado,
   subirComprobante,
@@ -18,7 +17,9 @@ import {
   type DependenciasPedidos,
 } from "./casos-de-uso";
 import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
+import type { NotificadorClientes } from "../notificaciones/puertos";
 import { RepositorioPedidosEnMemoria } from "./pruebas/repositorio-en-memoria";
+import { PLAZOS } from "./reglas";
 import type { Pedido } from "./tipos";
 
 const MINUTO = 60 * 1000;
@@ -469,15 +470,77 @@ describe("vencerReservas", () => {
   });
 });
 
-describe("recordatorio de transferencia", () => {
-  it("lista transferencias sin comprobante con más de 24 horas, una sola vez", async () => {
+describe("enviarRecordatoriosTransferencia", () => {
+  function notificadorQueRegistra(falla = false) {
+    const enviados: string[] = [];
+    const notificador: NotificadorClientes = {
+      recordatorioTransferencia: async (pedido) => {
+        if (falla) throw new Error("Falló el envío");
+        enviados.push(pedido.id);
+      },
+    };
+    return { enviados, notificador };
+  }
+
+  it("el umbral es de 12 horas, para que el cron diario avise siempre antes de las 48", () => {
+    expect(PLAZOS.recordatorioTransferenciaMs).toBe(12 * HORA);
+    // Peor caso con un cron por día: el aviso sale hasta 24 h después del umbral.
+    expect(PLAZOS.recordatorioTransferenciaMs + 24 * HORA).toBeLessThan(
+      PLAZOS.reservaTransferenciaMs,
+    );
+  });
+
+  it("avisa a las transferencias sin comprobante que pasaron el umbral", async () => {
     const pedido = await pedidoCreado({ medioPago: "transferencia" });
     await pedidoCreado({ medioPago: "mercadopago" });
-    avanzar(23 * HORA);
-    expect(await pedidosParaRecordatorio(deps)).toEqual([]);
+    const { enviados, notificador } = notificadorQueRegistra();
+
+    avanzar(PLAZOS.recordatorioTransferenciaMs - HORA);
+    expect(await enviarRecordatoriosTransferencia({ ...deps, notificador })).toEqual({
+      enviados: 0,
+      fallidos: 0,
+    });
     avanzar(2 * HORA);
-    expect((await pedidosParaRecordatorio(deps)).map((p) => p.id)).toEqual([pedido.id]);
-    await marcarRecordatorioEnviado(deps, pedido.id);
-    expect(await pedidosParaRecordatorio(deps)).toEqual([]);
+    expect(await enviarRecordatoriosTransferencia({ ...deps, notificador })).toEqual({
+      enviados: 1,
+      fallidos: 0,
+    });
+    expect(enviados).toEqual([pedido.id]);
+    expect((await repositorio.obtenerPorId(pedido.id))?.recordatorioEnviadoEn).toEqual(ahora);
+  });
+
+  it("no manda dos veces el mismo recordatorio, aunque corra varias veces o en paralelo", async () => {
+    await pedidoCreado({ medioPago: "transferencia" });
+    avanzar(25 * HORA);
+    const { enviados, notificador } = notificadorQueRegistra();
+    await Promise.all([
+      enviarRecordatoriosTransferencia({ ...deps, notificador }),
+      enviarRecordatoriosTransferencia({ ...deps, notificador }),
+    ]);
+    await enviarRecordatoriosTransferencia({ ...deps, notificador });
+    expect(enviados).toHaveLength(1);
+  });
+
+  it("si el envío falla, lo cuenta y lo deja para reintentar en la próxima corrida", async () => {
+    const pedido = await pedidoCreado({ medioPago: "transferencia" });
+    avanzar(25 * HORA);
+    const conFalla = notificadorQueRegistra(true);
+    expect(
+      await enviarRecordatoriosTransferencia({ ...deps, notificador: conFalla.notificador }),
+    ).toEqual({ enviados: 0, fallidos: 1 });
+    expect((await repositorio.obtenerPorId(pedido.id))?.recordatorioEnviadoEn).toBeNull();
+
+    const sinFalla = notificadorQueRegistra();
+    expect(
+      await enviarRecordatoriosTransferencia({ ...deps, notificador: sinFalla.notificador }),
+    ).toEqual({ enviados: 1, fallidos: 0 });
+  });
+
+  it("no avisa si el pedido ya tiene comprobante", async () => {
+    await pedidoEnRevision();
+    avanzar(25 * HORA);
+    const { enviados, notificador } = notificadorQueRegistra();
+    await enviarRecordatoriosTransferencia({ ...deps, notificador });
+    expect(enviados).toEqual([]);
   });
 });

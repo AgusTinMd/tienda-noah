@@ -144,7 +144,7 @@ tienda-noah/
 | Push | Web Push (VAPID) con el panel como PWA |
 | WhatsApp | CallMeBot (GET a `api.callmebot.com/whatsapp.php`), API key en variable de entorno |
 | Analítica | GA4 + Meta Pixel en el navegador; Conversions API + Measurement Protocol desde el servidor |
-| Tareas programadas | Vercel Cron: vencimientos de transferencias, recordatorios, newsletter programado, ping a Supabase |
+| Tareas programadas | Vercel Cron una vez por día (`/api/cron/todas`, protegido con `CRON_SECRET`): vencimientos, recordatorios y entregas automáticas; después, newsletter programado y ping a Supabase. Como Hobby no permite correr más seguido, las reservas también se vencen de forma perezosa antes de leer el catálogo o crear un pedido; con el despliegue se suma Supabase Cron (pg_cron + pg_net) cada 15 minutos, con `CRON_SECRET` en Supabase Vault **(decisión de Agustín)** |
 
 ## 6. Modelo de datos (contrato compartido)
 
@@ -202,7 +202,7 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
    - Pantalla y email con **alias y CBU**, titular, total y número de pedido.
    - Reserva de **48 horas**.
    - **Subir el comprobante es obligatorio** (imagen o PDF, hasta 5 MB, bucket privado), desde el link del pedido o desde la cuenta. Al subirlo, el pedido pasa a `en_revision` y Noah recibe aviso.
-   - A las 24 horas sin comprobante, el cliente recibe un recordatorio **(criterio propio)**.
+   - A las 12 horas sin comprobante, el cliente recibe un recordatorio **(decisión de Agustín)**. Con el cron diario de las 06:00, el aviso llega entre las 12 y las 36 horas, siempre antes de la cancelación de las 48. Cuando se despliegue con Supabase Cron cada 15 minutos, el umbral vuelve a 24 horas. El umbral es la constante `PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`.
    - A las 48 horas sin comprobante, el pedido se cancela y se devuelve el stock.
    - Si el comprobante se subió a tiempo, el pedido **no se cancela solo**: espera a que Noah confirme o rechace **(criterio propio)**.
    - Noah confirma (pasa a `pagado`) o rechaza (pasa a `cancelado`, se devuelve el stock y se avisa al cliente).

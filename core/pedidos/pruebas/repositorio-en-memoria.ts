@@ -102,6 +102,14 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
     );
   }
 
+  async reclamarRecordatorio(id: string, enviadoEn: Date | null): Promise<boolean> {
+    const pedido = this.pedidos.get(id);
+    if (!pedido || pedido.estado !== "pendiente_pago") return false;
+    if (enviadoEn !== null && pedido.recordatorioEnviadoEn !== null) return false;
+    this.pedidos.set(id, { ...pedido, recordatorioEnviadoEn: enviadoEn });
+    return true;
+  }
+
   async listarDespachadosAntesDe(despachadosAntesDe: Date) {
     return [...this.pedidos.values()].filter(
       (p) =>

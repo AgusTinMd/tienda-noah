@@ -32,6 +32,12 @@ export interface RepositorioPedidos {
   listarVencidos(ahora: Date): Promise<Pedido[]>;
   /** Transferencias en pendiente_pago creadas antes de `creadosAntesDe`, sin recordatorio enviado. */
   listarParaRecordatorio(creadosAntesDe: Date): Promise<Pedido[]>;
+  /**
+   * Marca el recordatorio como enviado solo si el pedido sigue en pendiente_pago y todavía no
+   * tenía recordatorio. Devuelve true si lo marcó este llamado (así dos corridas no lo mandan dos
+   * veces). Con `null` lo desmarca, para reintentar si el envío falló.
+   */
+  reclamarRecordatorio(id: string, enviadoEn: Date | null): Promise<boolean>;
   /** Pedidos despachados antes de `despachadosAntesDe`. */
   listarDespachadosAntesDe(despachadosAntesDe: Date): Promise<Pedido[]>;
 }
