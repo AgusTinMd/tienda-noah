@@ -227,6 +227,19 @@ export class RepositorioPedidosPrisma implements RepositorioPedidos {
     return filas.map(aPedido);
   }
 
+  async reclamarRecordatorio(id: string, enviadoEn: Date | null): Promise<boolean> {
+    // UPDATE condicional: si dos corridas reclaman a la vez, Postgres deja pasar a una sola.
+    const { count } = await this.db.pedido.updateMany({
+      where: {
+        id,
+        estado: "pendiente_pago",
+        ...(enviadoEn !== null ? { recordatorioEnviadoEn: null } : {}),
+      },
+      data: { recordatorioEnviadoEn: enviadoEn },
+    });
+    return count === 1;
+  }
+
   async listarDespachadosAntesDe(despachadosAntesDe: Date): Promise<Pedido[]> {
     const filas = await this.db.pedido.findMany({
       where: { estado: "despachado", despachadoEn: { lt: despachadosAntesDe } },

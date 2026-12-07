@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { productoDePrueba } from "@/core/catalogo/pruebas/fabricas";
+import { RepositorioCatalogoEnMemoria } from "@/core/catalogo/pruebas/repositorio-en-memoria";
+import { crearPedido, type DependenciasPedidos } from "@/core/pedidos/casos-de-uso";
+import { RepositorioPedidosEnMemoria } from "@/core/pedidos/pruebas/repositorio-en-memoria";
+import type { NotificadorClientes } from "@/core/notificaciones/puertos";
+import { autorizado, ejecutarTarea, esTareaCron } from "./tareas";
+
+const HORA = 60 * 60 * 1000;
+let ahora: Date;
+let repositorio: RepositorioPedidosEnMemoria;
+let deps: DependenciasPedidos & { notificador: NotificadorClientes };
+let recordatorios: string[];
+
+beforeEach(() => {
+  ahora = new Date("2026-12-10T12:00:00-03:00");
+  const reloj = { ahora: () => ahora };
+  repositorio = new RepositorioPedidosEnMemoria({ pin: 3 });
+  recordatorios = [];
+  let token = 0;
+  deps = {
+    repositorio,
+    reloj,
+    tokens: { token: () => `t-${++token}` },
+    cotizador: {
+      cotizar: async () => ({ zonaEnvioId: "z", costo: 100, nombreZona: "Z", plazoEstimado: "" }),
+    },
+    catalogo: {
+      repositorio: new RepositorioCatalogoEnMemoria([
+        productoDePrueba({ id: "pin", formatoFisico: { precio: 1000, stock: 3 } }),
+      ]),
+      configuracion: { diaCorteMailClub: async () => 20 },
+      reloj,
+    },
+    notificador: {
+      recordatorioTransferencia: async (pedido) => {
+        recordatorios.push(pedido.id);
+      },
+    },
+  };
+});
+
+async function pedido(medioPago: "mercadopago" | "transferencia") {
+  const r = await crearPedido(deps, {
+    usuarioId: null,
+    comprador: { email: "ana@example.com", nombre: "Ana", telefono: null },
+    direccion: { calle: "x", ciudad: "x", provincia: "Tucumán", codigoPostal: "4000" },
+    items: [{ productoId: "pin", formato: "fisico", cantidad: 1 }],
+    medioPago,
+  });
+  if (!r.ok) throw new Error(r.error);
+  return r.pedido;
+}
+
+describe("autorizado", () => {
+  const secreto = "un-secreto-largo-de-prueba-1234";
+
+  it("acepta solo el encabezado Bearer con el secreto exacto", () => {
+    expect(autorizado(`Bearer ${secreto}`, secreto)).toBe(true);
+    expect(autorizado(`Bearer ${secreto}x`, secreto)).toBe(false);
+    expect(autorizado(secreto, secreto)).toBe(false);
+    expect(autorizado(null, secreto)).toBe(false);
+  });
+
+  it("rechaza todo si el secreto no está configurado o es corto", () => {
+    expect(autorizado("Bearer ", undefined)).toBe(false);
+    expect(autorizado("Bearer ", "")).toBe(false);
+    expect(autorizado("Bearer corto", "corto")).toBe(false);
+  });
+});
+
+describe("esTareaCron", () => {
+  it("reconoce las tareas y rechaza cualquier otra cosa", () => {
+    expect(esTareaCron("vencer-reservas")).toBe(true);
+    expect(esTareaCron("recordatorios")).toBe(true);
+    expect(esTareaCron("entregas")).toBe(true);
+    expect(esTareaCron("todas")).toBe(true);
+    expect(esTareaCron("borrar-todo")).toBe(false);
+  });
+});
+
+describe("ejecutarTarea", () => {
+  it("vence las reservas y se puede correr dos veces sin efectos dobles", async () => {
+    await pedido("mercadopago");
+    ahora = new Date(ahora.getTime() + 31 * 60 * 1000);
+    expect(await ejecutarTarea("vencer-reservas", deps)).toEqual({
+      "vencer-reservas": { cancelados: 1 },
+    });
+    expect(await ejecutarTarea("vencer-reservas", deps)).toEqual({
+      "vencer-reservas": { cancelados: 0 },
+    });
+    expect(repositorio.stock.get("pin")).toBe(3);
+  });
+
+  it("'todas' vence primero y después recuerda, así no avisa a un pedido ya cancelado", async () => {
+    const vieja = await pedido("transferencia");
+    ahora = new Date(ahora.getTime() + 30 * HORA);
+    const nueva = await pedido("transferencia");
+    ahora = new Date(ahora.getTime() + 25 * HORA); // vieja: 55 h (vence); nueva: 25 h
+    expect(await ejecutarTarea("todas", deps)).toEqual({
+      "vencer-reservas": { cancelados: 1 },
+      recordatorios: { enviados: 1, fallidos: 0 },
+      entregas: { entregados: 0 },
+    });
+    expect(recordatorios).toEqual([nueva.id]);
+    expect((await repositorio.obtenerPorId(vieja.id))?.estado).toBe("cancelado");
+  });
+
+  it("si una tarea falla, las demás corren igual y el error queda informado", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    repositorio.listarVencidos = async () => {
+      throw new Error("base caída");
+    };
+    const resultado = await ejecutarTarea("todas", deps);
+    expect(resultado["vencer-reservas"]).toEqual({ error: "base caída" });
+    expect(resultado.entregas).toEqual({ entregados: 0 });
+  });
+});

@@ -85,6 +85,20 @@ Reglas de la tabla de zonas (`core/envios/zonas.ts`):
 - Una zona sin provincias ni códigos no cubre nada (no hay comodín): "Resto del país" lista sus provincias.
 - La provincia se compara sin tildes ni mayúsculas, y reconoce "CABA", "Capital Federal" y "Provincia de Buenos Aires". `PROVINCIAS` tiene las 24 jurisdicciones para el selector.
 
+## Tareas programadas (crons)
+
+`GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
+`recordatorios`, `entregas` y `todas` (en ese orden). Se pueden correr varias veces sin efectos dobles.
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/todas
+```
+
+- **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).
+- **Vencimiento perezoso:** antes de leer el catálogo (como mucho una vez por minuto) y siempre antes de crear un pedido, se vencen las reservas. Así el stock de un pedido de Mercado Pago sin pagar vuelve a la venta a los 30 minutos aunque el cron no haya corrido.
+- **Recordatorio de 24 h:** con el cron diario sale entre las 24 y las 48 h. Para que salga a tiempo se puede apuntar un cron externo gratuito (por ejemplo cron-job.org, cada 15 minutos) a `/api/cron/todas` con el mismo encabezado.
+- Los avisos a clientes pasan por el puerto `NotificadorClientes`. Por ahora la implementación solo registra en el log (sin datos personales), hasta integrar Resend.
+
 ## Imágenes y archivos (Supabase Storage)
 
 | Bucket     | Acceso                                     | Qué guarda                                         |

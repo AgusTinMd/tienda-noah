@@ -8,8 +8,7 @@ import {
   type FiltrosProductos,
   type MailClubActual,
 } from "@/core/catalogo/casos-de-uso";
-import { crearDependencias } from "./dependencias";
-import { prisma } from "./prisma/cliente";
+import { dependencias, vencerReservasAlDia } from "./servidor";
 import { conUrlsPublicas, type ProductoParaMostrar } from "./storage/urls";
 
 export type { FiltrosProductos, OrdenProductos } from "@/core/catalogo/casos-de-uso";
@@ -22,7 +21,7 @@ export type MailClubParaMostrar = Omit<MailClubActual, "edicion"> & {
 
 /** Casos de uso de catálogo armados con Prisma. Se usa solo del lado del servidor. */
 export function dependenciasCatalogo(): DependenciasCatalogo {
-  return crearDependencias(prisma).catalogo;
+  return dependencias().catalogo;
 }
 
 /** URL del proyecto de Supabase (no es secreta: es la base de las URLs públicas). */
@@ -46,9 +45,12 @@ const mostrar = (producto: Parameters<typeof conUrlsPublicas>[0]) =>
  */
 export const catalogo = {
   listarCategorias: () => listarCategorias(dependenciasCatalogo()),
-  listarProductos: async (filtros?: FiltrosProductos): Promise<ProductoParaMostrar[]> =>
-    (await listarProductos(dependenciasCatalogo(), filtros)).map(mostrar),
+  listarProductos: async (filtros?: FiltrosProductos): Promise<ProductoParaMostrar[]> => {
+    await vencerReservasAlDia();
+    return (await listarProductos(dependenciasCatalogo(), filtros)).map(mostrar);
+  },
   verProducto: async (slug: string): Promise<ProductoParaMostrar | null> => {
+    await vencerReservasAlDia();
     const producto = await verProducto(dependenciasCatalogo(), slug);
     return producto ? mostrar(producto) : null;
   },

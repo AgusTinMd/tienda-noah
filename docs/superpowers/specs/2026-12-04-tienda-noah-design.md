@@ -144,7 +144,7 @@ tienda-noah/
 | Push | Web Push (VAPID) con el panel como PWA |
 | WhatsApp | CallMeBot (GET a `api.callmebot.com/whatsapp.php`), API key en variable de entorno |
 | Analítica | GA4 + Meta Pixel en el navegador; Conversions API + Measurement Protocol desde el servidor |
-| Tareas programadas | Vercel Cron: vencimientos de transferencias, recordatorios, newsletter programado, ping a Supabase |
+| Tareas programadas | Vercel Cron una vez por día (`/api/cron/todas`, protegido con `CRON_SECRET`): vencimientos, recordatorios y entregas automáticas; después, newsletter programado y ping a Supabase. Como Hobby no permite correr más seguido, las reservas también se vencen de forma perezosa antes de leer el catálogo o crear un pedido; para recordatorios a tiempo se puede sumar un cron externo gratuito **(criterio propio)** |
 
 ## 6. Modelo de datos (contrato compartido)
 
