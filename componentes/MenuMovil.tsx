@@ -17,7 +17,7 @@ export function MenuMovil({
 }: {
   nombre: string;
   enlaces: EnlaceNav[];
-  hrefCuenta: string;
+  hrefCuenta?: string;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const cerrar = () => dialogo.current?.close();
@@ -70,15 +70,17 @@ export function MenuMovil({
             ))}
           </ul>
         </nav>
-        <div className="p-4">
-          <Link
-            href={hrefCuenta}
-            onClick={cerrar}
-            className="flex min-h-12 items-center justify-center rounded-full font-extrabold text-texto no-underline contorno-interno"
-          >
-            Mi cuenta
-          </Link>
-        </div>
+        {hrefCuenta ? (
+          <div className="p-4">
+            <Link
+              href={hrefCuenta}
+              onClick={cerrar}
+              className="flex min-h-12 items-center justify-center rounded-full font-extrabold text-texto no-underline contorno-interno"
+            >
+              Mi cuenta
+            </Link>
+          </div>
+        ) : null}
       </dialog>
     </>
   );

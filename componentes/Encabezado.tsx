@@ -25,7 +25,8 @@ export function Encabezado({
   nombre: string;
   enlaces: EnlaceNav[];
   hrefInicio?: string;
-  hrefCuenta: string;
+  /** Sin cuenta (todavía no hay inicio de sesión), no se muestra "Mi cuenta". */
+  hrefCuenta?: string;
   hrefCarrito: string;
   cantidadCarrito?: number;
 }) {
@@ -58,12 +59,14 @@ export function Encabezado({
           </ul>
         </nav>
         <div className="flex items-center gap-4">
-          <Link
-            href={hrefCuenta}
-            className="hidden font-extrabold text-texto no-underline hover:text-comprar md:inline"
-          >
-            Mi cuenta
-          </Link>
+          {hrefCuenta ? (
+            <Link
+              href={hrefCuenta}
+              className="hidden font-extrabold text-texto no-underline hover:text-comprar md:inline"
+            >
+              Mi cuenta
+            </Link>
+          ) : null}
           <Link
             href={hrefCarrito}
             aria-label={textoCarrito}

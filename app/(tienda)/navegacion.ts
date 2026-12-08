@@ -9,4 +9,3 @@ export const enlacesPrincipales: EnlaceNav[] = [
 ];
 
 export const hrefCarrito = "/carrito";
-export const hrefCuenta = "/cuenta";

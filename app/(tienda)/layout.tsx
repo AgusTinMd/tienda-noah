@@ -4,7 +4,7 @@ import { AvisoCookies } from "@/componentes/AvisoCookies";
 import { Encabezado } from "@/componentes/Encabezado";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { Pie } from "@/componentes/Pie";
-import { enlacesPrincipales, hrefCarrito, hrefCuenta } from "./navegacion";
+import { enlacesPrincipales, hrefCarrito } from "./navegacion";
 
 async function anioActual() {
   "use cache";
@@ -22,12 +22,7 @@ export default async function LayoutTienda({ children }: LayoutProps<"/">) {
       >
         Saltar al contenido
       </a>
-      <Encabezado
-        nombre={cliente.nombre}
-        enlaces={enlacesPrincipales}
-        hrefCuenta={hrefCuenta}
-        hrefCarrito={hrefCarrito}
-      />
+      <Encabezado nombre={cliente.nombre} enlaces={enlacesPrincipales} hrefCarrito={hrefCarrito} />
       <main id="contenido" className="flex-1">
         {children}
       </main>
