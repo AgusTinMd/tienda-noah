@@ -23,6 +23,9 @@ export interface ConfigMercadoPago {
   ahora?: () => Date;
 }
 
+/** Largo máximo de items[].external_code en la API de Orders. */
+const LARGO_CODIGO_ITEM = 30;
+
 /** La API de Orders recibe los montos como texto, con dos decimales en Argentina. */
 const aMonto = (centavos: Centavos) => (centavos / 100).toFixed(2);
 const aCentavos = (monto: string | undefined) => Math.round(Number(monto ?? 0) * 100);
@@ -96,7 +99,8 @@ export function cuerpoDeOrder(
     description: `Pedido ${p.numero}`,
     // El envío va como un ítem más: la suma de los ítems tiene que ser total_amount.
     items: p.items.map((i) => ({
-      external_code: i.id,
+      // Mercado Pago acepta hasta 30 caracteres; es solo una referencia nuestra.
+      external_code: i.id.slice(0, LARGO_CODIGO_ITEM),
       title: i.titulo,
       description: i.titulo,
       quantity: i.cantidad,

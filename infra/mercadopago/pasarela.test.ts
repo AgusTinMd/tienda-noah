@@ -229,6 +229,21 @@ describe("datos para la calidad de la integración", () => {
     expect(cuerpo.payer).toEqual({ email: "ana@example.com", first_name: "Ana" });
   });
 
+  it("recorta el código del ítem a los 30 caracteres que acepta Mercado Pago", () => {
+    const id = "cmx9qprpo0004zwsm1dnpua27-digital"; // id de producto (cuid) + formato: 33
+    const cuerpo = cuerpoDeOrder(
+      {
+        ...cobro,
+        items: [{ id, titulo: "Sticker (digital)", cantidad: 1, precioUnitario: 80000 }],
+      },
+      "https://tienda.test",
+      AHORA,
+      "Noah's space",
+    );
+    expect(cuerpo.items[0].external_code).toBe("cmx9qprpo0004zwsm1dnpua27-digi");
+    expect(cuerpo.items[0].external_code).toHaveLength(30);
+  });
+
   it("el resumen de la tarjeta queda en mayúsculas, sin símbolos y con 22 caracteres como mucho", () => {
     expect(descriptorDeTarjeta("Noah's space")).toBe("NOAHS SPACE");
     expect(descriptorDeTarjeta("Tienda de Ñandú y Compañía Ilimitada")).toBe(
