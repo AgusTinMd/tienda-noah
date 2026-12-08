@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EnlaceNavegacion } from "./EnlaceNavegacion";
 import { useRef } from "react";
 import { IconoCerrar, IconoFlecha, IconoMenu } from "./iconos";
 import type { EnlaceNav } from "./Encabezado";
@@ -56,15 +57,15 @@ export function MenuMovil({
           <ul>
             {enlaces.map((enlace) => (
               <li key={enlace.href}>
-                <Link
+                <EnlaceNavegacion
                   href={enlace.href}
                   onClick={cerrar}
-                  aria-current={enlace.activo ? "page" : undefined}
+                  activo={enlace.activo}
                   className="flex min-h-12 items-center justify-between border-b-2 border-banda text-lg font-extrabold text-texto no-underline aria-[current=page]:text-comprar"
                 >
                   {enlace.texto}
                   <IconoFlecha />
-                </Link>
+                </EnlaceNavegacion>
               </li>
             ))}
           </ul>
