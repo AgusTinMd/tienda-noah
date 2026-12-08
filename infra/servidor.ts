@@ -4,7 +4,9 @@ import { ejecutarTarea, type TareaCron } from "./cron/tareas";
 import { crearVencimientoPerezoso } from "./cron/vencimiento-perezoso";
 import { crearDependencias } from "./dependencias";
 import { notificadorLog } from "./notificaciones/notificador-log";
+import { crearPasarelaMercadoPago } from "./mercadopago/pasarela";
 import { obtenerPrisma } from "./prisma/cliente";
+import { urlPublica } from "./rutas";
 
 /** Dependencias de core armadas con la base de la app. */
 export const dependencias = () => crearDependencias(obtenerPrisma());
@@ -19,3 +21,16 @@ export const vencerReservasAlDia = crearVencimientoPerezoso({
 export function ejecutarCron(tarea: TareaCron) {
   return ejecutarTarea(tarea, { ...dependencias().pedidos, notificador: notificadorLog });
 }
+
+/** Pasarela de Mercado Pago con las credenciales del entorno. Se crea al usarla. */
+export function pasarelaMercadoPago() {
+  const accessToken = process.env.MP_ACCESS_TOKEN;
+  if (!accessToken) throw new Error("Falta MP_ACCESS_TOKEN en el entorno (ver .env.example).");
+  return crearPasarelaMercadoPago({ accessToken, urlPublica: urlPublica() });
+}
+
+/** Dependencias de los casos de uso de pagos. */
+export const dependenciasPagos = () => ({
+  pedidos: dependencias().pedidos,
+  pasarela: pasarelaMercadoPago(),
+});
