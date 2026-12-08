@@ -123,6 +123,17 @@ Core: `core/pagos/` (puerto `PasarelaMercadoPago`, casos de uso `iniciarPagoMerc
 5. Cargar `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en el `.env` local y en Vercel (Production y Preview) y hacer Redeploy de `DEV`.
 6. Para pagar en las pruebas: entrar a Checkout Pro **con el usuario comprador de prueba** y usar las [tarjetas de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test-introduction) (titular `APRO` para aprobado, `OTHE` para rechazado).
 
+## Pago por transferencia
+
+`infra/transferencia.ts` (solo servidor) es la entrada para la pantalla del link del pedido:
+
+- `transferencia.ver(token)`: alias, CBU, titular, total, número y vencimiento de la reserva (48 h). Los datos bancarios salen de `ConfigTienda` (el seed carga unos de ejemplo, claramente falsos; los reales los carga la dueña y nunca van en el repo).
+- Comprobante (imagen JPG/PNG/WebP/HEIC o PDF, hasta 5 MB), en dos pasos porque Vercel corta los cuerpos de más de 4,5 MB:
+  1. `transferencia.prepararComprobante(token)` da una URL firmada; el navegador sube el archivo directo al bucket `privado`, carpeta `comprobantes/<pedidoId>/`.
+  2. `transferencia.confirmarComprobante(token, ruta)` lee el principio del archivo, valida el **tipo por contenido** (no por extensión) y el tamaño, y pasa el pedido a `en_revision`. Si no sirve, o el pedido ya venció, borra el archivo.
+- Solo hace falta el token del link del pedido; no hace falta cuenta.
+- `transferencia.linkComprobante(pedidoId)`: link firmado de 5 minutos para el panel (lo tiene que llamar un admin).
+
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
@@ -146,7 +157,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/toda
 | `privado`  | Privado (links firmados desde el servidor) | Archivos digitales y comprobantes de transferencia |
 
 - `npm run storage:preparar` crea o actualiza los buckets (usa `DIRECT_URL`, no necesita claves de Supabase).
-- No hay políticas sobre `storage.objects`: desde el navegador nadie lista ni sube archivos.
+- No hay políticas sobre `storage.objects`: desde el navegador nadie lista ni sube archivos por su cuenta. Las subidas las hace el servidor con `SUPABASE_SERVICE_ROLE_KEY` (`infra/storage/supabase.ts`) o el navegador con una URL firmada que arma el servidor para **un** archivo y una ruta.
 - Las URLs públicas se arman en `infra/storage/urls.ts` con `SUPABASE_URL`.
 - El redimensionado lo hace `next/image` (`remotePatterns` en `next.config.ts`, solo para el bucket `imagenes`): las transformaciones de imagen de Supabase no están en el plan gratis.
 
@@ -157,16 +168,17 @@ de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de c
 
 ## Variables de entorno
 
-| Variable            | Dónde                         | Para qué                                                                                          |
-| ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`      | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`)   |
-| `DIRECT_URL`        | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                  |
-| `SUPABASE_URL`      | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                      |
-| `CRON_SECRET`       | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)        |
-| `DB_POOL_MAX`       | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                           |
-| `URL_PUBLICA`       | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción |
-| `MP_ACCESS_TOKEN`   | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                            |
-| `MP_WEBHOOK_SECRET` | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                        |
+| Variable                    | Dónde                         | Para qué                                                                                                 |
+| --------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`              | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`)          |
+| `DIRECT_URL`                | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                         |
+| `SUPABASE_URL`              | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                             |
+| `SUPABASE_SERVICE_ROLE_KEY` | `.env` y Vercel (obligatoria) | Clave secreta de servicio de Supabase: subidas a Storage y links firmados. Saltea RLS: **solo servidor** |
+| `CRON_SECRET`               | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)               |
+| `DB_POOL_MAX`               | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                                  |
+| `URL_PUBLICA`               | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción        |
+| `MP_ACCESS_TOKEN`           | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                                   |
+| `MP_WEBHOOK_SECRET`         | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                               |
 
 ## Despliegue en Vercel
 
@@ -181,7 +193,7 @@ Previsualización para desarrollo y demos, plan Hobby. El build no necesita la b
 
 1. En Vercel: **Add New → Project** e importar el repo de GitHub. Framework: Next.js (lo detecta solo). No hace falta tocar el comando de build ni el de instalación.
 2. **Settings → Environments → Production → Branch Tracking** (en la interfaz vieja, **Settings → Git → Production Branch**): rama `DEV`.
-3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
+3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
 4. Redeploy de `DEV` para que tome las variables.
 5. Pasar la URL de producción (`https://<proyecto>.vercel.app`) para programar Supabase Cron.
 

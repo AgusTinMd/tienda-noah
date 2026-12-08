@@ -203,6 +203,7 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
    - Pantalla y email con **alias y CBU**, titular, total y número de pedido.
    - Reserva de **48 horas**.
    - **Subir el comprobante es obligatorio** (imagen o PDF, hasta 5 MB, bucket privado), desde el link del pedido o desde la cuenta. Al subirlo, el pedido pasa a `en_revision` y Noah recibe aviso.
+   - El navegador sube el comprobante directo a Storage con una URL firmada que arma el servidor, porque Vercel no acepta cuerpos de más de 4,5 MB. Después el servidor lo lee, valida el tipo por contenido (no por extensión) y el tamaño, y recién ahí cambia el pedido; si el archivo no sirve, lo borra **(criterio propio)**. Noah lo ve con un link firmado de 5 minutos.
    - A las 24 horas sin comprobante, el cliente recibe un recordatorio **(decisión de Agustín)**. Supabase Cron corre cada 15 minutos, así que el aviso sale a las 24 horas (más 15 minutos como mucho). Mientras solo existía el cron diario el umbral fue de 12 horas. El umbral es la constante `PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`.
    - A las 48 horas sin comprobante, el pedido se cancela y se devuelve el stock.
    - Si el comprobante se subió a tiempo, el pedido **no se cancela solo**: espera a que Noah confirme o rechace **(criterio propio)**.

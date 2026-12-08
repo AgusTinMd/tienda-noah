@@ -13,7 +13,22 @@ const prisma = new PrismaClient({
 });
 
 async function main() {
-  await prisma.configTienda.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+  // Datos bancarios de ejemplo, claramente falsos: los reales los carga la dueña en el panel
+  // (nunca van en el repo). Solo se completan si están vacíos, para no pisar los reales.
+  const bancoDeEjemplo = {
+    aliasTransferencia: "EJEMPLO.NO.TRANSFERIR",
+    cbu: "0000000000000000000000",
+    titularCuenta: "Titular de ejemplo (no transferir)",
+  };
+  await prisma.configTienda.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, ...bancoDeEjemplo },
+  });
+  await prisma.configTienda.updateMany({
+    where: { id: 1, aliasTransferencia: "", cbu: "", titularCuenta: "" },
+    data: bancoDeEjemplo,
+  });
 
   const categorias = [
     { slug: "stickers", nombre: "Stickers", orden: 1 },
