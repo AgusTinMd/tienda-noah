@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Celular: confirmado, seguimiento e ingreso</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4A2E1E}a:hover{color:#B83A26}
+.t{font-family:'DynaPuff',sans-serif;font-weight:700;margin:0;line-height:1.05}
+.p{margin:0}
+.mu{color:#6B5344}
+.ph{width:360px;height:768px;border-radius:44px;background:#4A2E1E;padding:8px;box-sizing:border-box;flex-shrink:0}
+.sc{height:100%;border-radius:37px;overflow:hidden;background:#FFFFFF;position:relative}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0}
+.logo{font-family:'DynaPuff',sans-serif;font-weight:700;font-size:23px;text-decoration:none}
+.ib{width:44px;height:44px;border:none;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:#4A2E1E;text-decoration:none;flex-shrink:0}
+.cart{width:44px;height:44px;border:2.5px solid #4A2E1E;border-radius:50%;background:#FFFFFF;padding:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;position:relative;flex-shrink:0}
+.badge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#B83A26;color:#FFFFFF;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #FFFFFF;box-sizing:border-box}
+.btn{display:block;text-align:center;border-radius:999px;padding:14px 18px;font-weight:800;font-size:16px;text-decoration:none;border:none;font-family:inherit;box-sizing:border-box;line-height:1.2}
+.red{background:#B83A26;color:#FFFFFF}a.red:hover{color:#FFFFFF;background:#9E3020}
+.dark{background:#4A2E1E;color:#FFFFFF}a.dark:hover{color:#FFFFFF}
+.out{background:#FFFFFF;color:#4A2E1E;box-shadow:inset 0 0 0 2.5px #4A2E1E}
+.off{background:#E3DCD6;color:#6B5344}
+.card{border:2.5px solid #4A2E1E;border-radius:20px;background:#FFFFFF;box-sizing:border-box}
+.lab{font-size:14px;font-weight:800;margin:0 0 6px;display:block}
+.in{height:46px;border:2px solid #4A2E1E;border-radius:14px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:15px;color:#6B5344;box-sizing:border-box;background:#FFFFFF}
+.in.full{color:#4A2E1E}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:0 15px;height:40px;font-size:14px;font-weight:800;box-shadow:inset 0 0 0 2px #4A2E1E;white-space:nowrap;background:#FFFFFF;text-decoration:none;flex-shrink:0}
+.chip.on{background:#4A2E1E;color:#FFFFFF}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:2px solid #4A2E1E;background:#FFFFFF}
+.tag.ag{background:#4A2E1E;color:#FFFFFF}
+.tag.or{background:#F2A541}
+.tag.ok{background:#C3D9B3}
+.opt{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;border-radius:16px;box-shadow:inset 0 0 0 2px #4A2E1E;box-sizing:border-box;font-size:15px;background:#FFFFFF}
+.opt.on{box-shadow:inset 0 0 0 3px #4A2E1E;background:#FFF3E0}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #4A2E1E;box-sizing:border-box;flex-shrink:0;background:#FFFFFF}
+.opt.on .dot{background:radial-gradient(#4A2E1E 0 4px,#FFFFFF 5px)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.hr{height:2px;background:#E6EDDC;border:none;margin:0}
+</style>
+</helmet>
+<div style="width:1360px;height:880px;box-sizing:border-box;padding:32px 0 0;background:#FFFFFF;color:#4A2E1E;font-family:'Nunito',sans-serif;display:flex;justify-content:space-evenly;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Pedido confirmado</p><div class="ph"><div class="sc"><div class="mh"><button class="ib" aria-label="Menú"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h11"/></svg></button><a href="#" class="logo">Noah’s space</a><a href="#" class="cart" aria-label="Carrito"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></a></div>
+<div style="text-align:center;padding:4px 24px 0"><img src="/_blob/c98aa26f7beed863d024e52efc96bf26" alt="" style="width:150px;display:block;margin:0 auto">
+<h1 class="t" style="font-size:28px;margin-top:4px">¡Gracias por tu compra!</h1>
+<p class="p" style="margin-top:8px;font-size:15px;line-height:1.5">Pedido <b>#1043</b>. Te mandamos el detalle a cami@correo.com.</p></div>
+<div class="card" style="margin:16px 16px 0;padding:14px 16px">
+<p class="t" style="font-size:17px">Ya podés descargar</p>
+<div class="row" style="margin-top:8px;align-items:center"><span style="display:flex;gap:10px;align-items:center"><span style="width:44px;height:44px;background:#F6B7AE;border-radius:10px;display:flex;align-items:center;justify-content:center"><img src="/_blob/fc7a9163787376b84814218833b11365" alt="" style="height:34px"></span><b style="font-size:14px">Gato con corona<br><span class="mu" style="font-weight:600">PNG</span></b></span>
+<a href="#" class="btn out" style="padding:10px 14px;font-size:14px;display:flex;gap:6px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Descargar</a></div></div>
+<div class="card" style="margin:12px 16px 0;padding:14px 16px;background:#E6EDDC">
+<p class="t" style="font-size:17px">Lo que va por correo</p><p class="p" style="font-size:14px;line-height:1.45;margin-top:4px">Print café y la carta de diciembre salen de Tucumán en sobre carta. Cuando se despachen te llega el número de seguimiento.</p></div>
+<div style="padding:14px 16px 0"><a href="#" class="btn red">Seguir mi pedido</a>
+<a href="#" class="btn" style="margin-top:4px;font-size:15px;display:flex;gap:8px;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Guardar mis pedidos con Google</a></div></div></div></div><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Seguimiento sin cuenta</p><div class="ph"><div class="sc"><div class="mh"><button class="ib" aria-label="Menú"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h11"/></svg></button><a href="#" class="logo">Noah’s space</a><a href="#" class="cart" aria-label="Carrito"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></a></div>
+<div style="padding:8px 20px 0"><p class="p mu" style="font-size:14px;font-weight:800">Pedido #1043</p><h1 class="t" style="font-size:28px;margin-top:2px">Tu pedido está en camino</h1>
+<p class="p" style="margin-top:6px;font-size:14px;line-height:1.45">Podés ver esta página con el link del email, sin tener cuenta.</p></div>
+<div style="padding:16px 22px 0">
+<div style="display:flex;gap:12px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:28px;height:28px;border-radius:50%;border:2.5px solid #4A2E1E;background:#4A2E1E;box-sizing:border-box;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span style="flex:1;width:2.5px;background:#4A2E1E;min-height:18px"></span></div><div style="padding-bottom:14px"><p class="p" style="font-weight:800;font-size:15px">Pedido recibido</p><p class="p mu" style="font-size:13px;line-height:1.4">3 de diciembre</p></div></div><div style="display:flex;gap:12px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:28px;height:28px;border-radius:50%;border:2.5px solid #4A2E1E;background:#4A2E1E;box-sizing:border-box;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span style="flex:1;width:2.5px;background:#4A2E1E;min-height:18px"></span></div><div style="padding-bottom:14px"><p class="p" style="font-weight:800;font-size:15px">Pago confirmado</p><p class="p mu" style="font-size:13px;line-height:1.4">3 de diciembre</p></div></div>
+<div style="display:flex;gap:12px"><div style="display:flex;flex-direction:column;align-items:center"><span style="width:28px;height:28px;border-radius:50%;border:2.5px solid #4A2E1E;background:#F2A541;box-sizing:border-box;display:flex;align-items:center;justify-content:center"></span><span style="flex:1;width:2.5px;background:#4A2E1E;min-height:18px"></span></div><div style="padding-bottom:14px"><p class="p" style="font-weight:800;font-size:15px">Despachado</p><p class="p mu" style="font-size:13px;line-height:1.4">5 de diciembre. Andreani, envío [número]</p></div></div>
+<div style="display:flex;gap:12px"><span style="width:28px;height:28px;border-radius:50%;border:2.5px solid #4A2E1E;box-sizing:border-box;flex-shrink:0"></span><div><p class="p" style="font-weight:800;font-size:15px">Entregado</p><p class="p mu" style="font-size:13px">Cuando llegue, vas a poder dejar una reseña.</p></div></div></div>
+<div style="padding:14px 16px 0"><a href="#" class="btn dark">Ver el envío en Andreani</a></div>
+<div class="card" style="margin:14px 16px 0;padding:12px 14px">
+<div style="display:flex;gap:10px;align-items:center"><div style="width:52px"><img src="/_blob/cdf558b983f742ef0dafdff9867908fd" alt="Print café" style="width:100%;height:52px;object-fit:cover;display:block;border-radius:8px"></div><span style="flex:1;font-size:14px"><b>Print café</b><br><span class="mu">Papel A5</span></span></div>
+<div style="display:flex;gap:10px;align-items:center;margin-top:8px"><div style="width:52px;height:52px;background:#F2A541;border-radius:8px;display:flex;align-items:center;justify-content:center"><img src="/_blob/c98aa26f7beed863d024e52efc96bf26" alt="" style="width:44px"></div><span style="flex:1;font-size:14px"><b>Carta de diciembre</b><br><span class="mu">Mail club, en papel</span></span></div></div></div></div></div><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Ingresar</p><div class="ph"><div class="sc"><div class="mh"><a href="#" class="ib" aria-label="Volver"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><a href="#" class="logo">Noah’s space</a><a href="#" class="cart" aria-label="Carrito"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></a></div>
+<div style="padding:6px 22px 0;text-align:center"><img src="/_blob/6a29ec3e485c94a333c49c9b5cb26202" alt="" style="width:92px;display:block;margin:0 auto"><h1 class="t" style="font-size:28px;margin-top:6px">Ingresá a tu cuenta</h1>
+<p class="p" style="margin-top:6px;font-size:14px;line-height:1.45">Para ver tus pedidos y descargas. Para comprar no hace falta.</p></div>
+<div style="padding:16px 20px 0;display:flex;flex-direction:column;gap:12px">
+<a href="#" class="btn out" style="display:flex;gap:10px;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</a>
+<div style="display:flex;align-items:center;gap:10px;font-size:13px" class="mu"><span style="flex:1;height:2px;background:#E6EDDC"></span>o con tu email<span style="flex:1;height:2px;background:#E6EDDC"></span></div>
+<div><span class="lab">Email</span><div class="in">tu@email.com</div></div>
+<div><span class="lab">Contraseña</span><div class="in full">••••••••</div></div>
+<a href="#" style="font-size:14px;font-weight:800;align-self:flex-end">Me olvidé la contraseña</a>
+<a href="#" class="btn red">Ingresar</a>
+<p class="p" style="text-align:center;font-size:14px">¿Primera vez? <a href="#" style="font-weight:800">Creá tu cuenta</a></p></div></div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

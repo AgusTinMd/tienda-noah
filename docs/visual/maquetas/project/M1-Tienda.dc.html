@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Celular: inicio, tienda y producto</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4A2E1E}a:hover{color:#B83A26}
+.t{font-family:'DynaPuff',sans-serif;font-weight:700;margin:0;line-height:1.05}
+.p{margin:0}
+.mu{color:#6B5344}
+.ph{width:360px;height:768px;border-radius:44px;background:#4A2E1E;padding:8px;box-sizing:border-box;flex-shrink:0}
+.sc{height:100%;border-radius:37px;overflow:hidden;background:#FFFFFF;position:relative}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0}
+.logo{font-family:'DynaPuff',sans-serif;font-weight:700;font-size:23px;text-decoration:none}
+.ib{width:44px;height:44px;border:none;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:#4A2E1E;text-decoration:none;flex-shrink:0}
+.cart{width:44px;height:44px;border:2.5px solid #4A2E1E;border-radius:50%;background:#FFFFFF;padding:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;position:relative;flex-shrink:0}
+.badge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#B83A26;color:#FFFFFF;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #FFFFFF;box-sizing:border-box}
+.btn{display:block;text-align:center;border-radius:999px;padding:14px 18px;font-weight:800;font-size:16px;text-decoration:none;border:none;font-family:inherit;box-sizing:border-box;line-height:1.2}
+.red{background:#B83A26;color:#FFFFFF}a.red:hover{color:#FFFFFF;background:#9E3020}
+.dark{background:#4A2E1E;color:#FFFFFF}a.dark:hover{color:#FFFFFF}
+.out{background:#FFFFFF;color:#4A2E1E;box-shadow:inset 0 0 0 2.5px #4A2E1E}
+.off{background:#E3DCD6;color:#6B5344}
+.card{border:2.5px solid #4A2E1E;border-radius:20px;background:#FFFFFF;box-sizing:border-box}
+.lab{font-size:14px;font-weight:800;margin:0 0 6px;display:block}
+.in{height:46px;border:2px solid #4A2E1E;border-radius:14px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:15px;color:#6B5344;box-sizing:border-box;background:#FFFFFF}
+.in.full{color:#4A2E1E}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:0 15px;height:40px;font-size:14px;font-weight:800;box-shadow:inset 0 0 0 2px #4A2E1E;white-space:nowrap;background:#FFFFFF;text-decoration:none;flex-shrink:0}
+.chip.on{background:#4A2E1E;color:#FFFFFF}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:2px solid #4A2E1E;background:#FFFFFF}
+.tag.ag{background:#4A2E1E;color:#FFFFFF}
+.tag.or{background:#F2A541}
+.tag.ok{background:#C3D9B3}
+.opt{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;border-radius:16px;box-shadow:inset 0 0 0 2px #4A2E1E;box-sizing:border-box;font-size:15px;background:#FFFFFF}
+.opt.on{box-shadow:inset 0 0 0 3px #4A2E1E;background:#FFF3E0}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #4A2E1E;box-sizing:border-box;flex-shrink:0;background:#FFFFFF}
+.opt.on .dot{background:radial-gradient(#4A2E1E 0 4px,#FFFFFF 5px)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.hr{height:2px;background:#E6EDDC;border:none;margin:0}
+</style>
+</helmet>
+<div style="width:1360px;height:880px;box-sizing:border-box;padding:32px 0 0;background:#FFFFFF;color:#4A2E1E;font-family:'Nunito',sans-serif;display:flex;justify-content:space-evenly;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Inicio, con el aviso de cookies</p><div class="ph"><div class="sc"><div class="mh"><button class="ib" aria-label="Menú"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h11"/></svg></button><a href="#" class="logo">Noah’s space</a><a href="#" class="cart" aria-label="Carrito"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></a></div>
+<div style="height:180px;overflow:hidden;margin:6px 16px 0;background:#C3D9B3;border:2.5px solid #4A2E1E;border-radius:26px"><img src="/_blob/f76a149616a0137fc1b57e19445205cc" alt="Autorretrato de Noah con gorro rojo" style="width:250px;display:block;margin:0 auto"></div>
+<div style="padding:14px 22px 0"><h1 class="t" style="font-size:30px">Hola, soy Noah</h1><p class="p" style="margin-top:8px;font-size:15px;line-height:1.5">Dibujo desde Tucumán. Stickers, prints, pins, llaveros y mis dibujos en PNG.</p></div>
+<div style="margin:50px 16px 0;background:#F2A541;border:2.5px solid #4A2E1E;border-radius:24px;padding:16px 18px 18px;position:relative">
+<img src="/_blob/6ebbe3a6637c61db867ec81b312f3030" alt="" style="position:absolute;left:22px;top:-48px;width:74px;clip-path:inset(0 0 42% 0)">
+<img src="/_blob/c98aa26f7beed863d024e52efc96bf26" alt="" style="position:absolute;right:-6px;bottom:-6px;width:96px">
+<p class="t" style="font-size:23px">¡Unite a mi mail club!</p>
+<p class="p" style="margin:6px 0 12px;font-size:14px;line-height:1.45;max-width:210px">Comprá hasta el 20 para recibir la carta de diciembre. En papel o digital, sin suscripción.</p>
+<a href="#" class="btn dark" style="display:inline-block;padding:12px 18px;font-size:14px">Quiero mi carta</a></div>
+<div style="padding:16px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><div class="card" style="padding:8px;border-radius:18px;position:relative"><div style="height:66px;background:#F6B7AE;border-radius:12px;display:flex;align-items:center;justify-content:center"><img src="/_blob/fc7a9163787376b84814218833b11365" alt="Sticker gato con corona" style="height:51px;display:block"></div><p class="p" style="margin-top:8px;font-size:14px;font-weight:800;line-height:1.25">Gato con corona</p><p class="p" style="font-size:14px">$[precio]</p></div><div class="card" style="padding:8px;border-radius:18px;position:relative"><img src="/_blob/cdf558b983f742ef0dafdff9867908fd" alt="Print café" style="width:100%;height:66px;object-fit:cover;display:block;border-radius:12px"><p class="p" style="margin-top:8px;font-size:14px;font-weight:800;line-height:1.25">Print café</p><p class="p" style="font-size:14px">$[precio]</p></div></div>
+<div class="card" role="dialog" aria-label="Cookies" style="position:absolute;left:10px;right:10px;bottom:10px;padding:16px;border-radius:22px;box-shadow:0 -6px 0 rgba(74,46,30,0.12)">
+<p class="t" style="font-size:18px">¿Te molestan unas cookies?</p>
+<p class="p" style="margin:6px 0 12px;font-size:14px;line-height:1.45">Las usamos para saber cómo llegás a la tienda y medir la publicidad. Solo se activan si aceptás. <a href="#" style="font-weight:800">Más info</a></p>
+<div style="display:flex;gap:8px"><a href="#" class="btn dark" style="flex:1;padding:12px;font-size:14px">Aceptar</a><a href="#" class="btn out" style="flex:1;padding:12px;font-size:14px">Solo las necesarias</a></div></div></div></div></div><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Tienda</p><div class="ph"><div class="sc"><div class="mh"><button class="ib" aria-label="Menú"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h11"/></svg></button><a href="#" class="logo">Noah’s space</a><a href="#" class="cart" aria-label="Carrito, 2 productos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg><span class="badge">2</span></a></div>
+<div style="padding:10px 16px 0"><h1 class="t" style="font-size:28px;margin:0 6px 12px">Tienda</h1>
+<div class="in" style="border-radius:999px">Buscar stickers, prints y más<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></div></div>
+<div style="display:flex;gap:8px;padding:12px 16px 0;overflow:hidden"><a href="#" class="chip on">Todo</a><a href="#" class="chip">Stickers</a><a href="#" class="chip">Prints</a><a href="#" class="chip">Pins</a><a href="#" class="chip">Llaveros</a></div>
+<div class="row" style="padding:14px 16px 0;align-items:center;gap:6px"><span style="font-size:13px;white-space:nowrap" class="mu">24 productos</span>
+<span style="display:flex;gap:8px"><a href="#" class="chip" style="gap:4px;height:36px;padding:0 11px;font-size:13px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>Filtrar</a><a href="#" class="chip" style="gap:2px;height:36px;padding:0 11px;font-size:13px">Novedades<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a></span></div>
+<div style="padding:12px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div class="card" style="padding:8px;border-radius:18px;position:relative"><div style="height:96px;background:#F6B7AE;border-radius:12px;display:flex;align-items:center;justify-content:center"><img src="/_blob/fc7a9163787376b84814218833b11365" alt="Sticker gato con corona" style="height:74px;display:block"></div><span class="tag or" style="position:absolute;left:14px;top:14px">También en PNG</span><p class="p" style="margin-top:8px;font-size:14px;font-weight:800;line-height:1.25">Gato con corona</p><p class="p" style="font-size:14px">$[precio]</p></div><div class="card" style="padding:8px;border-radius:18px;position:relative"><img src="/_blob/7fa650d0679585b687c2154780b5e692" alt="Print abrigos" style="width:100%;height:96px;object-fit:cover;display:block;border-radius:12px"><p class="p" style="margin-top:8px;font-size:14px;font-weight:800;line-height:1.25">Print abrigos</p><p class="p" style="font-size:14px">$[precio]</p></div><div class="card" style="padding:8px;border-radius:18px;position:relative"><div style="height:96px;background:#F6B7AE;border-radius:12px;display:flex;align-items:center;justify-content:center"><img src="/_blob/6ebbe3a6637c61db867ec81b312f3030" alt="Sticker gato gris" style="height:74px;display:block"></div><span class="tag ag" style="position:absolute;left:14px;top:14px">Agotado</span><p class="p" style="margin-top:8px;font-size:14px;font-weight:800;line-height:1.25">Gato gris</p><p class="p" style="font-size:14px">$[precio]</p></div><div class="card" style="padding:8px;border-radius:18px;position:relative"><img src="/_blob/aab71674a357d413e2a0cac5cbc42d01" alt="Print amigas" style="width:100%;height:96px;object-fit:cover;display:block;border-radius:12px"><p class="p" style="margin-top:8px;font-size:14px;font-weight:800;line-height:1.25">Print amigas</p><p class="p" style="font-size:14px">$[precio]</p></div><div class="card" style="padding:8px;border-radius:18px;position:relative"><img src="/_blob/61e293d7a962c60c798fee86c5236896" alt="Print dos chicas" style="width:100%;height:96px;object-fit:cover;display:block;border-radius:12px"><p class="p" style="margin-top:8px;font-size:14px;font-weight:800;line-height:1.25">Print dos chicas</p><p class="p" style="font-size:14px">$[precio]</p></div><div class="card" style="padding:8px;border-radius:18px;position:relative"><div style="height:96px;background:#F6B7AE;border-radius:12px;display:flex;align-items:center;justify-content:center"><img src="/_blob/6a29ec3e485c94a333c49c9b5cb26202" alt="Sticker gato naranja" style="height:74px;display:block"></div><p class="p" style="margin-top:8px;font-size:14px;font-weight:800;line-height:1.25">Gato naranja</p><p class="p" style="font-size:14px">$[precio]</p></div></div></div></div></div><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Producto agotado en papel</p><div class="ph"><div class="sc"><div class="mh"><a href="#" class="ib" aria-label="Volver"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><a href="#" class="logo">Noah’s space</a><a href="#" class="cart" aria-label="Carrito, 2 productos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg><span class="badge">2</span></a></div>
+<div style="margin:8px 16px 0;height:220px;background:#F6B7AE;border:2.5px solid #4A2E1E;border-radius:26px;display:flex;align-items:center;justify-content:center;position:relative">
+<img src="/_blob/6ebbe3a6637c61db867ec81b312f3030" alt="Sticker gato gris" style="height:170px;transform:rotate(-5deg)"><span class="tag ag" style="position:absolute;left:14px;top:14px">Sticker agotado</span></div>
+<div style="padding:16px 20px 0"><h1 class="t" style="font-size:28px">Gato gris</h1>
+<div class="row" style="margin-top:4px;align-items:center"><span style="font-size:18px;font-weight:800">$[precio]</span><span style="display:flex;gap:6px;align-items:center;font-size:13px"><span style="display:inline-flex;gap:2px" aria-label="5 de 5 estrellas"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg></span> 2 reseñas</span></div>
+<p class="lab" style="margin-top:12px">Formato</p>
+<div role="radiogroup" aria-label="Formato" style="display:flex;gap:8px">
+<div style="flex:1;height:52px;border:2.5px dashed #9C8A7E;border-radius:16px;color:#6B5344;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:800;line-height:1.15">Sticker físico<span style="font-size:12px;font-weight:600">Agotado</span></div>
+<div style="flex:1;height:52px;border:2.5px solid #4A2E1E;border-radius:16px;background:#F2A541;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:800;line-height:1.15">PNG digital<span style="font-size:12px;font-weight:600">Se descarga al pagar</span></div></div>
+<a href="#" class="btn red" style="margin-top:12px">Agregar al carrito</a>
+<p class="p mu" style="margin-top:8px;font-size:13px;line-height:1.45">El sticker en papel se agotó. La versión en PNG sigue disponible.</p>
+<div style="margin-top:14px"><div class="row" style="margin-bottom:10px"><p class="t" style="font-size:20px">Reseñas</p></div>
+<div style="border-top:2px solid #E6EDDC;padding-top:10px"><div class="row"><b style="font-size:14px">Cami</b><span style="display:inline-flex;gap:2px" aria-label="5 de 5 estrellas"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="#F2A541" stroke="#4A2E1E" stroke-width="1.8" stroke-linejoin="round"/></svg></span></div><p class="p" style="font-size:14px;line-height:1.45;margin-top:2px">Llegó súper bien cuidado y es más lindo en persona.</p></div></div></div></div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
