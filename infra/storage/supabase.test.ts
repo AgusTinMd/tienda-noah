@@ -26,7 +26,20 @@ const cliente = () =>
   crearClienteStorage({ url: "https://abc.supabase.co/", claveServicio: "clave-servicio" });
 
 describe("cliente de Storage", () => {
-  it("se autentica con la clave de servicio en cada llamada", async () => {
+  it("con una clave secreta nueva (sb_secret_...) la manda solo en el encabezado apikey", async () => {
+    respuesta = () => json({ Key: "imagenes/a.png" });
+    const nueva = crearClienteStorage({
+      url: "https://abc.supabase.co",
+      claveServicio: "sb_secret_abc123",
+    });
+    await nueva.subir("imagenes", "productos/a.png", new Uint8Array([1, 2]), "image/png");
+
+    const [llamada] = llamadas;
+    expect(llamada.headers.get("apikey")).toBe("sb_secret_abc123");
+    expect(llamada.headers.get("authorization")).toBeNull();
+  });
+
+  it("con una clave legacy (JWT de service_role) la manda también como Bearer", async () => {
     respuesta = () => json({ Key: "imagenes/a.png" });
     await cliente().subir("imagenes", "productos/a.png", new Uint8Array([1, 2]), "image/png");
 

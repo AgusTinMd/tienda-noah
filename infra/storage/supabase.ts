@@ -2,8 +2,8 @@ import type { AlmacenComprobantes } from "@/core/pagos/puertos";
 import { BUCKETS } from "./buckets";
 
 /**
- * Cliente mínimo de Supabase Storage (API REST, con fetch) autenticado con la clave de
- * servicio (SUPABASE_SERVICE_ROLE_KEY). Esa clave saltea RLS: se usa solo en el servidor y
+ * Cliente mínimo de Supabase Storage (API REST, con fetch) autenticado con la clave secreta
+ * de servicio (SUPABASE_SERVICE_ROLE_KEY, del tipo sb_secret_...). Esa clave saltea RLS: se usa solo en el servidor y
  * nunca se manda al navegador. Al navegador solo le llegan URLs firmadas de un archivo.
  * API: https://supabase.github.io/storage/
  */
@@ -30,7 +30,12 @@ const noExiste = (status: number, cuerpo: string) =>
 
 export function crearClienteStorage(config: ConfigStorage) {
   const base = `${config.url.replace(/\/+$/, "")}/storage/v1`;
-  const auth = { authorization: `Bearer ${config.claveServicio}`, apikey: config.claveServicio };
+  // Las claves nuevas (sb_secret_...) no son JWT: van solo en `apikey` y el gateway de Supabase
+  // arma el JWT interno. Las legacy (JWT de service_role) van también como Bearer.
+  const clave = config.claveServicio;
+  const auth: Record<string, string> = clave.startsWith("sb_")
+    ? { apikey: clave }
+    : { apikey: clave, authorization: `Bearer ${clave}` };
 
   async function pedir(ruta: string, init: RequestInit = {}): Promise<Response> {
     return fetch(`${base}${ruta}`, { ...init, headers: { ...auth, ...init.headers } });

@@ -168,17 +168,17 @@ de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de c
 
 ## Variables de entorno
 
-| Variable                    | Dónde                         | Para qué                                                                                                 |
-| --------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`              | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`)          |
-| `DIRECT_URL`                | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                         |
-| `SUPABASE_URL`              | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                             |
-| `SUPABASE_SERVICE_ROLE_KEY` | `.env` y Vercel (obligatoria) | Clave secreta de servicio de Supabase: subidas a Storage y links firmados. Saltea RLS: **solo servidor** |
-| `CRON_SECRET`               | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)               |
-| `DB_POOL_MAX`               | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                                  |
-| `URL_PUBLICA`               | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción        |
-| `MP_ACCESS_TOKEN`           | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                                   |
-| `MP_WEBHOOK_SECRET`         | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                               |
+| Variable                    | Dónde                         | Para qué                                                                                                                                                                                   |
+| --------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`              | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`)                                                                                            |
+| `DIRECT_URL`                | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                                                                                                           |
+| `SUPABASE_URL`              | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                                                                                                               |
+| `SUPABASE_SERVICE_ROLE_KEY` | `.env` y Vercel (obligatoria) | Clave secreta de Supabase (`sb_secret_...`, de Project Settings → API Keys → Secret keys; no la legacy de service_role): subidas a Storage y links firmados. Saltea RLS: **solo servidor** |
+| `CRON_SECRET`               | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)                                                                                                 |
+| `DB_POOL_MAX`               | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                                                                                                                    |
+| `URL_PUBLICA`               | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción                                                                                          |
+| `MP_ACCESS_TOKEN`           | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                                                                                                                     |
+| `MP_WEBHOOK_SECRET`         | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                                                                                                                 |
 
 ## Despliegue en Vercel
 
