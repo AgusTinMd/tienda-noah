@@ -2,6 +2,7 @@
 
 import { cliente } from "@/cliente";
 import { numeroLegible } from "@/core/pedidos/numero";
+import { checkout } from "@/infra/checkout";
 import { transferencia } from "@/infra/transferencia";
 import { fallo } from "./mensajes";
 import type {
@@ -18,10 +19,11 @@ import type {
 
 const textoToken = (token: unknown) => (typeof token === "string" ? token.trim() : "");
 
-/** Seguimiento del pedido. Implementación: PR del checkout. */
+/** Seguimiento del pedido (también la vuelta de Mercado Pago). */
 export async function verPedido(token: string): Promise<ResultadoVerPedido> {
-  void token;
-  throw new Error("verPedido todavía sin implementar (PR del checkout).");
+  const t = textoToken(token);
+  const pedido = t ? await checkout.verPedido(t) : null;
+  return pedido ? { ok: true, pedido } : fallo("no_existe", "pedido_no_existe");
 }
 
 /** Alias, CBU, titular, total y vencimiento de la reserva de 48 h. */
