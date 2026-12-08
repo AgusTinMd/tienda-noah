@@ -24,7 +24,7 @@ armar(['Main','Web-1-Salvia','B-Galeria','Web-2-Galeria','C-Gatitos','Web-3-Gati
 
 cover_mezcla='''<section class="pg" style="width:1360px;height:880px;box-sizing:border-box;background:#FFFFFF;display:flex;align-items:center;gap:64px;padding:80px;font-family:'Nunito',sans-serif;color:#4A2E1E">
 <img src="arte/mini-noah.png" alt="" style="width:420px">
-<div><h1 style="margin:0;font-family:'Caprasimo',serif;font-weight:400;font-size:64px;line-height:1">Noah’s space<br>La 1 y la 3 juntas</h1>
-<p style="font-size:20px;line-height:1.55;max-width:620px;margin:24px 0 0">Ahora con fondo blanco, como la opción 2. Del camino 1 quedan tu retrato sobre su verde, el rojo del gorro y el naranja de la remera. Del camino 3, los gatos que se asoman y las tarjetas con contorno. En la página del celular, a la izquierda, hay una muestra con tres letras para que elijas la que más te guste.</p>
+<div><h1 style="margin:0;font-family:'DynaPuff',sans-serif;font-weight:700;font-size:60px;line-height:1">Noah’s space<br>La 1 y la 3 juntas</h1>
+<p style="font-size:20px;line-height:1.55;max-width:620px;margin:24px 0 0">Con fondo blanco como la opción 2 y la letra DynaPuff de la opción 3, en marrón. Del camino 1 quedan tu retrato sobre su verde, el rojo del gorro y el naranja de la remera. Del camino 3, los gatos que se asoman y las tarjetas con contorno. Primero el celular y después la compu.</p>
 <p style="font-size:16px;line-height:1.5;max-width:620px;margin:20px 0 0">Los precios, nombres de productos y fotos son de ejemplo.</p></div></section>'''
 armar(['Mix-1y3','Web-Mix-1y3'],cover_mezcla,'mezcla-1y3-noah.html',"Noah's space · Mezcla 1 + 3")
