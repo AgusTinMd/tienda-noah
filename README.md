@@ -91,6 +91,38 @@ Reglas de la tabla de zonas (`core/envios/zonas.ts`):
 - Una zona sin provincias ni códigos no cubre nada (no hay comodín): "Resto del país" lista sus provincias.
 - La provincia se compara sin tildes ni mayúsculas, y reconoce "CABA", "Capital Federal" y "Provincia de Buenos Aires". `PROVINCIAS` tiene las 24 jurisdicciones para el selector.
 
+## Pagos con Mercado Pago
+
+Checkout Pro con la **API de Orders** (la de Preferencias queda como vía vieja) y webhook.
+Core: `core/pagos/` (puerto `PasarelaMercadoPago`, casos de uso `iniciarPagoMercadoPago` y
+`procesarNotificacionPago`). Infra: `infra/mercadopago/` con el SDK oficial.
+
+- **Pagar:** después de `checkout.crearPedido(...)` con `medioPago: "mercadopago"`, `checkout.pagarConMercadoPago(pedidoId)` crea la order y devuelve su `checkout_url`.
+  - La order lleva los ítems y el envío como un ítem más (la suma es el total del pedido) y `external_reference` = id del pedido.
+  - Manda nombre y apellido del comprador y el resumen de tarjeta con el nombre de la tienda (`statement_descriptor`, desde `cliente/`), como pide el checklist de calidad de Mercado Pago.
+  - Excluye efectivo (`not_allowed_types: ticket, atm`), usa `capture_mode: automatic` (aprobado o rechazado en el momento) y su `expiration_time` termina con la reserva de 30 minutos.
+  - Al volver, Mercado Pago redirige a `/pedido/<token>?pago=aprobado|pendiente|rechazado` (la página es del chat Visual; ver `infra/rutas.ts`).
+- **Webhook:** `POST /api/webhooks/mercadopago`. Las orders no tienen URL de notificación propia: vale la que se configura en el panel.
+  - Verifica `x-signature` con `MP_WEBHOOK_SECRET` (validador del SDK; prueba el `data.id` tal cual y en minúsculas); lo que no valida → 401.
+  - Solo procesa `type=order` y consulta la order a la API: el cuerpo del aviso no se usa.
+  - Aprobada por el total → `registrarPagoAprobado` (idempotente; reactiva un pedido vencido si hay stock o lo marca para revisión).
+  - Pendiente, rechazada o devuelta → el pedido no cambia.
+  - Aprobada por otro monto o moneda → no se da por pagada y queda con `requiereRevision`.
+  - Responde 500 solo cuando conviene que Mercado Pago reintente (conflicto o error).
+- En local, Mercado Pago no puede llamar a `localhost`: el webhook se prueba contra el despliegue.
+
+### Pasos en Mercado Pago (los hace Agustín)
+
+1. En [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/panel/app), **Crear aplicación**: Checkout Pro, tipo de API **API de Orders**, nombre `tienda-noah-pruebas`.
+2. En la aplicación → **Cuentas de prueba**: crear un usuario **vendedor** y uno **comprador** (Argentina). Guardá sus datos; no los pegues en el chat ni en el repo.
+3. Entrar al panel **con el usuario vendedor de prueba**, crear ahí una aplicación igual (Checkout Pro, API de Orders) y copiar su **Access Token** de producción (con un usuario de prueba son credenciales de prueba) a `MP_ACCESS_TOKEN`.
+4. En esa aplicación → **Webhooks → Configurar notificaciones**:
+   - En **Producción** (para Mercado Pago, las credenciales del vendedor de prueba son de producción), URL: `https://tienda-noah-swart.vercel.app/api/webhooks/mercadopago`.
+   - Evento: **Order (Mercado Pago)**.
+   - Guardar y copiar la **Clave secreta**: va a `MP_WEBHOOK_SECRET`.
+5. Cargar `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en el `.env` local y en Vercel (Production y Preview) y hacer Redeploy de `DEV`.
+6. Para pagar en las pruebas: entrar a Checkout Pro **con el usuario comprador de prueba** y usar las [tarjetas de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test-introduction) (titular `APRO` para aprobado, `OTHE` para rechazado).
+
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
@@ -125,13 +157,16 @@ de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de c
 
 ## Variables de entorno
 
-| Variable       | Dónde                         | Para qué                                                                                        |
-| -------------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `DATABASE_URL` | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`) |
-| `DIRECT_URL`   | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                |
-| `SUPABASE_URL` | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                    |
-| `CRON_SECRET`  | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)      |
-| `DB_POOL_MAX`  | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                         |
+| Variable            | Dónde                         | Para qué                                                                                          |
+| ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`)   |
+| `DIRECT_URL`        | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                  |
+| `SUPABASE_URL`      | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                      |
+| `CRON_SECRET`       | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)        |
+| `DB_POOL_MAX`       | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                           |
+| `URL_PUBLICA`       | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción |
+| `MP_ACCESS_TOKEN`   | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                            |
+| `MP_WEBHOOK_SECRET` | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                        |
 
 ## Despliegue en Vercel
 
@@ -146,7 +181,7 @@ Previsualización para desarrollo y demos, plan Hobby. El build no necesita la b
 
 1. En Vercel: **Add New → Project** e importar el repo de GitHub. Framework: Next.js (lo detecta solo). No hace falta tocar el comando de build ni el de instalación.
 2. **Settings → Environments → Production → Branch Tracking** (en la interfaz vieja, **Settings → Git → Production Branch**): rama `DEV`.
-3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL` y `CRON_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
+3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
 4. Redeploy de `DEV` para que tome las variables.
 5. Pasar la URL de producción (`https://<proyecto>.vercel.app`) para programar Supabase Cron.
 

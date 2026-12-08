@@ -196,7 +196,8 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
    - Redirige a Checkout Pro.
    - El webhook aprobado pasa el pedido a `pagado`.
    - Si el pago no se aprueba en 30 minutos, el pedido se cancela y se devuelve el stock **(criterio propio)**.
-   - Para que ese plazo funcione, la preferencia excluye los pagos en efectivo (Rapipago, Pago Fácil), que tardan días en acreditarse **(criterio propio)**.
+   - Checkout Pro se integra con la API de Orders, porque Mercado Pago marca la de Preferencias como vía vieja. Para que ese plazo funcione, la order excluye los pagos en efectivo (Rapipago, Pago Fácil), que tardan días en acreditarse **(criterio propio)**. Además usa captura automática (el pago se aprueba o se rechaza en el momento) y vence junto con la reserva **(criterio propio)**.
+   - El webhook verifica la firma `x-signature` y consulta la order a la API; nunca usa el cuerpo del aviso. Un pago pendiente, rechazado o devuelto no cambia el pedido. Un pago aprobado por otro monto o moneda no lo da por pagado: queda marcado para que Noah lo revise **(criterio propio)**.
    - Si un webhook aprobado llega para un pedido ya cancelado, se reactiva cuando hay stock; si no, se marca para que Noah lo resuelva (reembolso o producción a pedido) **(criterio propio)**.
 5. **Transferencia:**
    - Pantalla y email con **alias y CBU**, titular, total y número de pedido.
