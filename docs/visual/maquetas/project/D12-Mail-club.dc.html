@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Escritorio: mail club</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4A2E1E}a:hover{color:#B83A26}
+.t{font-family:'DynaPuff',sans-serif;font-weight:700;margin:0;line-height:1.05}
+.p{margin:0}
+.mu{color:#6B5344}
+.ph{width:360px;height:768px;border-radius:44px;background:#4A2E1E;padding:8px;box-sizing:border-box;flex-shrink:0}
+.sc{height:100%;border-radius:37px;overflow:hidden;background:#FFFFFF;position:relative}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0}
+.logo{font-family:'DynaPuff',sans-serif;font-weight:700;font-size:23px;text-decoration:none}
+.ib{width:44px;height:44px;border:none;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:#4A2E1E;text-decoration:none;flex-shrink:0}
+.cart{width:44px;height:44px;border:2.5px solid #4A2E1E;border-radius:50%;background:#FFFFFF;padding:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;position:relative;flex-shrink:0}
+.badge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#B83A26;color:#FFFFFF;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #FFFFFF;box-sizing:border-box}
+.btn{display:block;text-align:center;border-radius:999px;padding:14px 18px;font-weight:800;font-size:16px;text-decoration:none;border:none;font-family:inherit;box-sizing:border-box;line-height:1.2}
+.red{background:#B83A26;color:#FFFFFF}a.red:hover{color:#FFFFFF;background:#9E3020}
+.dark{background:#4A2E1E;color:#FFFFFF}a.dark:hover{color:#FFFFFF}
+.out{background:#FFFFFF;color:#4A2E1E;box-shadow:inset 0 0 0 2.5px #4A2E1E}
+.off{background:#E3DCD6;color:#6B5344}
+.card{border:2.5px solid #4A2E1E;border-radius:20px;background:#FFFFFF;box-sizing:border-box}
+.lab{font-size:14px;font-weight:800;margin:0 0 6px;display:block}
+.in{height:46px;border:2px solid #4A2E1E;border-radius:14px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:15px;color:#6B5344;box-sizing:border-box;background:#FFFFFF}
+.in.full{color:#4A2E1E}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:0 15px;height:40px;font-size:14px;font-weight:800;box-shadow:inset 0 0 0 2px #4A2E1E;white-space:nowrap;background:#FFFFFF;text-decoration:none;flex-shrink:0}
+.chip.on{background:#4A2E1E;color:#FFFFFF}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:2px solid #4A2E1E;background:#FFFFFF}
+.tag.ag{background:#4A2E1E;color:#FFFFFF}
+.tag.or{background:#F2A541}
+.tag.ok{background:#C3D9B3}
+.opt{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;border-radius:16px;box-shadow:inset 0 0 0 2px #4A2E1E;box-sizing:border-box;font-size:15px;background:#FFFFFF}
+.opt.on{box-shadow:inset 0 0 0 3px #4A2E1E;background:#FFF3E0}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #4A2E1E;box-sizing:border-box;flex-shrink:0;background:#FFFFFF}
+.opt.on .dot{background:radial-gradient(#4A2E1E 0 4px,#FFFFFF 5px)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.hr{height:2px;background:#E6EDDC;border:none;margin:0}
+</style>
+</helmet>
+<div style="width:1360px;height:880px;box-sizing:border-box;background:#FFFFFF;color:#4A2E1E;font-family:'Nunito',sans-serif;overflow:hidden;position:relative"><header style="display:flex;align-items:center;justify-content:space-between;padding:22px 72px;border-bottom:2.5px solid #4A2E1E"><a href="#" class="logo" style="font-size:28px">Noah’s space</a><nav style="display:flex;gap:34px;font-size:17px;font-weight:800"><a href="#" style="text-decoration:none">Tienda</a><a href="#" style="text-decoration:none;box-shadow:inset 0 -3px 0 #F2A541">Mail club</a><a href="#" style="text-decoration:none">Sobre mí</a><a href="#" style="text-decoration:none">Comisiones</a></nav><span style="display:flex;gap:18px;align-items:center"><a href="#" class="ib" aria-label="Buscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><a href="#" style="text-decoration:none;font-size:17px;font-weight:800">Mi cuenta</a><a href="#" class="cart" aria-label="Carrito"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></a></span></header><div style="display:flex;gap:56px;padding:70px 72px 0">
+<div style="width:520px;flex-shrink:0;height:400px;background:#F2A541;border:2.5px solid #4A2E1E;border-radius:32px;position:relative">
+<img src="/_blob/6ebbe3a6637c61db867ec81b312f3030" alt="" style="position:absolute;left:46px;top:-2px;width:100px;clip-path:inset(0 0 42% 0);transform:translateY(-58px)">
+<img src="/_blob/c98aa26f7beed863d024e52efc96bf26" alt="Sobre del mail club" style="position:absolute;left:50%;top:50%;width:300px;transform:translate(-50%,-50%) rotate(-4deg)"></div>
+<div style="flex:1"><p class="p" style="font-size:15px;font-weight:800">Mail club</p><h1 class="t" style="font-size:46px;margin-top:4px">La carta de diciembre</h1>
+<p class="p" style="margin-top:10px;font-size:17px;line-height:1.55;max-width:560px">Una carta por mes con stickers y un print. Sin suscripción: comprás solo los meses que quieras. <b>Comprá hasta el 20 para recibirla este mes.</b></p>
+<p class="lab" style="margin-top:18px">Formato</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px"><div class="opt on"><span class="dot"></span><span style="flex:1">En papel, por correo</span><b>$[precio]</b></div><div class="opt"><span class="dot"></span><span style="flex:1">Digital, en PNG</span><b>$[precio]</b></div></div>
+<a href="#" class="btn red" style="display:inline-block;margin-top:14px;padding:15px 30px">Quiero la carta de diciembre</a></div></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:46px 72px 0">
+<div class="card" style="padding:18px 20px;border-radius:22px;background:#FFFFFF"><p class="t" style="font-size:30px">1</p><p class="p" style="margin-top:4px;font-size:15px;line-height:1.45">Comprás la carta antes del 20.</p></div><div class="card" style="padding:18px 20px;border-radius:22px;background:#E6EDDC"><p class="t" style="font-size:30px">2</p><p class="p" style="margin-top:4px;font-size:15px;line-height:1.45">Noah la arma y la despacha el [día de despacho].</p></div><div class="card" style="padding:18px 20px;border-radius:22px;background:#F6B7AE"><p class="t" style="font-size:30px">3</p><p class="p" style="margin-top:4px;font-size:15px;line-height:1.45">Te llega por correo, o la descargás si es digital.</p></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

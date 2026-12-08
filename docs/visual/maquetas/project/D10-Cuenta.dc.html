@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Escritorio: mi cuenta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4A2E1E}a:hover{color:#B83A26}
+.t{font-family:'DynaPuff',sans-serif;font-weight:700;margin:0;line-height:1.05}
+.p{margin:0}
+.mu{color:#6B5344}
+.ph{width:360px;height:768px;border-radius:44px;background:#4A2E1E;padding:8px;box-sizing:border-box;flex-shrink:0}
+.sc{height:100%;border-radius:37px;overflow:hidden;background:#FFFFFF;position:relative}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0}
+.logo{font-family:'DynaPuff',sans-serif;font-weight:700;font-size:23px;text-decoration:none}
+.ib{width:44px;height:44px;border:none;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:#4A2E1E;text-decoration:none;flex-shrink:0}
+.cart{width:44px;height:44px;border:2.5px solid #4A2E1E;border-radius:50%;background:#FFFFFF;padding:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;position:relative;flex-shrink:0}
+.badge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#B83A26;color:#FFFFFF;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #FFFFFF;box-sizing:border-box}
+.btn{display:block;text-align:center;border-radius:999px;padding:14px 18px;font-weight:800;font-size:16px;text-decoration:none;border:none;font-family:inherit;box-sizing:border-box;line-height:1.2}
+.red{background:#B83A26;color:#FFFFFF}a.red:hover{color:#FFFFFF;background:#9E3020}
+.dark{background:#4A2E1E;color:#FFFFFF}a.dark:hover{color:#FFFFFF}
+.out{background:#FFFFFF;color:#4A2E1E;box-shadow:inset 0 0 0 2.5px #4A2E1E}
+.off{background:#E3DCD6;color:#6B5344}
+.card{border:2.5px solid #4A2E1E;border-radius:20px;background:#FFFFFF;box-sizing:border-box}
+.lab{font-size:14px;font-weight:800;margin:0 0 6px;display:block}
+.in{height:46px;border:2px solid #4A2E1E;border-radius:14px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:15px;color:#6B5344;box-sizing:border-box;background:#FFFFFF}
+.in.full{color:#4A2E1E}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:0 15px;height:40px;font-size:14px;font-weight:800;box-shadow:inset 0 0 0 2px #4A2E1E;white-space:nowrap;background:#FFFFFF;text-decoration:none;flex-shrink:0}
+.chip.on{background:#4A2E1E;color:#FFFFFF}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:2px solid #4A2E1E;background:#FFFFFF}
+.tag.ag{background:#4A2E1E;color:#FFFFFF}
+.tag.or{background:#F2A541}
+.tag.ok{background:#C3D9B3}
+.opt{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;border-radius:16px;box-shadow:inset 0 0 0 2px #4A2E1E;box-sizing:border-box;font-size:15px;background:#FFFFFF}
+.opt.on{box-shadow:inset 0 0 0 3px #4A2E1E;background:#FFF3E0}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #4A2E1E;box-sizing:border-box;flex-shrink:0;background:#FFFFFF}
+.opt.on .dot{background:radial-gradient(#4A2E1E 0 4px,#FFFFFF 5px)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.hr{height:2px;background:#E6EDDC;border:none;margin:0}
+</style>
+</helmet>
+<div style="width:1360px;height:880px;box-sizing:border-box;background:#FFFFFF;color:#4A2E1E;font-family:'Nunito',sans-serif;overflow:hidden;position:relative"><header style="display:flex;align-items:center;justify-content:space-between;padding:22px 72px;border-bottom:2.5px solid #4A2E1E"><a href="#" class="logo" style="font-size:28px">Noah’s space</a><nav style="display:flex;gap:34px;font-size:17px;font-weight:800"><a href="#" style="text-decoration:none">Tienda</a><a href="#" style="text-decoration:none">Mail club</a><a href="#" style="text-decoration:none">Sobre mí</a><a href="#" style="text-decoration:none">Comisiones</a></nav><span style="display:flex;gap:18px;align-items:center"><a href="#" class="ib" aria-label="Buscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><a href="#" style="text-decoration:none;font-size:17px;font-weight:800">Mi cuenta</a><a href="#" class="cart" aria-label="Carrito"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></a></span></header><div style="display:flex;gap:48px;padding:34px 72px 0">
+<aside style="width:220px;flex-shrink:0"><h1 class="t" style="font-size:38px">Hola, Cami</h1>
+<nav style="display:flex;flex-direction:column;gap:8px;margin-top:22px"><a href="#" class="chip on" style="height:46px">Mis pedidos</a><a href="#" class="chip" style="height:46px">Descargas</a><a href="#" class="chip" style="height:46px">Mis datos</a><a href="#" style="font-weight:800;margin-top:8px;padding-left:15px">Cerrar sesión</a></nav></aside>
+<div style="flex:1;min-width:0"><p class="t" style="font-size:24px">Mis pedidos</p><div style="display:flex;flex-direction:column;gap:12px;margin-top:14px">
+<div class="card" style="padding:16px 20px;display:flex;gap:20px;align-items:center;border-radius:20px"><div style="width:120px"><b style="font-size:17px">#1043</b><p class="p mu" style="font-size:14px">3 de diciembre</p></div><span style="flex:1;font-size:15px">Print café, carta de diciembre y Gato con corona (PNG)</span><span class="tag or" style="font-size:13px">En camino</span><span style="width:170px;text-align:right"><a href="#" style="font-weight:800">Seguir el envío</a></span></div>
+<div class="card" style="padding:16px 20px;display:flex;gap:20px;align-items:center;border-radius:20px"><div style="width:120px"><b style="font-size:17px">#1031</b><p class="p mu" style="font-size:14px">18 de noviembre</p></div><span style="flex:1;font-size:15px">Print amigas</span><span class="tag ag" style="font-size:13px">Falta el comprobante</span><span style="width:170px;text-align:right"><a href="#" class="btn dark" style="padding:10px 14px;font-size:14px">Subir comprobante</a></span></div>
+<div class="card" style="padding:16px 20px;display:flex;gap:20px;align-items:center;border-radius:20px"><div style="width:120px"><b style="font-size:17px">#0987</b><p class="p mu" style="font-size:14px">2 de octubre</p></div><span style="flex:1;font-size:15px">Gato naranja y Gato gris</span><span class="tag ok" style="font-size:13px">Entregado</span><span style="width:170px;text-align:right"><a href="#" style="font-weight:800">Dejar una reseña</a></span></div></div>
+<p class="t" style="font-size:24px;margin-top:28px">Descargas</p>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px">
+<div class="card" style="padding:12px;display:flex;gap:12px;align-items:center;border-radius:18px"><div style="width:56px;flex-shrink:0"><div style="height:56px;background:#F6B7AE;border-radius:10px;display:flex;align-items:center;justify-content:center"><img src="/_blob/fc7a9163787376b84814218833b11365" alt="Sticker gato con corona" style="height:43px;display:block"></div></div><span style="flex:1;font-size:14px"><b>Gato con corona</b><br><span class="mu">PNG</span></span><a href="#" class="ib" style="border:2px solid #4A2E1E;border-radius:12px" aria-label="Descargar Gato con corona"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg></a></div><div class="card" style="padding:12px;display:flex;gap:12px;align-items:center;border-radius:18px"><div style="width:56px;flex-shrink:0"><img src="/_blob/aab71674a357d413e2a0cac5cbc42d01" alt="Print amigas" style="width:100%;height:56px;object-fit:cover;display:block;border-radius:10px"></div><span style="flex:1;font-size:14px"><b>Print amigas</b><br><span class="mu">PNG</span></span><a href="#" class="ib" style="border:2px solid #4A2E1E;border-radius:12px" aria-label="Descargar Print amigas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg></a></div><div class="card" style="padding:12px;display:flex;gap:12px;align-items:center;border-radius:18px"><div style="width:56px;flex-shrink:0"><div style="height:56px;background:#F6B7AE;border-radius:10px;display:flex;align-items:center;justify-content:center"><img src="/_blob/6a29ec3e485c94a333c49c9b5cb26202" alt="Sticker gato naranja" style="height:43px;display:block"></div></div><span style="flex:1;font-size:14px"><b>Gato naranja</b><br><span class="mu">PNG</span></span><a href="#" class="ib" style="border:2px solid #4A2E1E;border-radius:12px" aria-label="Descargar Gato naranja"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg></a></div></div>
+<p class="p mu" style="margin-top:10px;font-size:14px">Cada link vence a las 24 horas. Se renueva cada vez que entrás.</p></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

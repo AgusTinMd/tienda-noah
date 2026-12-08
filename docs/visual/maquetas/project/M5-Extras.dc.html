@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Celular: mail club cerrado, menú y pie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4A2E1E}a:hover{color:#B83A26}
+.t{font-family:'DynaPuff',sans-serif;font-weight:700;margin:0;line-height:1.05}
+.p{margin:0}
+.mu{color:#6B5344}
+.ph{width:360px;height:768px;border-radius:44px;background:#4A2E1E;padding:8px;box-sizing:border-box;flex-shrink:0}
+.sc{height:100%;border-radius:37px;overflow:hidden;background:#FFFFFF;position:relative}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 0}
+.logo{font-family:'DynaPuff',sans-serif;font-weight:700;font-size:23px;text-decoration:none}
+.ib{width:44px;height:44px;border:none;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:#4A2E1E;text-decoration:none;flex-shrink:0}
+.cart{width:44px;height:44px;border:2.5px solid #4A2E1E;border-radius:50%;background:#FFFFFF;padding:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;position:relative;flex-shrink:0}
+.badge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#B83A26;color:#FFFFFF;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #FFFFFF;box-sizing:border-box}
+.btn{display:block;text-align:center;border-radius:999px;padding:14px 18px;font-weight:800;font-size:16px;text-decoration:none;border:none;font-family:inherit;box-sizing:border-box;line-height:1.2}
+.red{background:#B83A26;color:#FFFFFF}a.red:hover{color:#FFFFFF;background:#9E3020}
+.dark{background:#4A2E1E;color:#FFFFFF}a.dark:hover{color:#FFFFFF}
+.out{background:#FFFFFF;color:#4A2E1E;box-shadow:inset 0 0 0 2.5px #4A2E1E}
+.off{background:#E3DCD6;color:#6B5344}
+.card{border:2.5px solid #4A2E1E;border-radius:20px;background:#FFFFFF;box-sizing:border-box}
+.lab{font-size:14px;font-weight:800;margin:0 0 6px;display:block}
+.in{height:46px;border:2px solid #4A2E1E;border-radius:14px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:15px;color:#6B5344;box-sizing:border-box;background:#FFFFFF}
+.in.full{color:#4A2E1E}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:0 15px;height:40px;font-size:14px;font-weight:800;box-shadow:inset 0 0 0 2px #4A2E1E;white-space:nowrap;background:#FFFFFF;text-decoration:none;flex-shrink:0}
+.chip.on{background:#4A2E1E;color:#FFFFFF}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:2px solid #4A2E1E;background:#FFFFFF}
+.tag.ag{background:#4A2E1E;color:#FFFFFF}
+.tag.or{background:#F2A541}
+.tag.ok{background:#C3D9B3}
+.opt{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;border-radius:16px;box-shadow:inset 0 0 0 2px #4A2E1E;box-sizing:border-box;font-size:15px;background:#FFFFFF}
+.opt.on{box-shadow:inset 0 0 0 3px #4A2E1E;background:#FFF3E0}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #4A2E1E;box-sizing:border-box;flex-shrink:0;background:#FFFFFF}
+.opt.on .dot{background:radial-gradient(#4A2E1E 0 4px,#FFFFFF 5px)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.hr{height:2px;background:#E6EDDC;border:none;margin:0}
+</style>
+</helmet>
+<div style="width:1360px;height:880px;box-sizing:border-box;padding:32px 0 0;background:#FFFFFF;color:#4A2E1E;font-family:'Nunito',sans-serif;display:flex;justify-content:space-evenly;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Mail club sin carta abierta</p><div class="ph"><div class="sc"><div class="mh"><button class="ib" aria-label="Menú"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M4 16h11"/></svg></button><a href="#" class="logo">Noah’s space</a><a href="#" class="cart" aria-label="Carrito"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></a></div>
+<div style="padding:8px 20px 0"><h1 class="t" style="font-size:28px">Mail club</h1></div>
+<div style="margin:56px 16px 0;background:#FFFFFF;border:2.5px solid #4A2E1E;border-radius:26px;padding:20px 18px;position:relative;text-align:center">
+<img src="/_blob/6a29ec3e485c94a333c49c9b5cb26202" alt="" style="position:absolute;left:50%;margin-left:-40px;top:-52px;width:80px;clip-path:inset(0 0 42% 0)">
+<p class="t" style="font-size:24px">La próxima edición abre pronto</p>
+<p class="p" style="margin-top:8px;font-size:14px;line-height:1.5">La carta de diciembre ya cerró. Dejame tu email y te aviso cuando abra la de enero.</p></div>
+<div style="padding:14px 16px 0"><div style="background:#E6EDDC;border:2.5px solid #4A2E1E;border-radius:22px;padding:16px">
+<p class="t" style="font-size:20px">Avisame cuando abra</p><p class="p" style="margin:6px 0 10px;font-size:14px;line-height:1.45">Un mail cuando abra la carta nueva, y novedades de la tienda.</p>
+<div style="display:flex;flex-direction:column;gap:8px"><div class="in">Tu email</div><a href="#" class="btn dark" style="padding:12px;font-size:15px">Suscribirme</a></div>
+<p class="p" style="margin-top:8px;font-size:12px;line-height:1.4">Te llega un mail para confirmar. Te podés dar de baja con un clic.</p></div></div>
+<div style="padding:16px 20px 0"><div class="row" style="margin-bottom:10px"><p class="t" style="font-size:20px">Cartas anteriores</p></div><div style="display:flex;gap:10px">
+<div style="flex:1;background:#F2A541;border:2.5px solid #4A2E1E;border-radius:16px;height:70px;display:flex;align-items:center;justify-content:center"><img src="/_blob/c98aa26f7beed863d024e52efc96bf26" alt="Carta de noviembre" style="height:58px"></div>
+<div style="flex:1;background:#F6B7AE;border:2.5px solid #4A2E1E;border-radius:16px;height:70px;display:flex;align-items:center;justify-content:center"><img src="/_blob/c98aa26f7beed863d024e52efc96bf26" alt="Carta de octubre" style="height:58px"></div></div></div></div></div></div><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Menú</p><div class="ph"><div class="sc"><div class="mh"><button class="ib" aria-label="Cerrar menú"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="logo">Noah’s space</span><a href="#" class="cart" aria-label="Carrito"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></a></div>
+<div style="padding:10px 16px 0"><div class="in" style="border-radius:999px">Buscar en la tienda<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></div></div>
+<div style="padding:14px 22px 0"><p class="lab mu">Tienda</p><a href="#" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:2px solid #E6EDDC;text-decoration:none;font-size:17px;font-weight:800">Stickers<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><a href="#" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:2px solid #E6EDDC;text-decoration:none;font-size:17px;font-weight:800">Prints<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><a href="#" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:2px solid #E6EDDC;text-decoration:none;font-size:17px;font-weight:800">Pins y llaveros<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><a href="#" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:2px solid #E6EDDC;text-decoration:none;font-size:17px;font-weight:800">Digitales<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<p class="lab mu" style="margin-top:16px">Noah’s space</p><a href="#" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:2px solid #E6EDDC;text-decoration:none;font-size:17px;font-weight:800">Mail club<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><a href="#" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:2px solid #E6EDDC;text-decoration:none;font-size:17px;font-weight:800">Sobre mí<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><a href="#" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:2px solid #E6EDDC;text-decoration:none;font-size:17px;font-weight:800">Comisiones<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><a href="#" style="display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:2px solid #E6EDDC;text-decoration:none;font-size:17px;font-weight:800">Seguir mi pedido<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>
+<div style="padding:16px 16px 0"><a href="#" class="btn out">Ingresar a mi cuenta</a></div>
+<img src="/_blob/6ebbe3a6637c61db867ec81b312f3030" alt="" style="position:absolute;right:20px;bottom:-30px;width:90px;transform:rotate(-8deg)"></div></div></div><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p class="t" style="font-size:20px;line-height:28px">Pie con newsletter</p><div class="ph"><div class="sc"><div style="padding:16px"><div style="background:#C3D9B3;border:2.5px solid #4A2E1E;border-radius:22px;padding:16px">
+<p class="t" style="font-size:20px">Novedades por mail</p><p class="p" style="margin:6px 0 10px;font-size:14px;line-height:1.45">Te aviso cuando abre una carta nueva o subo dibujos.</p>
+<div style="display:flex;flex-direction:column;gap:8px"><div class="in">Tu email</div><a href="#" class="btn dark" style="padding:12px;font-size:15px">Suscribirme</a></div>
+<p class="p" style="margin-top:8px;font-size:12px;line-height:1.4">Te llega un mail para confirmar. Te podés dar de baja con un clic.</p></div></div>
+<div style="background:#4A2E1E;color:#FFFFFF;margin-top:6px;padding:22px 22px 30px;position:relative;min-height:470px;box-sizing:border-box">
+<img src="/_blob/6a29ec3e485c94a333c49c9b5cb26202" alt="" style="position:absolute;right:26px;top:-44px;width:70px;clip-path:inset(0 0 40% 0)">
+<p class="t" style="font-size:24px;color:#FFFFFF">Noah’s space</p><p class="p" style="margin-top:4px;font-size:14px;color:#E6EDDC">Dibujos hechos en Tucumán.</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:18px;font-size:15px;font-weight:800">
+<a href="#" style="color:#FFFFFF;text-decoration:none;min-height:36px">Tienda</a><a href="#" style="color:#FFFFFF;text-decoration:none">Seguir mi pedido</a>
+<a href="#" style="color:#FFFFFF;text-decoration:none;min-height:36px">Mail club</a><a href="#" style="color:#FFFFFF;text-decoration:none">Mi cuenta</a>
+<a href="#" style="color:#FFFFFF;text-decoration:none;min-height:36px">Sobre mí</a><a href="#" style="color:#FFFFFF;text-decoration:none">Envíos</a>
+<a href="#" style="color:#FFFFFF;text-decoration:none;min-height:36px">Comisiones</a><a href="#" style="color:#FFFFFF;text-decoration:none">Cookies</a></div>
+<a href="#" style="margin-top:16px;display:inline-flex;gap:8px;align-items:center;background:#FFFFFF;border-radius:999px;padding:10px 16px;text-decoration:none;font-weight:800;font-size:14px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4A2E1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r="0.6" fill="#4A2E1E"/></svg>@[instagram de Noah]</a>
+<p class="p" style="margin-top:18px;font-size:13px;color:#E6EDDC">Pagos con Mercado Pago o transferencia. Envíos por Andreani a todo el país.</p>
+<p class="p" style="margin-top:10px;font-size:13px;color:#E6EDDC">© 2026 Noah’s space</p></div></div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
