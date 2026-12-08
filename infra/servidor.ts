@@ -6,7 +6,9 @@ import { crearVencimientoPerezoso } from "./cron/vencimiento-perezoso";
 import { crearDependencias } from "./dependencias";
 import { notificadorLog } from "./notificaciones/notificador-log";
 import { crearPasarelaMercadoPago } from "./mercadopago/pasarela";
+import { ConfiguracionTransferenciaPrisma } from "./prisma/configuracion-transferencia";
 import { obtenerPrisma } from "./prisma/cliente";
+import { almacenComprobantes, crearClienteStorage } from "./storage/supabase";
 import { urlPublica } from "./rutas";
 
 /** Dependencias de core armadas con la base de la app. */
@@ -38,4 +40,25 @@ export function pasarelaMercadoPago() {
 export const dependenciasPagos = () => ({
   pedidos: dependencias().pedidos,
   pasarela: pasarelaMercadoPago(),
+});
+
+/**
+ * Storage de Supabase con la clave de servicio. Esta clave saltea RLS: se lee solo acá
+ * (archivo server-only) y nunca llega al navegador.
+ */
+export function clienteStorage() {
+  const url = process.env.SUPABASE_URL;
+  const claveServicio = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url) throw new Error("Falta SUPABASE_URL en el entorno (ver .env.example).");
+  if (!claveServicio) {
+    throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY en el entorno (ver .env.example).");
+  }
+  return crearClienteStorage({ url, claveServicio });
+}
+
+/** Dependencias del pago por transferencia con comprobante. */
+export const dependenciasTransferencia = () => ({
+  pedidos: dependencias().pedidos,
+  configuracion: new ConfiguracionTransferenciaPrisma(obtenerPrisma()),
+  almacen: almacenComprobantes(clienteStorage()),
 });

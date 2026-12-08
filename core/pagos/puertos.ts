@@ -49,3 +49,33 @@ export interface PasarelaMercadoPago {
   /** null si el cobro no existe. */
   consultarCobro(id: string): Promise<PagoInformado | null>;
 }
+
+// ─────────────────────────────── Transferencia ───────────────────────────────
+
+/** Datos de la cuenta de la tienda para recibir transferencias (ConfigTienda). */
+export interface DatosBancarios {
+  alias: string;
+  cbu: string;
+  titular: string;
+}
+
+export interface ConfiguracionTransferencia {
+  datosBancarios(): Promise<DatosBancarios>;
+}
+
+/**
+ * Carpeta de comprobantes del bucket privado. El navegador sube directo al almacenamiento con
+ * una URL firmada que arma el servidor; después el servidor lee el archivo para validarlo.
+ */
+export interface AlmacenComprobantes {
+  /** URL firmada para subir un archivo nuevo a esa ruta (sin pisar uno existente). */
+  urlDeSubida(ruta: string): Promise<string>;
+  /** Tamaño y primeros `cantidad` bytes del archivo; null si no existe. */
+  leerInicio(
+    ruta: string,
+    cantidad: number,
+  ): Promise<{ tamanioBytes: number; inicio: Uint8Array } | null>;
+  borrar(ruta: string): Promise<void>;
+  /** Link firmado de lectura que vence a los `segundos`. */
+  urlDeLectura(ruta: string, segundos: number): Promise<string>;
+}
