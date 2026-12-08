@@ -9,3 +9,9 @@ export const enlacesPrincipales: EnlaceNav[] = [
 ];
 
 export const hrefCarrito = "/carrito";
+
+/** Enlaces del pie: las secciones y el seguimiento sin cuenta. */
+export const enlacesPie: EnlaceNav[] = [
+  ...enlacesPrincipales,
+  { texto: "Seguir mi pedido", href: "/pedido" },
+];

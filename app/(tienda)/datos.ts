@@ -1,5 +1,8 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
+import { verCarrito } from "@/app/acciones/carrito";
+import type { Carrito } from "@/app/acciones/tipos";
 import { catalogo } from "@/infra/catalogo";
 import { cliente } from "@/cliente";
 import type { ProductoParaMostrar } from "@/infra/catalogo";
@@ -22,3 +25,18 @@ export function presentacionDe(producto: Pick<ProductoParaMostrar, "categoria">)
 }
 
 export const hrefProducto = (slug: string) => `/tienda/${encodeURIComponent(slug)}`;
+
+/**
+ * El carrito del visitante (cookie del servidor). Si la acción falla, devuelve null para que el
+ * encabezado y las páginas sigan andando; el error queda en el log del servidor.
+ */
+export async function leerCarrito(): Promise<Carrito | null> {
+  await connection();
+  try {
+    return await verCarrito();
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("No se pudo leer el carrito", error);
+    return null;
+  }
+}

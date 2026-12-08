@@ -1,0 +1,322 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { cotizarEnvio, crearPedido } from "@/app/acciones/checkout";
+import type { MedioPago, ResultadoEnvio } from "@/app/acciones/tipos";
+import { Boton } from "@/componentes/Boton";
+import { Campo, CampoSelector } from "@/componentes/Campo";
+import { unir } from "@/componentes/clases";
+import { formatearPrecio } from "@/componentes/formato";
+import { ResumenCompra } from "@/componentes/ResumenCompra";
+
+/** Texto para direcciones a las que no llega el envío (reemplaza al genérico del servidor). */
+export const TEXTO_SIN_ENVIO =
+  "Por ahora no llegamos con Andreani a esa dirección. Escribinos y buscamos otra forma de hacerte llegar el pedido.";
+
+export interface LineaResumen {
+  clave: string;
+  nombre: string;
+  detalle: string;
+  subtotal: number;
+}
+
+type Cotizacion =
+  { estado: "sin_datos" } | { estado: "cargando" } | { estado: "lista"; resultado: ResultadoEnvio };
+
+const opcionesPago: { valor: MedioPago; titulo: string; detalle: string }[] = [
+  {
+    valor: "mercadopago",
+    titulo: "Mercado Pago",
+    detalle: "Tarjeta, débito o dinero en cuenta. Te llevamos a Mercado Pago para pagar.",
+  },
+  {
+    valor: "transferencia",
+    titulo: "Transferencia bancaria",
+    detalle: "Te reservamos todo por 48 horas para que transfieras y subas el comprobante.",
+  },
+];
+
+const tituloPaso = "font-titulos text-xl font-bold md:text-2xl";
+
+/**
+ * Checkout como invitado: datos, envío (cotizado por el servidor) y medio de pago. Los precios y
+ * el envío salen siempre de las acciones; acá solo se muestran.
+ */
+export function FormularioCheckout({
+  lineas,
+  subtotal,
+  requiereEnvio,
+  provincias,
+}: {
+  lineas: LineaResumen[];
+  subtotal: number;
+  requiereEnvio: boolean;
+  provincias: readonly string[];
+}) {
+  const router = useRouter();
+  const id = useId();
+  const formulario = useRef<HTMLFormElement>(null);
+  const [cotizacion, setCotizacion] = useState<Cotizacion>({ estado: "sin_datos" });
+  const [error, setError] = useState<{ mensaje: string; alCarrito: boolean } | null>(null);
+  const [errorEnvio, setErrorEnvio] = useState("");
+  const [enviando, iniciar] = useTransition();
+  const [redirigiendo, setRedirigiendo] = useState(false);
+  const ultimaConsulta = useRef("");
+
+  async function cotizar() {
+    const datos = new FormData(formulario.current ?? undefined);
+    const provincia = String(datos.get("provincia") ?? "");
+    const codigoPostal = String(datos.get("codigoPostal") ?? "").trim();
+    if (!provincia || codigoPostal.length < 4) {
+      setCotizacion({ estado: "sin_datos" });
+      return;
+    }
+    const consulta = `${provincia}|${codigoPostal}`;
+    if (consulta === ultimaConsulta.current) return;
+    ultimaConsulta.current = consulta;
+    setErrorEnvio("");
+    setCotizacion({ estado: "cargando" });
+    try {
+      const resultado = await cotizarEnvio({ provincia, codigoPostal });
+      if (ultimaConsulta.current === consulta) setCotizacion({ estado: "lista", resultado });
+    } catch {
+      ultimaConsulta.current = "";
+      setCotizacion({ estado: "sin_datos" });
+      setErrorEnvio("No pudimos calcular el envío. Probá de nuevo en un rato.");
+    }
+  }
+
+  function alEnviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const datos = new FormData(evento.currentTarget);
+    const texto = (clave: string) => String(datos.get(clave) ?? "").trim();
+    setError(null);
+    setErrorEnvio("");
+    iniciar(async () => {
+      try {
+        const resultado = await crearPedido({
+          comprador: {
+            email: texto("email"),
+            nombre: texto("nombre"),
+            telefono: texto("telefono") || null,
+          },
+          direccion: requiereEnvio
+            ? {
+                calle: texto("calle"),
+                ciudad: texto("ciudad"),
+                provincia: texto("provincia"),
+                codigoPostal: texto("codigoPostal"),
+              }
+            : null,
+          medioPago: (texto("medioPago") || "mercadopago") as MedioPago,
+        });
+        if (resultado.ok) {
+          setRedirigiendo(true);
+          if (resultado.medioPago === "mercadopago" && resultado.urlPago) {
+            window.location.assign(resultado.urlPago);
+          } else {
+            router.push(`/pedido/${encodeURIComponent(resultado.token)}`);
+          }
+          return;
+        }
+        if (resultado.error === "sin_envio") setErrorEnvio(TEXTO_SIN_ENVIO);
+        else if (resultado.error === "falta_direccion") setErrorEnvio(resultado.mensaje);
+        else {
+          setError({
+            mensaje: resultado.mensaje,
+            alCarrito: ["carrito_vacio", "carrito_con_problemas", "sin_stock"].includes(
+              resultado.error,
+            ),
+          });
+        }
+      } catch {
+        setError({
+          mensaje: "No pudimos crear el pedido. Probá de nuevo en un rato.",
+          alCarrito: false,
+        });
+      }
+    });
+  }
+
+  const envio =
+    cotizacion.estado === "lista" && cotizacion.resultado.ok ? cotizacion.resultado : null;
+  const costoEnvio = !requiereEnvio ? 0 : envio ? envio.costo : null;
+  const ocupado = enviando || redirigiendo;
+
+  let textoEnvio: React.ReactNode = null;
+  if (requiereEnvio) {
+    if (cotizacion.estado === "cargando") textoEnvio = "Calculando el envío…";
+    else if (cotizacion.estado === "lista") {
+      const r = cotizacion.resultado;
+      if (r.ok && r.requiereEnvio) {
+        textoEnvio = (
+          <>
+            <strong>
+              Andreani a {r.nombreZona}: {formatearPrecio(r.costo)}
+            </strong>
+            {r.plazoEstimado ? `. Tarda ${r.plazoEstimado}.` : "."} Un solo envío por pedido.
+          </>
+        );
+      } else if (!r.ok) textoEnvio = r.error === "sin_envio" ? TEXTO_SIN_ENVIO : r.mensaje;
+    }
+  }
+  const envioConProblema =
+    Boolean(errorEnvio) || (cotizacion.estado === "lista" && !cotizacion.resultado.ok);
+
+  return (
+    <form
+      ref={formulario}
+      onSubmit={alEnviar}
+      aria-busy={ocupado}
+      className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_360px] md:gap-10"
+    >
+      <div className="flex flex-col gap-8">
+        <fieldset className="flex flex-col gap-4" disabled={ocupado}>
+          <legend className={tituloPaso}>1. Tus datos</legend>
+          <Campo
+            etiqueta="Email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            ayuda="Te mandamos ahí el detalle del pedido y el link para seguirlo."
+          />
+          <Campo etiqueta="Nombre y apellido" name="nombre" autoComplete="name" required />
+          <Campo
+            etiqueta="Teléfono (opcional)"
+            name="telefono"
+            type="tel"
+            autoComplete="tel"
+            ayuda="Por si tenemos que avisarte algo del envío."
+          />
+        </fieldset>
+
+        {requiereEnvio ? (
+          <fieldset className="flex flex-col gap-4" disabled={ocupado}>
+            <legend className={tituloPaso}>2. Envío</legend>
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
+              <CampoSelector
+                etiqueta="Provincia"
+                name="provincia"
+                required
+                defaultValue=""
+                autoComplete="address-level1"
+                onChange={cotizar}
+                opciones={[
+                  { valor: "", texto: "Elegí tu provincia" },
+                  ...provincias.map((provincia) => ({ valor: provincia, texto: provincia })),
+                ]}
+              />
+              <Campo
+                etiqueta="Código postal"
+                name="codigoPostal"
+                required
+                inputMode="numeric"
+                autoComplete="postal-code"
+                maxLength={8}
+                onBlur={cotizar}
+              />
+            </div>
+            <Campo
+              etiqueta="Calle, número, piso y depto"
+              name="calle"
+              required
+              autoComplete="street-address"
+            />
+            <Campo
+              etiqueta="Ciudad o localidad"
+              name="ciudad"
+              required
+              autoComplete="address-level2"
+            />
+            <p
+              id={`${id}-envio`}
+              role="status"
+              aria-live="polite"
+              className={unir(
+                "rounded-campo px-4 py-3 text-sm leading-relaxed empty:hidden",
+                envioConProblema ? "bg-error-claro font-bold text-error" : "bg-banda",
+              )}
+            >
+              {errorEnvio || textoEnvio}
+            </p>
+          </fieldset>
+        ) : (
+          <p className="rounded-campo bg-banda px-4 py-3 text-sm">
+            Todo tu pedido es digital: no hay envío.
+          </p>
+        )}
+
+        <fieldset className="flex flex-col gap-2" disabled={ocupado}>
+          <legend className={unir(tituloPaso, "mb-2")}>{requiereEnvio ? "3" : "2"}. Pago</legend>
+          {opcionesPago.map((opcion, indice) => (
+            <label
+              key={opcion.valor}
+              className="flex cursor-pointer gap-3 rounded-2xl bg-fondo p-4 contorno has-[:checked]:bg-acento-claro has-[:focus-visible]:anillo-foco"
+            >
+              <input
+                type="radio"
+                name="medioPago"
+                value={opcion.valor}
+                defaultChecked={indice === 0}
+                className="mt-1 size-5 shrink-0 accent-oscuro"
+              />
+              <span>
+                <span className="block font-extrabold">{opcion.titulo}</span>
+                <span className="block text-sm text-texto-suave">{opcion.detalle}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </div>
+
+      <ResumenCompra
+        className="md:sticky md:top-6"
+        filas={[
+          ...lineas.map((linea) => ({
+            etiqueta: `${linea.nombre} · ${linea.detalle}`,
+            valor: formatearPrecio(linea.subtotal),
+          })),
+          { etiqueta: "Subtotal", valor: formatearPrecio(subtotal) },
+          {
+            etiqueta: "Envío",
+            valor:
+              costoEnvio === null ? (
+                <span className="font-semibold text-texto-suave">Elegí provincia y CP</span>
+              ) : costoEnvio === 0 ? (
+                "Sin envío"
+              ) : (
+                formatearPrecio(costoEnvio)
+              ),
+          },
+        ]}
+        total={
+          costoEnvio === null
+            ? undefined
+            : { etiqueta: "Total", valor: formatearPrecio(subtotal + costoEnvio) }
+        }
+      >
+        <Boton type="submit" ancho disabled={ocupado} aria-busy={ocupado}>
+          {redirigiendo ? "Te llevamos al pago…" : enviando ? "Confirmando…" : "Confirmar pedido"}
+        </Boton>
+        <div role="alert" className="empty:hidden">
+          {error ? (
+            <p className="rounded-campo bg-error-claro px-4 py-3 text-sm font-bold text-error">
+              {error.mensaje}{" "}
+              {error.alCarrito ? (
+                <Link href="/carrito" className="text-error">
+                  Volver al carrito
+                </Link>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+        <p className="text-xs leading-snug text-texto-suave">
+          El total final lo confirma la tienda al crear el pedido.
+        </p>
+      </ResumenCompra>
+    </form>
+  );
+}

@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cache, Suspense } from "react";
-import { CompraProducto } from "@/componentes/CompraProducto";
 import { formatearPrecio } from "@/componentes/formato";
 import { avisoStock, opcionesDeFormato } from "@/componentes/formato-producto";
 import { GaleriaProducto } from "@/componentes/GaleriaProducto";
 import { Insignia } from "@/componentes/Insignia";
 import { urlTienda } from "@/componentes/filtros-catalogo";
+import { AgregarAlCarrito } from "../../_compra/AgregarAlCarrito";
 import { leerCatalogo, presentacionDe } from "../../datos";
 
 const buscarProducto = cache(async (slug: string) =>
@@ -88,7 +88,7 @@ async function Ficha({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) {
           </div>
         ) : null}
         <div className="mt-5">
-          <CompraProducto opciones={opciones} />
+          <AgregarAlCarrito productoId={producto.id} opciones={opciones} />
         </div>
         {aviso ? <p className="mt-3 max-w-[520px] text-sm text-texto-suave">{aviso}</p> : null}
         {producto.formatoFisico ? (
