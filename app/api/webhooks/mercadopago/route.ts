@@ -3,14 +3,14 @@ import { atenderWebhook } from "@/infra/mercadopago/webhook";
 import { dependenciasPagos } from "@/infra/servidor";
 
 /**
- * Webhook de Mercado Pago (notification_url de cada preferencia). Verifica la firma,
- * consulta el pago a la API y registra el pago aprobado. Ver infra/mercadopago/webhook.ts.
+ * Webhook de Mercado Pago (URL configurada en el panel, evento "Order (Mercado Pago)"). Verifica la firma,
+ * consulta la order a la API y registra el pago aprobado. Ver infra/mercadopago/webhook.ts.
  */
 export async function POST(request: Request) {
   const r = await atenderWebhook(
     { url: new URL(request.url), headers: request.headers },
     process.env.MP_WEBHOOK_SECRET,
-    (pagoId) => procesarNotificacionPago(dependenciasPagos(), pagoId),
+    (orderId) => procesarNotificacionPago(dependenciasPagos(), orderId),
   );
   return Response.json(r.cuerpo, { status: r.status });
 }

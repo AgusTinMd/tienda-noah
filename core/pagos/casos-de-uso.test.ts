@@ -11,7 +11,7 @@ import { RepositorioPedidosEnMemoria } from "../pedidos/pruebas/repositorio-en-m
 import { PLAZOS } from "../pedidos/reglas";
 import type { Pedido } from "../pedidos/tipos";
 import { iniciarPagoMercadoPago, procesarNotificacionPago } from "./casos-de-uso";
-import type { PagoInformado, PasarelaMercadoPago, PreferenciaPago } from "./puertos";
+import type { PagoInformado, PasarelaMercadoPago, SolicitudCobro } from "./puertos";
 
 const MINUTO = 60 * 1000;
 
@@ -21,13 +21,13 @@ let pedidos: DependenciasPedidos;
 let pasarela: PasarelaFalsa;
 
 class PasarelaFalsa implements PasarelaMercadoPago {
-  preferencias: PreferenciaPago[] = [];
+  cobros: SolicitudCobro[] = [];
   pagos = new Map<string, PagoInformado>();
-  async crearPreferencia(preferencia: PreferenciaPago) {
-    this.preferencias.push(preferencia);
-    return { urlPago: `https://mp.test/checkout/${preferencia.referenciaExterna}` };
+  async crearCobro(cobro: SolicitudCobro) {
+    this.cobros.push(cobro);
+    return { urlPago: `https://mp.test/checkout/${cobro.referenciaExterna}` };
   }
-  async consultarPago(id: string) {
+  async consultarCobro(id: string) {
     return this.pagos.get(id) ?? null;
   }
 }
@@ -105,13 +105,13 @@ function pagoInformado(pedido: Pedido, cambios: Partial<PagoInformado> = {}): Pa
 }
 
 describe("iniciarPagoMercadoPago", () => {
-  it("arma la preferencia con los ítems, el envío, el comprador y el vencimiento de la reserva", async () => {
+  it("arma el cobro con los ítems, el envío, el comprador y el vencimiento de la reserva", async () => {
     const pedido = await pedidoNuevo();
 
     const r = await iniciarPagoMercadoPago(deps(), pedido.id);
 
     expect(r).toEqual({ ok: true, urlPago: `https://mp.test/checkout/${pedido.id}` });
-    expect(pasarela.preferencias).toEqual([
+    expect(pasarela.cobros).toEqual([
       {
         referenciaExterna: pedido.id,
         tokenSeguimiento: pedido.tokenSeguimiento,
@@ -127,10 +127,10 @@ describe("iniciarPagoMercadoPago", () => {
     ]);
   });
 
-  it("la suma de la preferencia es el total del pedido", async () => {
+  it("la suma del cobro es el total del pedido", async () => {
     const pedido = await pedidoNuevo();
     await iniciarPagoMercadoPago(deps(), pedido.id);
-    const suma = pasarela.preferencias[0].items.reduce(
+    const suma = pasarela.cobros[0].items.reduce(
       (total, i) => total + i.precioUnitario * i.cantidad,
       0,
     );
@@ -143,7 +143,7 @@ describe("iniciarPagoMercadoPago", () => {
       items: [{ productoId: "sticker", formato: "digital", cantidad: 1 }],
     });
     await iniciarPagoMercadoPago(deps(), pedido.id);
-    expect(pasarela.preferencias[0].items).toEqual([
+    expect(pasarela.cobros[0].items).toEqual([
       { id: "sticker-digital", titulo: "Sticker (digital)", cantidad: 1, precioUnitario: 400 },
     ]);
   });
@@ -154,7 +154,7 @@ describe("iniciarPagoMercadoPago", () => {
       ok: false,
       error: "transicion_invalida",
     });
-    expect(pasarela.preferencias).toEqual([]);
+    expect(pasarela.cobros).toEqual([]);
   });
 
   it("no inicia el pago de un pedido cancelado o con la reserva vencida", async () => {
@@ -287,11 +287,11 @@ describe("procesarNotificacionPago", () => {
   });
 });
 
-describe("vencimiento de la preferencia", () => {
+describe("vencimiento del cobro", () => {
   it("vence junto con la reserva de 30 minutos", async () => {
     const pedido = await pedidoNuevo();
     ahora = new Date(ahora.getTime() + 10 * MINUTO);
     await iniciarPagoMercadoPago(deps(), pedido.id);
-    expect(pasarela.preferencias[0].venceEn).toEqual(pedido.venceEn);
+    expect(pasarela.cobros[0].venceEn).toEqual(pedido.venceEn);
   });
 });

@@ -93,33 +93,35 @@ Reglas de la tabla de zonas (`core/envios/zonas.ts`):
 
 ## Pagos con Mercado Pago
 
-Checkout Pro con webhook. Core: `core/pagos/` (puerto `PasarelaMercadoPago`, casos de uso
-`iniciarPagoMercadoPago` y `procesarNotificacionPago`). Infra: `infra/mercadopago/` con el SDK oficial.
+Checkout Pro con la **API de Orders** (la de Preferencias queda como vía vieja) y webhook.
+Core: `core/pagos/` (puerto `PasarelaMercadoPago`, casos de uso `iniciarPagoMercadoPago` y
+`procesarNotificacionPago`). Infra: `infra/mercadopago/` con el SDK oficial.
 
-- **Pagar:** después de `checkout.crearPedido(...)` con `medioPago: "mercadopago"`, `checkout.pagarConMercadoPago(pedidoId)` devuelve la URL de Checkout Pro.
-  - La preferencia lleva los ítems y el envío como un ítem más (la suma es el total del pedido) y `external_reference` = id del pedido.
-  - Excluye efectivo (`ticket`, `atm`), usa `binary_mode` (aprobado o rechazado en el momento) y vence junto con la reserva de 30 minutos.
+- **Pagar:** después de `checkout.crearPedido(...)` con `medioPago: "mercadopago"`, `checkout.pagarConMercadoPago(pedidoId)` crea la order y devuelve su `checkout_url`.
+  - La order lleva los ítems y el envío como un ítem más (la suma es el total del pedido) y `external_reference` = id del pedido.
+  - Manda nombre y apellido del comprador y el resumen de tarjeta con el nombre de la tienda (`statement_descriptor`, desde `cliente/`), como pide el checklist de calidad de Mercado Pago.
+  - Excluye efectivo (`not_allowed_types: ticket, atm`), usa `capture_mode: automatic` (aprobado o rechazado en el momento) y su `expiration_time` termina con la reserva de 30 minutos.
   - Al volver, Mercado Pago redirige a `/pedido/<token>?pago=aprobado|pendiente|rechazado` (la página es del chat Visual; ver `infra/rutas.ts`).
-- **Webhook:** `POST /api/webhooks/mercadopago`.
-  - Verifica `x-signature` con `MP_WEBHOOK_SECRET` (validador del SDK); lo que no valida → 401.
-  - Solo procesa `type=payment` y consulta el pago a la API: el cuerpo del aviso no se usa.
-  - Aprobado por el total → `registrarPagoAprobado` (idempotente; reactiva un pedido vencido si hay stock o lo marca para revisión).
-  - Pendiente, rechazado o devuelto → el pedido no cambia.
-  - Aprobado por otro monto o moneda → no se da por pagado y queda con `requiereRevision`.
+- **Webhook:** `POST /api/webhooks/mercadopago`. Las orders no tienen URL de notificación propia: vale la que se configura en el panel.
+  - Verifica `x-signature` con `MP_WEBHOOK_SECRET` (validador del SDK; prueba el `data.id` tal cual y en minúsculas); lo que no valida → 401.
+  - Solo procesa `type=order` y consulta la order a la API: el cuerpo del aviso no se usa.
+  - Aprobada por el total → `registrarPagoAprobado` (idempotente; reactiva un pedido vencido si hay stock o lo marca para revisión).
+  - Pendiente, rechazada o devuelta → el pedido no cambia.
+  - Aprobada por otro monto o moneda → no se da por pagada y queda con `requiereRevision`.
   - Responde 500 solo cuando conviene que Mercado Pago reintente (conflicto o error).
 - En local, Mercado Pago no puede llamar a `localhost`: el webhook se prueba contra el despliegue.
 
 ### Pasos en Mercado Pago (los hace Agustín)
 
-1. Entrar a [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/panel/app) con la cuenta de Noah (o la tuya mientras tanto) y **Crear aplicación**: tipo "Pagos online", producto **Checkout Pro**.
-2. En la aplicación → **Cuentas de prueba**: crear un usuario **vendedor** y uno **comprador** (país Argentina). Anotá usuario y contraseña de cada uno; no los pegues en el chat ni en el repo.
-3. Entrar al panel de developers **con el usuario vendedor de prueba**, crear ahí la aplicación de prueba y copiar sus **Credenciales de producción** (con un usuario de prueba son credenciales de prueba): el **Access Token** va a `MP_ACCESS_TOKEN`.
+1. En [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/panel/app), **Crear aplicación**: Checkout Pro, tipo de API **API de Orders**, nombre `tienda-noah-pruebas`.
+2. En la aplicación → **Cuentas de prueba**: crear un usuario **vendedor** y uno **comprador** (Argentina). Guardá sus datos; no los pegues en el chat ni en el repo.
+3. Entrar al panel **con el usuario vendedor de prueba**, crear ahí una aplicación igual (Checkout Pro, API de Orders) y copiar su **Access Token** de producción (con un usuario de prueba son credenciales de prueba) a `MP_ACCESS_TOKEN`.
 4. En esa aplicación → **Webhooks → Configurar notificaciones**:
-   - En **Modo productivo** (para Mercado Pago, las credenciales del vendedor de prueba son de producción), URL: `https://tienda-noah-swart.vercel.app/api/webhooks/mercadopago`.
-   - Evento: **Pagos**.
+   - En **Producción** (para Mercado Pago, las credenciales del vendedor de prueba son de producción), URL: `https://tienda-noah-swart.vercel.app/api/webhooks/mercadopago`.
+   - Evento: **Order (Mercado Pago)**.
    - Guardar y copiar la **Clave secreta**: va a `MP_WEBHOOK_SECRET`.
 5. Cargar `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en el `.env` local y en Vercel (Production y Preview) y hacer Redeploy de `DEV`.
-6. Para pagar en las pruebas: entrar a Checkout Pro **con el usuario comprador de prueba** y usar las [tarjetas de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro/additional-content/your-integrations/test/cards) (titular `APRO` para aprobado, `OTHE` para rechazado).
+6. Para pagar en las pruebas: entrar a Checkout Pro **con el usuario comprador de prueba** y usar las [tarjetas de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test-introduction) (titular `APRO` para aprobado, `OTHE` para rechazado).
 
 ## Tareas programadas (crons)
 

@@ -21,7 +21,7 @@ function itemsDeCobro(pedido: Pedido): ItemCobro[] {
     cantidad: i.cantidad,
     precioUnitario: i.precioUnitario,
   }));
-  // El envío va como un ítem más: así el total de la preferencia es exactamente el del pedido.
+  // El envío va como un ítem más: así el total del cobro es exactamente el del pedido.
   if (pedido.costoEnvio > 0) {
     items.push({ id: "envio", titulo: "Envío", cantidad: 1, precioUnitario: pedido.costoEnvio });
   }
@@ -29,7 +29,7 @@ function itemsDeCobro(pedido: Pedido): ItemCobro[] {
 }
 
 /**
- * Crea la preferencia de Checkout Pro de un pedido de Mercado Pago que sigue reservado.
+ * Crea el cobro de Checkout Pro (una order) de un pedido de Mercado Pago que sigue reservado.
  * Devuelve la URL a la que se redirige al cliente.
  */
 export async function iniciarPagoMercadoPago(
@@ -45,7 +45,7 @@ export async function iniciarPagoMercadoPago(
     return { ok: false, error: "vencido" };
   }
 
-  const { urlPago } = await deps.pasarela.crearPreferencia({
+  const { urlPago } = await deps.pasarela.crearCobro({
     referenciaExterna: pedido.id,
     tokenSeguimiento: pedido.tokenSeguimiento,
     numero: pedido.numero,
@@ -76,7 +76,7 @@ export async function procesarNotificacionPago(
   deps: DependenciasPagos,
   pagoId: string,
 ): Promise<ResultadoNotificacion> {
-  const pago = await deps.pasarela.consultarPago(pagoId);
+  const pago = await deps.pasarela.consultarCobro(pagoId);
   if (!pago) return { resultado: "pago_inexistente" };
   if (pago.estado !== "aprobado") return { resultado: "ignorado", estado: pago.estado };
 

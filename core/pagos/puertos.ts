@@ -9,17 +9,17 @@ export interface ItemCobro {
 }
 
 /**
- * Lo que necesita Mercado Pago para cobrar un pedido con Checkout Pro. Las URLs de retorno y
- * de notificación las arma la implementación, a partir de `tokenSeguimiento` y la URL pública.
+ * Lo que necesita Mercado Pago para cobrar un pedido con Checkout Pro. Las URLs de retorno las
+ * arma la implementación, a partir de `tokenSeguimiento` y la URL pública.
  */
-export interface PreferenciaPago {
+export interface SolicitudCobro {
   /** Id del pedido: vuelve en el pago como `external_reference`. */
   referenciaExterna: string;
   tokenSeguimiento: string;
   numero: number;
   items: ItemCobro[];
   comprador: { email: string; nombre: string };
-  /** La preferencia deja de aceptar pagos cuando vence la reserva del pedido. */
+  /** El cobro deja de aceptar pagos cuando vence la reserva del pedido. */
   venceEn: Date;
 }
 
@@ -32,7 +32,10 @@ export interface PreferenciaPago {
  */
 export type EstadoPagoInformado = "aprobado" | "pendiente" | "rechazado" | "devuelto";
 
-/** Un pago tal como lo informa la API de Mercado Pago (nunca el cuerpo del webhook). */
+/**
+ * Un cobro tal como lo informa la API de Mercado Pago (nunca el cuerpo del webhook).
+ * Con la API de Orders, `id` es el id de la order.
+ */
 export interface PagoInformado {
   id: string;
   estado: EstadoPagoInformado;
@@ -42,7 +45,7 @@ export interface PagoInformado {
 }
 
 export interface PasarelaMercadoPago {
-  crearPreferencia(preferencia: PreferenciaPago): Promise<{ urlPago: string }>;
-  /** null si el pago no existe. */
-  consultarPago(id: string): Promise<PagoInformado | null>;
+  crearCobro(cobro: SolicitudCobro): Promise<{ urlPago: string }>;
+  /** null si el cobro no existe. */
+  consultarCobro(id: string): Promise<PagoInformado | null>;
 }

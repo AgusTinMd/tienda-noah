@@ -1,4 +1,5 @@
 import "server-only";
+import { cliente } from "@/cliente";
 import { vencerReservas } from "@/core/pedidos/casos-de-uso";
 import { ejecutarTarea, type TareaCron } from "./cron/tareas";
 import { crearVencimientoPerezoso } from "./cron/vencimiento-perezoso";
@@ -26,7 +27,11 @@ export function ejecutarCron(tarea: TareaCron) {
 export function pasarelaMercadoPago() {
   const accessToken = process.env.MP_ACCESS_TOKEN;
   if (!accessToken) throw new Error("Falta MP_ACCESS_TOKEN en el entorno (ver .env.example).");
-  return crearPasarelaMercadoPago({ accessToken, urlPublica: urlPublica() });
+  return crearPasarelaMercadoPago({
+    accessToken,
+    urlPublica: urlPublica(),
+    nombreTienda: cliente.nombre,
+  });
 }
 
 /** Dependencias de los casos de uso de pagos. */
