@@ -1,0 +1,269 @@
+/**
+ * Contrato entre las pantallas (chat Visual) y las acciones de servidor de `app/acciones/`.
+ *
+ * Reglas para todas las acciones:
+ * - Se importan desde componentes cliente o de servidor: `import { agregarAlCarrito } from
+ *   "@/app/acciones/carrito"`. Corren siempre en el servidor.
+ * - Nunca tiran error por un caso esperado: devuelven `{ ok: false, error, mensaje }`.
+ *   `error` es un código estable para decidir qué mostrar; `mensaje` es un texto en castellano
+ *   listo para mostrar tal cual. Un error inesperado (base caída) sí se tira.
+ * - Montos en centavos enteros (`Centavos`): para mostrar, `formatearPrecio` de `componentes/formato`.
+ * - Precios, disponibilidad, envío y totales los calcula siempre el servidor. Lo que mande el
+ *   navegador (precios, totales) se ignora.
+ * - El carrito del invitado vive en una cookie del servidor (httpOnly): las pantallas no la
+ *   leen ni la escriben; usan estas acciones.
+ */
+import type { Formato } from "@/core/catalogo/tipos";
+import type { Centavos } from "@/core/compartido/dinero";
+import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
+
+export type { Formato } from "@/core/catalogo/tipos";
+export type { Centavos } from "@/core/compartido/dinero";
+export type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
+/** Las 24 jurisdicciones, para el selector de provincia del checkout. */
+export { PROVINCIAS } from "@/core/envios/zonas";
+
+/** Error esperado de una acción: código estable y texto para mostrar. */
+export interface Fallo<E extends string> {
+  ok: false;
+  error: E;
+  mensaje: string;
+}
+
+// ─────────────────────────────── Carrito (app/acciones/carrito.ts) ───────────────────────────────
+//
+//   verCarrito(): Promise<Carrito>
+//   agregarAlCarrito(item: { productoId; formato; cantidad? }): Promise<ResultadoCarrito>
+//   cambiarCantidad(item: { productoId; formato; cantidad }): Promise<ResultadoCarrito>
+//     (cantidad 0 = quitar)
+//   quitarDelCarrito(item: { productoId; formato }): Promise<ResultadoCarrito>
+
+export interface ItemCarritoEntrada {
+  productoId: string;
+  formato: Formato;
+  /** Por defecto 1 al agregar. */
+  cantidad?: number;
+}
+
+/**
+ * Estado de una línea, recalculado en cada lectura:
+ * - `ok`: se puede comprar.
+ * - `agotado`: el formato está agotado ("Agotado").
+ * - `no_disponible`: el producto se ocultó, se borró o la edición del mail club ya cerró.
+ * - `stock_insuficiente`: hay menos unidades que las pedidas (ver `stockDisponible`).
+ */
+export type EstadoLineaCarrito = "ok" | "agotado" | "no_disponible" | "stock_insuficiente";
+
+export interface LineaCarrito {
+  productoId: string;
+  formato: Formato;
+  cantidad: number;
+  nombre: string;
+  /** Para el link a la ficha: /producto/<slug>. Null si el producto ya no existe. */
+  slug: string | null;
+  /** Primera imagen del producto (URL pública). */
+  imagen: { url: string; alt: string } | null;
+  /** Precio actual. */
+  precioUnitario: Centavos;
+  /** precioUnitario × cantidad. */
+  subtotal: Centavos;
+  estado: EstadoLineaCarrito;
+  /** Unidades que quedan, cuando el estado es stock_insuficiente. */
+  stockDisponible: number | null;
+  /** Precio cuando se agregó al carrito, si desde entonces cambió. Null si no cambió. */
+  precioAnterior: Centavos | null;
+}
+
+export type TipoAviso = EstadoLineaCarrito | "precio_cambiado";
+
+/** Aviso para mostrar arriba del carrito (producto agotado, precio que cambió...). */
+export interface AvisoCarrito {
+  tipo: Exclude<TipoAviso, "ok">;
+  productoId: string;
+  formato: Formato;
+  mensaje: string;
+}
+
+export interface Carrito {
+  lineas: LineaCarrito[];
+  /** Unidades en total (para el contador del encabezado). */
+  unidades: number;
+  /** Suma de las líneas en estado ok, sin envío. */
+  subtotal: Centavos;
+  avisos: AvisoCarrito[];
+  /** Hay al menos una línea y todas están ok: se puede ir al checkout. */
+  listoParaComprar: boolean;
+  /** Alguna línea es física: el checkout pide dirección y cotiza envío. */
+  requiereEnvio: boolean;
+}
+
+export type ErrorCarrito =
+  | "no_existe"
+  | "no_disponible"
+  | "formato_inexistente"
+  | "agotado"
+  | "stock_insuficiente"
+  | "cantidad_invalida"
+  | "carrito_lleno";
+
+/** Siempre trae el carrito como quedó, también cuando falla. */
+export type ResultadoCarrito =
+  { ok: true; carrito: Carrito } | (Fallo<ErrorCarrito> & { carrito: Carrito });
+
+// ─────────────────────────────── Checkout (app/acciones/checkout.ts) ───────────────────────────────
+//
+//   cotizarEnvio(destino: { provincia; codigoPostal }): Promise<ResultadoEnvio>
+//     (con lo que hay en el carrito; sin físicos no hace falta destino)
+//   crearPedido(datos: DatosCheckout): Promise<ResultadoPedidoNuevo>
+//     (crea el pedido con el carrito; si sale bien, vacía el carrito)
+//   pagarConMercadoPago(token: string): Promise<ResultadoPagoMercadoPago>
+//     (otra vez el link de pago, desde /pedido/<token>, mientras la reserva siga vigente)
+
+export interface DestinoEntrada {
+  /** Una de PROVINCIAS. */
+  provincia: string;
+  codigoPostal: string;
+}
+
+export type ResultadoEnvio =
+  | { ok: true; requiereEnvio: false; costo: 0 }
+  | {
+      ok: true;
+      requiereEnvio: true;
+      costo: Centavos;
+      nombreZona: string;
+      /** Texto libre de la zona, p. ej. "2 a 4 días hábiles". Puede venir vacío. */
+      plazoEstimado: string;
+    }
+  | Fallo<"carrito_vacio" | "falta_direccion" | "sin_envio">;
+
+export interface DatosCheckout {
+  comprador: { email: string; nombre: string; telefono?: string | null };
+  /** Obligatoria si el carrito tiene físicos; se ignora si es todo digital. */
+  direccion: { calle: string; ciudad: string; provincia: string; codigoPostal: string } | null;
+  medioPago: MedioPago;
+}
+
+export type ErrorCheckout =
+  | "carrito_vacio"
+  /** Hay líneas agotadas, no disponibles o sin stock: volver al carrito (`carrito.avisos`). */
+  | "carrito_con_problemas"
+  | "comprador_invalido"
+  | "falta_direccion"
+  | "sin_envio"
+  /** Se agotó algo justo al confirmar. */
+  | "sin_stock";
+
+export type ResultadoPedidoNuevo =
+  | {
+      ok: true;
+      /** Para /pedido/<token>: seguimiento, transferencia y vuelta de Mercado Pago. */
+      token: string;
+      /** Número para mostrar, p. ej. "NS-0012". */
+      numero: string;
+      medioPago: MedioPago;
+      total: Centavos;
+      /**
+       * Solo Mercado Pago: link de Checkout Pro para redirigir. Null si Mercado Pago no
+       * respondió: el pedido igual quedó creado; ir a /pedido/<token>, que ofrece reintentar.
+       */
+      urlPago: string | null;
+    }
+  | (Fallo<ErrorCheckout> & { carrito?: Carrito });
+
+export type ResultadoPagoMercadoPago =
+  | { ok: true; urlPago: string }
+  | Fallo<"no_existe" | "no_corresponde" | "vencido" | "error_mercadopago">;
+
+// ─────────────────────────────── Pedido (app/acciones/pedido.ts) ───────────────────────────────
+//
+//   verPedido(token: string): Promise<ResultadoVerPedido>
+//   verTransferencia(token: string): Promise<ResultadoVerTransferencia>
+//   prepararComprobante(token: string): Promise<ResultadoPrepararComprobante>
+//   confirmarComprobante(token: string, ruta: string): Promise<ResultadoConfirmarComprobante>
+//
+// Vuelta de Mercado Pago: /pedido/<token>?pago=aprobado|pendiente|rechazado. El parámetro solo
+// dice cómo salió el checkout; la verdad es `pedido.estado`, que cambia cuando llega el webhook
+// (segundos). Si vuelve con pago=aprobado y el estado sigue en pendiente_pago, mostrar
+// "Estamos confirmando tu pago" y volver a llamar a verPedido cada unos segundos.
+//
+// Comprobante (imagen JPG/PNG/WebP/HEIC o PDF, hasta 5 MB), en tres pasos:
+//   1. const p = await prepararComprobante(token)          // URL firmada de subida
+//   2. await fetch(p.urlSubida, { method: "PUT", body: archivo,
+//        headers: { "content-type": archivo.type } })        // directo a Storage, sin claves
+//   3. const r = await confirmarComprobante(token, p.ruta)  // valida y pasa a en_revision
+// Antes del paso 1 conviene chequear archivo.size <= p.comprobante.tamanioMaximoBytes.
+
+export interface ItemVistaPedido {
+  nombre: string;
+  formato: Formato;
+  cantidad: number;
+  precioUnitario: Centavos;
+  subtotal: Centavos;
+}
+
+export interface VistaPedido {
+  /** "NS-0012". */
+  numero: string;
+  estado: EstadoPedido;
+  /** Texto del estado para el cliente, p. ej. "Esperando el pago". */
+  estadoTexto: string;
+  medioPago: MedioPago;
+  creadoEn: Date;
+  /** Hasta cuándo se guarda la reserva si todavía no se pagó; null si no vence. */
+  venceEn: Date | null;
+  items: ItemVistaPedido[];
+  subtotal: Centavos;
+  costoEnvio: Centavos;
+  total: Centavos;
+  comprador: { nombre: string; email: string };
+  direccion: { calle: string; ciudad: string; provincia: string; codigoPostal: string } | null;
+  /** Número de seguimiento de Andreani, cuando se despacha. */
+  numeroSeguimiento: string | null;
+  /** Mostrar el botón "Pagar con Mercado Pago" (pendiente, de Mercado Pago y sin vencer). */
+  puedePagarConMercadoPago: boolean;
+  /** Mostrar los datos de transferencia y la subida (pendiente, transferencia y sin vencer). */
+  puedeSubirComprobante: boolean;
+  comprobanteSubido: boolean;
+}
+
+export type ResultadoVerPedido = { ok: true; pedido: VistaPedido } | Fallo<"no_existe">;
+
+export interface DatosTransferencia {
+  numero: string;
+  estado: EstadoPedido;
+  total: Centavos;
+  /** Fin de la reserva de 48 h; null si ya no vence (comprobante en revisión, pagado...). */
+  venceEn: Date | null;
+  alias: string;
+  cbu: string;
+  titular: string;
+  comprobanteSubido: boolean;
+  /** Límites del archivo del comprobante. */
+  comprobante: LimitesComprobante;
+}
+
+export interface LimitesComprobante {
+  tamanioMaximoBytes: number;
+  tiposPermitidos: readonly string[];
+}
+
+export type ResultadoVerTransferencia =
+  | { ok: true; transferencia: DatosTransferencia }
+  | Fallo<"no_existe" | "no_corresponde" | "sin_datos_bancarios">;
+
+export type ResultadoPrepararComprobante =
+  | { ok: true; ruta: string; urlSubida: string; comprobante: LimitesComprobante }
+  | Fallo<"no_existe" | "no_corresponde" | "vencido">;
+
+export type ResultadoConfirmarComprobante =
+  | { ok: true; estado: EstadoPedido }
+  | Fallo<
+      | "no_existe"
+      | "no_corresponde"
+      | "vencido"
+      | "comprobante_invalido"
+      | "sin_archivo"
+      | "ruta_invalida"
+      | "conflicto"
+    >;
