@@ -28,6 +28,12 @@ npm run typecheck      # TypeScript
 npm run format         # Prettier
 ```
 
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) corre en cada PR a `DEV` o `main` y en cada push a `DEV`:
+`npm ci`, lint, typecheck, formato, tests de core e infra y `next build`. No usa secretos.
+Los tests de integración no corren en CI porque necesitan la base: se corren a mano con `npm run test:integracion`.
+
 ## Base de datos
 
 Supabase Postgres + Prisma 7 (`prisma/schema.prisma`, configuración en `prisma.config.ts`).
