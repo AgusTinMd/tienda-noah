@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { EnlaceNavegacion } from "./EnlaceNavegacion";
 import { IconoBolsa } from "./iconos";
 import { MenuMovil } from "./MenuMovil";
 
 export interface EnlaceNav {
   texto: string;
   href: string;
-  /** La página actual: se marca con aria-current. */
+  /** Fuerza la marca de página actual. Si no se pasa, sale de la ruta. */
   activo?: boolean;
 }
 
@@ -24,7 +25,8 @@ export function Encabezado({
   nombre: string;
   enlaces: EnlaceNav[];
   hrefInicio?: string;
-  hrefCuenta: string;
+  /** Sin cuenta (todavía no hay inicio de sesión), no se muestra "Mi cuenta". */
+  hrefCuenta?: string;
   hrefCarrito: string;
   cantidadCarrito?: number;
 }) {
@@ -45,24 +47,26 @@ export function Encabezado({
           <ul className="flex gap-8 text-base font-extrabold">
             {enlaces.map((enlace) => (
               <li key={enlace.href}>
-                <Link
+                <EnlaceNavegacion
                   href={enlace.href}
-                  aria-current={enlace.activo ? "page" : undefined}
+                  activo={enlace.activo}
                   className="py-2 text-texto no-underline hover:text-comprar aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-acento)]"
                 >
                   {enlace.texto}
-                </Link>
+                </EnlaceNavegacion>
               </li>
             ))}
           </ul>
         </nav>
         <div className="flex items-center gap-4">
-          <Link
-            href={hrefCuenta}
-            className="hidden font-extrabold text-texto no-underline hover:text-comprar md:inline"
-          >
-            Mi cuenta
-          </Link>
+          {hrefCuenta ? (
+            <Link
+              href={hrefCuenta}
+              className="hidden font-extrabold text-texto no-underline hover:text-comprar md:inline"
+            >
+              Mi cuenta
+            </Link>
+          ) : null}
           <Link
             href={hrefCarrito}
             aria-label={textoCarrito}

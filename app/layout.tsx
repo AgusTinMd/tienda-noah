@@ -4,7 +4,7 @@ import { clasesFuentes } from "@/cliente/fuentes";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: cliente.nombre,
+  title: { default: cliente.nombre, template: `%s · ${cliente.nombre}` },
   description: cliente.descripcion,
 };
 

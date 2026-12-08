@@ -31,4 +31,21 @@ export interface MarcaCliente {
   instagram: string | null;
   /** Texto corto sobre envíos y pagos para el pie de página. */
   textoPie: string;
+  /** Título grande de la portada, por ejemplo "Hola, soy Noah". */
+  saludo: string;
+  /** Párrafo de la portada debajo del saludo. */
+  presentacion: string;
+  /** Párrafos de la página "Sobre mí". Los que van entre corchetes son textos pendientes. */
+  sobreMi: string[];
+  /**
+   * Slugs de categorías cuyas fotos llenan la tarjeta (prints). En el resto el dibujo va entero
+   * sobre el color destacado (stickers, pins, llaveros).
+   */
+  categoriasConFoto: string[];
+  /** Textos de la página del mail club. */
+  mailClub: {
+    descripcion: string;
+    /** Pasos de "Cómo funciona". `{corte}` se reemplaza por el día de corte. */
+    pasos: string[];
+  };
 }

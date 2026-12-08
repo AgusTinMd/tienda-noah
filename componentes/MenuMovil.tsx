@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EnlaceNavegacion } from "./EnlaceNavegacion";
 import { useRef } from "react";
 import { IconoCerrar, IconoFlecha, IconoMenu } from "./iconos";
 import type { EnlaceNav } from "./Encabezado";
@@ -16,7 +17,7 @@ export function MenuMovil({
 }: {
   nombre: string;
   enlaces: EnlaceNav[];
-  hrefCuenta: string;
+  hrefCuenta?: string;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const cerrar = () => dialogo.current?.close();
@@ -56,28 +57,30 @@ export function MenuMovil({
           <ul>
             {enlaces.map((enlace) => (
               <li key={enlace.href}>
-                <Link
+                <EnlaceNavegacion
                   href={enlace.href}
                   onClick={cerrar}
-                  aria-current={enlace.activo ? "page" : undefined}
+                  activo={enlace.activo}
                   className="flex min-h-12 items-center justify-between border-b-2 border-banda text-lg font-extrabold text-texto no-underline aria-[current=page]:text-comprar"
                 >
                   {enlace.texto}
                   <IconoFlecha />
-                </Link>
+                </EnlaceNavegacion>
               </li>
             ))}
           </ul>
         </nav>
-        <div className="p-4">
-          <Link
-            href={hrefCuenta}
-            onClick={cerrar}
-            className="flex min-h-12 items-center justify-center rounded-full font-extrabold text-texto no-underline contorno-interno"
-          >
-            Mi cuenta
-          </Link>
-        </div>
+        {hrefCuenta ? (
+          <div className="p-4">
+            <Link
+              href={hrefCuenta}
+              onClick={cerrar}
+              className="flex min-h-12 items-center justify-center rounded-full font-extrabold text-texto no-underline contorno-interno"
+            >
+              Mi cuenta
+            </Link>
+          </div>
+        ) : null}
       </dialog>
     </>
   );
