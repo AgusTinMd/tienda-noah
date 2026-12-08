@@ -159,66 +159,92 @@ export type ResultadoDisponibilidad =
   /** Sin ítems: ok false con la lista de problemas vacía. */
   | { ok: false; problemas: ProblemaDisponibilidad[] };
 
+/** Cómo está un ítem pedido (mismo producto y formato ya sumados), sin cortar en el primer problema. */
+export interface EvaluacionItem extends ItemSolicitado {
+  /** Null si el producto no existe. */
+  producto: Producto | null;
+  /** Precio actual del formato; null si no existe ese formato. */
+  precioUnitario: Centavos | null;
+  /** Null si se puede vender. */
+  problema: MotivoNoDisponible | null;
+  /** Unidades que quedan del formato (null = sin límite o no aplica). */
+  stock: number | null;
+}
+
 /**
- * Chequea que una lista de ítems se pueda vender ahora: producto visible (y edición vigente si
- * es del mail club), formato existente y stock suficiente. Las cantidades del mismo producto y
- * formato se suman. Lo usan el carrito y la creación de pedidos.
+ * Evalúa cada ítem por separado: producto visible (y edición vigente si es del mail club),
+ * formato existente y stock suficiente. Las cantidades del mismo producto y formato se suman.
+ * Lo usan el carrito (que muestra cada línea con su estado) y `verificarDisponibilidad`.
  */
-export async function verificarDisponibilidad(
+export async function evaluarItems(
   deps: DependenciasCatalogo,
   items: readonly ItemSolicitado[],
-): Promise<ResultadoDisponibilidad> {
-  if (items.length === 0) return { ok: false, problemas: [] };
-
+): Promise<EvaluacionItem[]> {
   const agrupados = new Map<string, ItemSolicitado>();
   for (const item of items) {
     const clave = `${item.productoId}|${item.formato}`;
     const previo = agrupados.get(clave);
     agrupados.set(clave, { ...item, cantidad: (previo?.cantidad ?? 0) + item.cantidad });
   }
+  if (agrupados.size === 0) return [];
 
   const ids = [...new Set(items.map((i) => i.productoId))];
   const productos = new Map((await deps.repositorio.obtenerPorIds(ids)).map((p) => [p.id, p]));
   const hayMailClub = [...productos.values()].some((p) => p.tipo === "mail_club");
   const vigente = hayMailClub ? await mailClubVigente(deps) : null;
 
+  return [...agrupados.values()].map((item) => {
+    const producto = productos.get(item.productoId) ?? null;
+    const precio = producto ? precioDe(producto, item.formato) : null;
+    const disponibilidad = producto ? disponibilidadDe(producto, item.formato) : null;
+    const evaluacion = (problema: MotivoNoDisponible | null): EvaluacionItem => ({
+      ...item,
+      producto,
+      precioUnitario: precio,
+      problema,
+      stock: disponibilidad?.stock ?? null,
+    });
+    if (!Number.isInteger(item.cantidad) || item.cantidad <= 0) {
+      return evaluacion("cantidad_invalida");
+    }
+    if (!producto) return evaluacion("no_existe");
+    if (!seVende(producto, vigente)) return evaluacion("no_disponible");
+    if (!disponibilidad || precio === null) return evaluacion("formato_inexistente");
+    if (!disponibilidad.disponible) return evaluacion("agotado");
+    if (disponibilidad.stock !== null && item.cantidad > disponibilidad.stock) {
+      return evaluacion("stock_insuficiente");
+    }
+    return evaluacion(null);
+  });
+}
+
+/**
+ * Chequea que una lista de ítems se pueda vender ahora (ver `evaluarItems`). Lo usa la
+ * creación de pedidos: o se puede todo, o devuelve la lista de problemas.
+ */
+export async function verificarDisponibilidad(
+  deps: DependenciasCatalogo,
+  items: readonly ItemSolicitado[],
+): Promise<ResultadoDisponibilidad> {
+  if (items.length === 0) return { ok: false, problemas: [] };
   const lineas: LineaDisponible[] = [];
   const problemas: ProblemaDisponibilidad[] = [];
-
-  for (const item of agrupados.values()) {
-    const { productoId, formato, cantidad } = item;
-    const problema = (motivo: MotivoNoDisponible, extra: { stock?: number } = {}) =>
-      problemas.push({ productoId, formato, motivo, ...extra });
-
-    if (!Number.isInteger(cantidad) || cantidad <= 0) {
-      problema("cantidad_invalida");
-      continue;
+  for (const e of await evaluarItems(deps, items)) {
+    if (e.problema) {
+      problemas.push({
+        productoId: e.productoId,
+        formato: e.formato,
+        motivo: e.problema,
+        ...(e.problema === "stock_insuficiente" && e.stock !== null ? { stock: e.stock } : {}),
+      });
+    } else {
+      lineas.push({
+        producto: e.producto!,
+        formato: e.formato,
+        cantidad: e.cantidad,
+        precioUnitario: e.precioUnitario!,
+      });
     }
-    const producto = productos.get(productoId);
-    if (!producto) {
-      problema("no_existe");
-      continue;
-    }
-    if (!seVende(producto, vigente)) {
-      problema("no_disponible");
-      continue;
-    }
-    const disponibilidad = disponibilidadDe(producto, formato);
-    const precio = precioDe(producto, formato);
-    if (!disponibilidad || precio === null) {
-      problema("formato_inexistente");
-      continue;
-    }
-    if (!disponibilidad.disponible) {
-      problema("agotado");
-      continue;
-    }
-    if (disponibilidad.stock !== null && cantidad > disponibilidad.stock) {
-      problema("stock_insuficiente", { stock: disponibilidad.stock });
-      continue;
-    }
-    lineas.push({ producto, formato, cantidad, precioUnitario: precio });
   }
-
   return problemas.length ? { ok: false, problemas } : { ok: true, lineas };
 }
