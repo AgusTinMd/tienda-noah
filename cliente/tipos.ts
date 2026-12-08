@@ -17,6 +17,18 @@ export interface ConfigCliente {
     newsletter: boolean;
     whatsapp: boolean;
   };
-  /** Valores de marca (colores, tipografías, textos): los define el chat visual. */
-  marca: Record<string, unknown>;
+  /**
+   * Textos y redes de la marca. Los colores y formas están en `marca.css`, las tipografías en
+   * `fuentes.ts` y las ilustraciones en `ilustraciones.ts`.
+   */
+  marca: MarcaCliente;
+}
+
+export interface MarcaCliente {
+  /** Frase corta debajo del nombre, en el pie y en la portada. */
+  eslogan: string;
+  /** Usuario de Instagram sin la arroba. Null mientras no esté confirmado. */
+  instagram: string | null;
+  /** Texto corto sobre envíos y pagos para el pie de página. */
+  textoPie: string;
 }

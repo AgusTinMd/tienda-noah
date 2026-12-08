@@ -1,0 +1,33 @@
+/*
+ * Valores de marca de esta tienda. Los componentes no conocen estos colores: usan los tokens
+ * semánticos de app/globals.css (comprar, acento, banda…), que apuntan a estas variables.
+ * Para otra tienda se cambia este archivo y nada más.
+ *
+ * Dirección visual "Salvia con gatitos" (docs/visual/maquetas).
+ */
+:root {
+  /* Paleta */
+  --marca-blanco: #ffffff;
+  --marca-trazo: #4a2e1e; /* texto, contornos y botones oscuros */
+  --marca-trazo-suave: #6b5344; /* textos secundarios (7:1 sobre blanco) */
+  --marca-gorro: #b83a26; /* comprar */
+  --marca-gorro-hover: #9e3020;
+  --marca-remera: #f2a541; /* mail club, opción elegida, avisos */
+  --marca-remera-clara: #fff3e0;
+  --marca-oreja: #f6b7ae; /* fondo de stickers */
+  --marca-brote: #e6eddc; /* bandas y tarjetas suaves */
+  --marca-salvia: #c3d9b3; /* fondo del retrato y del newsletter */
+  --marca-ceniza: #e3dcd6; /* deshabilitado */
+  --marca-ceniza-texto: #6b5344;
+  --marca-error: #a8291e; /* 6,6:1 sobre blanco */
+  --marca-error-claro: #fbe7e4;
+  --marca-exito: #c3d9b3;
+
+  /* Formas */
+  --marca-contorno: 2.5px; /* ancho del trazo de tarjetas, botones y campos */
+  --marca-radio-campo: 14px;
+  --marca-radio-tarjeta: 20px;
+  --marca-radio-grande: 28px;
+  --marca-sombra-flotante: 0 8px 0 rgb(74 46 30 / 0.15);
+  --marca-sombra-cuadro: 0 14px 24px rgb(74 46 30 / 0.18);
+}

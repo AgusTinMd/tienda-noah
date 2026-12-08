@@ -1,6 +1,6 @@
 import type { ConfigCliente } from "./tipos";
 
-export type { ConfigCliente } from "./tipos";
+export type { ConfigCliente, MarcaCliente } from "./tipos";
 
 export const cliente: ConfigCliente = {
   nombre: "Noah's space",
@@ -13,5 +13,9 @@ export const cliente: ConfigCliente = {
     newsletter: true,
     whatsapp: true,
   },
-  marca: {},
+  marca: {
+    eslogan: "Dibujos hechos en Tucumán.",
+    instagram: null,
+    textoPie: "Pagos con Mercado Pago o transferencia. Envíos por Andreani a todo el país.",
+  },
 };
