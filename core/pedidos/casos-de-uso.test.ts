@@ -482,10 +482,10 @@ describe("enviarRecordatoriosTransferencia", () => {
     return { enviados, notificador };
   }
 
-  it("el umbral es de 12 horas, para que el cron diario avise siempre antes de las 48", () => {
-    expect(PLAZOS.recordatorioTransferenciaMs).toBe(12 * HORA);
-    // Peor caso con un cron por día: el aviso sale hasta 24 h después del umbral.
-    expect(PLAZOS.recordatorioTransferenciaMs + 24 * HORA).toBeLessThan(
+  it("el umbral es de 24 horas, la mitad del plazo para subir el comprobante", () => {
+    expect(PLAZOS.recordatorioTransferenciaMs).toBe(24 * HORA);
+    // Con Supabase Cron cada 15 minutos, el aviso sale a lo sumo 15 minutos después del umbral.
+    expect(PLAZOS.recordatorioTransferenciaMs + 15 * 60 * 1000).toBeLessThan(
       PLAZOS.reservaTransferenciaMs,
     );
   });

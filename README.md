@@ -97,7 +97,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/toda
 - **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).
 - **Vencimiento perezoso:** antes de leer el catálogo (como mucho una vez por minuto) y siempre antes de crear un pedido, se vencen las reservas. Así el stock de un pedido de Mercado Pago sin pagar vuelve a la venta a los 30 minutos aunque el cron no haya corrido.
 - **Supabase Cron** (pg_cron + pg_net): `/api/cron/todas` cada 15 minutos desde la base, con `CRON_SECRET` guardado en Supabase Vault. Se programa con `npm run cron:programar -- https://<dominio>` (ver [Despliegue](#despliegue-en-vercel)); `npm run cron:programar -- --quitar` lo saca. El código está en `infra/cron/programar-supabase.ts`: el secreto sale del `.env` local y nunca entra al repo.
-- **Recordatorio de transferencia:** sale a partir de las **12 h** sin comprobante (`PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`). Con el cron diario llega entre las 12 y las 36 h, siempre antes de la cancelación de las 48 h. Cuando Supabase Cron esté corriendo, el umbral vuelve a 24 h.
+- **Recordatorio de transferencia:** sale a las **24 h** sin comprobante (`PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`). Con Supabase Cron cada 15 minutos llega como mucho 15 minutos después; si Supabase Cron se quitara, el cron diario solo no alcanza para avisar antes de la cancelación de las 48 h.
 - Los avisos a clientes pasan por el puerto `NotificadorClientes`. Por ahora la implementación solo registra en el log (sin datos personales), hasta integrar Resend.
 
 ## Imágenes y archivos (Supabase Storage)
