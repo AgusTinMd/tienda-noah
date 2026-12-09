@@ -1,20 +1,25 @@
 /**
- * Plantillas de los emails al comprador. Todo el texto y el HTML de los emails están acá: para
- * cambiar el diseño (tarea del chat Visual) alcanza con reemplazar este archivo, sin tocar la
- * lógica. Cada plantilla recibe `DatosEmailPedido` (core/emails/tipos.ts) y devuelve asunto,
- * HTML y texto plano. Los datos del comprador llegan sin escapar: usar siempre `esc()`.
+ * Plantillas de los emails al comprador. Todo el texto de los emails está acá y el diseño en
+ * ./diseno.ts: para cambiarlos no hace falta tocar la lógica. Cada plantilla recibe
+ * `DatosEmailPedido` (core/emails/tipos.ts) y devuelve asunto, HTML y texto plano. Los datos del
+ * comprador llegan sin escapar: las piezas de ./diseno.ts escapan todo lo que reciben como texto.
  */
 import type { ContenidoEmail, DatosEmailPedido, PlantillasEmailPedido } from "@/core/emails/tipos";
 import { formatearPrecio } from "@/componentes/formato";
+import {
+  boton,
+  caja,
+  esc,
+  filasDato,
+  pagina,
+  parrafo,
+  pieTexto,
+  COLORES,
+  FUENTE_TEXTO,
+  type NombreGato,
+} from "./diseno";
 
-export function esc(texto: string): string {
-  return texto
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { esc } from "./diseno";
 
 const fechaHora = new Intl.DateTimeFormat("es-AR", {
   day: "numeric",
@@ -33,9 +38,13 @@ const precio = (centavos: number) => formatearPrecio(centavos).replace(/ /g, " "
 // ─────────────────────────── Piezas ───────────────────────────
 
 interface Bloques {
+  titulo: string;
+  /** Línea que acompaña al asunto en la bandeja de entrada. */
+  resumen: string;
+  gato: NombreGato;
   /** Párrafos de texto plano (se escapan). */
   parrafos: string[];
-  /** HTML extra ya armado (datos bancarios, detalle...). */
+  /** HTML extra ya armado (datos bancarios, seguimiento...), después de los párrafos. */
   extra?: string;
   /** Texto plano del extra. */
   extraTexto?: string;
@@ -43,25 +52,17 @@ interface Bloques {
   conDetalle?: boolean;
 }
 
+const subtitulo = (texto: string) =>
+  `<p style="margin:0 0 6px;font-family:${FUENTE_TEXTO};font-size:13px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:${COLORES.trazoSuave}">${esc(texto)}</p>`;
+
 function detalleHtml(d: DatosEmailPedido): string {
-  const filas = d.items
-    .map(
-      (i) =>
-        `<tr><td style="padding:4px 0">${esc(i.nombre)} (${i.formato === "digital" ? "digital" : "físico"}) × ${i.cantidad}</td>` +
-        `<td style="padding:4px 0;text-align:right">${precio(i.subtotal)}</td></tr>`,
-    )
-    .join("");
-  const envio = d.tieneFisicos
-    ? `<tr><td style="padding:4px 0">Envío</td><td style="padding:4px 0;text-align:right">${precio(d.costoEnvio)}</td></tr>`
-    : "";
-  return (
-    `<table role="presentation" width="100%" style="border-collapse:collapse;margin:16px 0;font-size:15px">` +
-    filas +
-    envio +
-    `<tr><td style="padding:8px 0;border-top:1px solid #ddd"><strong>Total</strong></td>` +
-    `<td style="padding:8px 0;border-top:1px solid #ddd;text-align:right"><strong>${precio(d.total)}</strong></td></tr>` +
-    `</table>`
-  );
+  const filas: [string, string][] = d.items.map((i) => [
+    `${i.nombre} (${i.formato === "digital" ? "digital" : "físico"}) × ${i.cantidad}`,
+    precio(i.subtotal),
+  ]);
+  if (d.tieneFisicos) filas.push(["Envío", precio(d.costoEnvio)]);
+  filas.push(["Total", precio(d.total)]);
+  return caja(subtitulo("Tu pedido") + filasDato(filas, { destacarUltima: true }));
 }
 
 function detalleTexto(d: DatosEmailPedido): string {
@@ -85,16 +86,13 @@ function datosBancarios(d: DatosEmailPedido): { html: string; texto: string } {
   ];
   return {
     html:
-      `<table role="presentation" style="margin:16px 0;padding:12px 16px;background:#f6f4ef;border-radius:8px;font-size:15px">` +
-      filas
-        .map(
-          ([k, v]) =>
-            `<tr><td style="padding:2px 16px 2px 0">${k}</td><td><strong>${esc(v)}</strong></td></tr>`,
-        )
-        .join("") +
-      `</table>` +
+      caja(
+        subtitulo("Datos para transferir") +
+          filasDato(filas, { destacarUltima: true, cortarValores: true }),
+        COLORES.remeraClara,
+      ) +
       (vence
-        ? `<p style="margin:0 0 12px">Tenés tiempo hasta el <strong>${esc(vence)}</strong>.</p>`
+        ? `<p style="margin:0 0 14px;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.55;color:${COLORES.trazo}">Tenés tiempo hasta el <strong>${esc(vence)}</strong>.</p>`
         : ""),
     texto:
       filas.map(([k, v]) => `${k}: ${v}`).join("\n") +
@@ -103,24 +101,31 @@ function datosBancarios(d: DatosEmailPedido): { html: string; texto: string } {
 }
 
 function armar(d: DatosEmailPedido, asunto: string, b: Bloques): ContenidoEmail {
-  const boton = b.boton ?? "Ver mi pedido";
+  const textoBoton = b.boton ?? "Ver mi pedido";
   const parrafos = [`Hola, ${d.nombre}:`, ...b.parrafos];
-  const html =
-    `<!doctype html><html lang="es"><body style="margin:0;background:#ffffff">` +
-    `<div style="max-width:560px;margin:0 auto;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#222;line-height:1.5">` +
-    `<p style="font-size:20px;font-weight:bold;margin:0 0 24px">${esc(d.tienda)}</p>` +
-    parrafos.map((p) => `<p style="margin:0 0 12px">${esc(p)}</p>`).join("") +
+  const cuerpo =
+    parrafos.map((p) => parrafo(p)).join("") +
     (b.extra ?? "") +
     (b.conDetalle ? detalleHtml(d) : "") +
-    `<p style="margin:24px 0"><a href="${esc(d.linkPedido)}" style="display:inline-block;padding:12px 20px;background:#222;color:#fff;text-decoration:none;border-radius:6px">${esc(boton)}</a></p>` +
-    `<p style="font-size:13px;color:#777;margin:24px 0 0">Pedido ${esc(d.numero)} · ${esc(d.tienda)}</p>` +
-    `</div></body></html>`;
+    boton(textoBoton, d.linkPedido) +
+    `<p style="margin:8px 0 0;font-family:${FUENTE_TEXTO};font-size:13px;line-height:1.5;color:${COLORES.trazoSuave}">Si el botón no anda, copiá este link: <a href="${esc(d.linkPedido)}" style="color:${COLORES.trazoSuave};word-break:break-all">${esc(d.linkPedido)}</a></p>`;
+  const html = pagina({
+    tienda: d.tienda,
+    resumen: b.resumen,
+    titulo: b.titulo,
+    cuerpo,
+    linkPedido: d.linkPedido,
+    numero: d.numero,
+    gato: b.gato,
+  });
   const texto = [
+    b.titulo,
     ...parrafos,
     b.extraTexto ?? "",
     b.conDetalle ? detalleTexto(d) : "",
-    `${boton}: ${d.linkPedido}`,
-    `Pedido ${d.numero} · ${d.tienda}`,
+    `${textoBoton}: ${d.linkPedido}`,
+    "--",
+    pieTexto(d.tienda, d.linkPedido, d.numero),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -134,8 +139,11 @@ export const plantillasPedido: PlantillasEmailPedido = {
     if (d.medioPago === "transferencia") {
       const banco = datosBancarios(d);
       return armar(d, `Recibimos tu pedido ${d.numero}: datos para transferir`, {
+        titulo: "¡Gracias por tu compra!",
+        resumen: "Transferí el total y subí el comprobante para confirmar tu pedido.",
+        gato: "naranja",
         parrafos: [
-          `¡Gracias por tu compra! Para confirmar el pedido ${d.numero}, transferí el total a esta cuenta y subí el comprobante desde el link del pedido.`,
+          `Para confirmar el pedido ${d.numero}, transferí el total a esta cuenta y subí el comprobante desde el link del pedido.`,
         ],
         extra: banco.html,
         extraTexto: banco.texto,
@@ -145,6 +153,9 @@ export const plantillasPedido: PlantillasEmailPedido = {
     }
     const vence = d.venceEn ? ` hasta el ${formatearVencimiento(d.venceEn)}` : "";
     return armar(d, `Recibimos tu pedido ${d.numero}`, {
+      titulo: "¡Recibimos tu pedido!",
+      resumen: "Si todavía no terminaste de pagar, podés hacerlo desde el link del pedido.",
+      gato: "naranja",
       parrafos: [
         `¡Gracias por tu compra! Recibimos tu pedido ${d.numero}.`,
         `Si todavía no terminaste de pagar con Mercado Pago, podés hacerlo desde el link del pedido${vence}. Cuando se acredite, te mandamos la confirmación.`,
@@ -156,6 +167,9 @@ export const plantillasPedido: PlantillasEmailPedido = {
   recordatorio_transferencia(d) {
     const banco = datosBancarios(d);
     return armar(d, `Te falta subir el comprobante del pedido ${d.numero}`, {
+      titulo: "Te falta el comprobante",
+      resumen: "Subilo antes de que venza la reserva de tu pedido.",
+      gato: "negro",
       parrafos: [
         `Todavía no recibimos el comprobante de la transferencia del pedido ${d.numero}. Si no llega a tiempo, la reserva se cancela.`,
       ],
@@ -167,6 +181,9 @@ export const plantillasPedido: PlantillasEmailPedido = {
 
   comprobante_recibido(d) {
     return armar(d, `Recibimos tu comprobante del pedido ${d.numero}`, {
+      titulo: "Recibimos tu comprobante",
+      resumen: "Lo revisamos y te avisamos apenas confirmemos el pago.",
+      gato: "gris",
       parrafos: [
         `Recibimos el comprobante de tu transferencia. Lo revisamos y te avisamos apenas confirmemos el pago.`,
       ],
@@ -174,7 +191,7 @@ export const plantillasPedido: PlantillasEmailPedido = {
   },
 
   pago_confirmado(d) {
-    const parrafos = [`¡Pago confirmado! Tu pedido ${d.numero} ya está pago.`];
+    const parrafos = [`Tu pedido ${d.numero} ya está pago.`];
     if (d.tieneDigitales) {
       parrafos.push(
         `Tus archivos digitales están listos: descargalos desde el link del pedido. Los links de descarga se renuevan cada vez que entrás.`,
@@ -184,6 +201,11 @@ export const plantillasPedido: PlantillasEmailPedido = {
       parrafos.push(`Ya lo estamos preparando. Te avisamos cuando lo despachemos.`);
     }
     return armar(d, `Pago confirmado: pedido ${d.numero}`, {
+      titulo: "¡Pago confirmado!",
+      resumen: d.tieneDigitales
+        ? "Tus archivos ya se pueden descargar."
+        : "Ya estamos preparando tu pedido.",
+      gato: "naranja",
       parrafos,
       boton: d.tieneDigitales ? "Descargar mis archivos" : "Ver mi pedido",
       conDetalle: true,
@@ -192,6 +214,9 @@ export const plantillasPedido: PlantillasEmailPedido = {
 
   pedido_cancelado(d) {
     return armar(d, `Tu pedido ${d.numero} se canceló`, {
+      titulo: "Tu pedido se canceló",
+      resumen: "Venció la reserva sin que se acreditara el pago.",
+      gato: "gris",
       parrafos: [
         `Tu pedido ${d.numero} se canceló porque venció la reserva sin que se acreditara el pago.`,
         `Si todavía lo querés, podés volver a hacer el pedido en la tienda. Si ya pagaste, respondé este email y lo resolvemos.`,
@@ -200,11 +225,19 @@ export const plantillasPedido: PlantillasEmailPedido = {
   },
 
   pedido_despachado(d) {
+    const seguimiento = d.numeroSeguimiento ?? "";
     return armar(d, `Tu pedido ${d.numero} está en camino`, {
+      titulo: "¡Tu pedido está en camino!",
+      resumen: `Número de seguimiento de Andreani: ${seguimiento}.`,
+      gato: "naranja",
       parrafos: [
-        `¡Tu pedido ${d.numero} ya está en camino!`,
-        `Número de seguimiento de Andreani: ${d.numeroSeguimiento ?? ""}. Lo podés seguir en andreani.com.`,
+        `Tu pedido ${d.numero} ya salió. Lo podés seguir en andreani.com con este número:`,
       ],
+      extra: caja(
+        subtitulo("Seguimiento de Andreani") +
+          `<p style="margin:0;font-family:${FUENTE_TEXTO};font-size:20px;font-weight:800;letter-spacing:0.03em;color:${COLORES.trazo};word-break:break-all">${esc(seguimiento)}</p>`,
+      ),
+      extraTexto: `Número de seguimiento de Andreani: ${seguimiento}`,
     });
   },
 };
