@@ -62,7 +62,7 @@ beforeEach(() => {
       id: "sticker",
       nombre: "Sticker",
       formatoFisico: { precio: 1000, stock: 5 },
-      formatoDigital: { precio: 400 },
+      formatoDigital: { precio: 400, tieneArchivo: true },
     }),
   ]);
   repositorio = new RepositorioPedidosEnMemoria({ sticker: 5 });

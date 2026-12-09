@@ -28,6 +28,11 @@ export interface DependenciasPedidos {
   catalogo: DependenciasCatalogo;
   cotizador: CotizadorEnvio;
   tokens: GeneradorTokens;
+  /**
+   * Se llama cuando un pedido pasa a estar pago (registra sus descargas). Si falla, el pago queda
+   * registrado igual: las descargas se vuelven a intentar al ver el pedido.
+   */
+  alPagar?: (pedido: Pedido) => Promise<void>;
 }
 
 export type ErrorPedido =
@@ -62,6 +67,17 @@ function cambiosAlPagar(pedido: Pedido, ahora: Date): CambiosPedido {
     entregadoEn: soloDigital ? ahora : null,
     venceEn: null,
   };
+}
+
+/** Después de registrar un pago: avisa a `alPagar` si el pedido quedó pago. */
+async function despuesDePagar(
+  deps: DependenciasPedidos,
+  r: ResultadoPedido,
+): Promise<ResultadoPedido> {
+  if (r.ok && !r.sinCambios && estaPago(r.pedido.estado) && deps.alPagar) {
+    await deps.alPagar(r.pedido).catch(() => {});
+  }
+  return r;
 }
 
 async function transicionar(
@@ -201,7 +217,7 @@ export async function registrarPagoAprobado(
   pedidoId: string,
   pagoId: string,
 ): Promise<ResultadoPedido> {
-  return conPedido(deps, pedidoId, async (pedido) => {
+  const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.medioPago !== "mercadopago") return { ok: false, error: "transicion_invalida" };
     if (estaPago(pedido.estado)) return { ok: true, pedido, sinCambios: true };
     if (pedido.estado === "cancelado" && pedido.requiereRevision) {
@@ -228,6 +244,7 @@ export async function registrarPagoAprobado(
     });
     return marcado.ok ? { ok: true, pedido: marcado.pedido } : { ok: false, error: "conflicto" };
   });
+  return despuesDePagar(deps, r);
 }
 
 export interface Comprobante {
@@ -274,10 +291,11 @@ export async function confirmarTransferencia(
   deps: DependenciasPedidos,
   pedidoId: string,
 ): Promise<ResultadoPedido> {
-  return conPedido(deps, pedidoId, async (pedido) => {
+  const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.estado !== "en_revision") return { ok: false, error: "transicion_invalida" };
     return transicionar(deps, pedido, "pagado", cambiosAlPagar(pedido, deps.reloj.ahora()));
   });
+  return despuesDePagar(deps, r);
 }
 
 export async function rechazarTransferencia(

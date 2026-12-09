@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { disponibilidadDe, estaAgotado, precioDesde } from "./disponibilidad";
+import { disponibilidadDe, estaAgotado, precioDe, precioDesde } from "./disponibilidad";
 import { productoDePrueba } from "./pruebas/fabricas";
 
 describe("disponibilidadDe", () => {
@@ -19,8 +19,15 @@ describe("disponibilidadDe", () => {
   });
 
   it("el formato digital no tiene límite", () => {
-    const producto = productoDePrueba({ formatoDigital: { precio: 500 } });
+    const producto = productoDePrueba({ formatoDigital: { precio: 500, tieneArchivo: true } });
     expect(disponibilidadDe(producto, "digital")).toEqual({ disponible: true, stock: null });
+  });
+
+  it("un formato digital sin archivo cargado no se vende: es como si no existiera", () => {
+    const producto = productoDePrueba({ formatoDigital: { precio: 500, tieneArchivo: false } });
+    expect(disponibilidadDe(producto, "digital")).toBeNull();
+    expect(precioDe(producto, "digital")).toBeNull();
+    expect(precioDesde(producto)).toBeNull();
   });
 
   it("un formato que el producto no tiene devuelve null", () => {
@@ -37,7 +44,7 @@ describe("estaAgotado", () => {
   it("no está agotado si el físico no tiene stock pero sí tiene digital", () => {
     const producto = productoDePrueba({
       formatoFisico: { precio: 1000, stock: 0 },
-      formatoDigital: { precio: 500 },
+      formatoDigital: { precio: 500, tieneArchivo: true },
     });
     expect(estaAgotado(producto)).toBe(false);
   });
@@ -53,7 +60,7 @@ describe("precioDesde", () => {
   it("es el menor precio entre los formatos", () => {
     const producto = productoDePrueba({
       formatoFisico: { precio: 1000, stock: 0 },
-      formatoDigital: { precio: 500 },
+      formatoDigital: { precio: 500, tieneArchivo: true },
     });
     expect(precioDesde(producto)).toBe(500);
   });

@@ -24,7 +24,12 @@ beforeEach(async () => {
         slug: "sticker",
         nombre: "Sticker",
         formatoFisico: { create: { precio: 1000, stock: 5 } },
-        formatoDigital: { create: { precio: 400 } },
+        formatoDigital: {
+          create: {
+            precio: 400,
+            archivos: { create: { nombre: "sticker.png", ruta: "digitales/sticker/s.png" } },
+          },
+        },
       },
     })
   ).id;

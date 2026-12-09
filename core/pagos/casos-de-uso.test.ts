@@ -39,7 +39,7 @@ beforeEach(() => {
       id: "sticker",
       nombre: "Sticker",
       formatoFisico: { precio: 1000, stock: 5 },
-      formatoDigital: { precio: 400 },
+      formatoDigital: { precio: 400, tieneArchivo: true },
     }),
     productoDePrueba({ id: "pin", nombre: "Pin", formatoFisico: { precio: 3000, stock: 1 } }),
   ]);

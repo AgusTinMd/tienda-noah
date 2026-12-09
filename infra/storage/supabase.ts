@@ -1,3 +1,4 @@
+import type { FirmadorDescargas } from "@/core/descargas/puertos";
 import type { AlmacenComprobantes } from "@/core/pagos/puertos";
 import { BUCKETS } from "./buckets";
 
@@ -116,6 +117,13 @@ export function crearClienteStorage(config: ConfigStorage) {
       );
       return `${base}${signedURL}`;
     },
+
+    /** Como `urlDeLectura`, pero el navegador baja el archivo con el nombre `nombreArchivo`. */
+    async urlDeDescarga(bucket: string, ruta: string, segundos: number, nombreArchivo: string) {
+      const url = new URL(await this.urlDeLectura(bucket, ruta, segundos));
+      url.searchParams.set("download", nombreArchivo);
+      return url.toString();
+    },
   };
 }
 
@@ -149,5 +157,13 @@ export function almacenComprobantes(cliente: ClienteStorage): AlmacenComprobante
     leerInicio: (ruta, cantidad) => cliente.leerInicio(bucket, ruta, cantidad),
     borrar: (ruta) => cliente.borrar(bucket, ruta),
     urlDeLectura: (ruta, segundos) => cliente.urlDeLectura(bucket, ruta, segundos),
+  };
+}
+
+/** Links de descarga de los archivos digitales (bucket privado, carpeta digitales/). */
+export function firmadorDescargas(cliente: ClienteStorage): FirmadorDescargas {
+  return {
+    urlDeDescarga: (ruta, segundos, nombreArchivo) =>
+      cliente.urlDeDescarga(BUCKETS.privado.id, ruta, segundos, nombreArchivo),
   };
 }

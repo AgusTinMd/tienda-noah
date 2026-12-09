@@ -1,5 +1,6 @@
 import type { Formato } from "../catalogo/tipos";
 import { multiplicar, type Centavos } from "../compartido/dinero";
+import type { DescargasDelPedido } from "../descargas/tipos";
 import { numeroLegible } from "./numero";
 import type { Direccion, EstadoPedido, MedioPago, Pedido } from "./tipos";
 
@@ -30,7 +31,13 @@ export interface VistaPedidoCliente {
   puedePagarConMercadoPago: boolean;
   puedeSubirComprobante: boolean;
   comprobanteSubido: boolean;
+  /** Links firmados de los archivos digitales (solo si está pago). */
+  descargas: DescargasDelPedido["descargas"];
+  /** Pagó un digital que no tiene archivo cargado: Noah lo tiene que mandar a mano. */
+  descargaPendiente: boolean;
 }
+
+const SIN_DESCARGAS: DescargasDelPedido = { descargas: [], descargaPendiente: false };
 
 const TEXTOS: Record<Exclude<EstadoPedido, "pendiente_pago">, string> = {
   en_revision: "Revisando tu comprobante",
@@ -41,12 +48,20 @@ const TEXTOS: Record<Exclude<EstadoPedido, "pendiente_pago">, string> = {
 };
 
 function estadoTexto(pedido: Pedido, vencido: boolean): string {
+  if (pedido.estado === "entregado" && pedido.items.every((i) => i.formato === "digital")) {
+    return "Listo para descargar";
+  }
   if (pedido.estado !== "pendiente_pago") return TEXTOS[pedido.estado];
   if (vencido) return "La reserva venció";
   return pedido.medioPago === "mercadopago" ? "Esperando el pago" : "Esperando la transferencia";
 }
 
-export function vistaDelPedido(pedido: Pedido, prefijo: string, ahora: Date): VistaPedidoCliente {
+export function vistaDelPedido(
+  pedido: Pedido,
+  prefijo: string,
+  ahora: Date,
+  descargas: DescargasDelPedido = SIN_DESCARGAS,
+): VistaPedidoCliente {
   const pendiente = pedido.estado === "pendiente_pago";
   const vencido = pendiente && pedido.venceEn !== null && pedido.venceEn <= ahora;
   const pagable = pendiente && !vencido;
@@ -73,5 +88,7 @@ export function vistaDelPedido(pedido: Pedido, prefijo: string, ahora: Date): Vi
     puedePagarConMercadoPago: pagable && pedido.medioPago === "mercadopago",
     puedeSubirComprobante: pagable && pedido.medioPago === "transferencia",
     comprobanteSubido: pedido.comprobanteRuta !== null,
+    descargas: descargas.descargas,
+    descargaPendiente: descargas.descargaPendiente,
   };
 }

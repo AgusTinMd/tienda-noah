@@ -26,6 +26,8 @@ export interface FormatoFisico {
 
 export interface FormatoDigital {
   precio: Centavos;
+  /** Tiene al menos un archivo cargado. Sin archivo, el formato digital no se vende. */
+  tieneArchivo: boolean;
 }
 
 export interface EdicionMailClub {

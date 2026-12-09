@@ -30,7 +30,7 @@ function mailClub(mes: string, datos: Partial<Producto> = {}): Producto {
     tipo: "mail_club",
     slug: `mail-club-${mes}`,
     formatoFisico: { precio: 9000, stock: null },
-    formatoDigital: { precio: 4000 },
+    formatoDigital: { precio: 4000, tieneArchivo: true },
     edicionMailClub: {
       mes,
       tematica: "Bosque",
@@ -91,7 +91,7 @@ describe("listarProductos", () => {
   it("filtra por formato y por disponibles", async () => {
     repositorio.productos = [
       productoDePrueba({ slug: "solo-fisico", formatoFisico: { precio: 100, stock: 2 } }),
-      productoDePrueba({ slug: "con-digital", formatoDigital: { precio: 50 } }),
+      productoDePrueba({ slug: "con-digital", formatoDigital: { precio: 50, tieneArchivo: true } }),
       productoDePrueba({ slug: "agotado", formatoFisico: { precio: 100, stock: 0 } }),
     ];
     expect((await listarProductos(deps, { formato: "digital" })).map((p) => p.slug)).toEqual([
@@ -122,7 +122,7 @@ describe("listarProductos", () => {
       }),
       productoDePrueba({
         slug: "barato",
-        formatoDigital: { precio: 100 },
+        formatoDigital: { precio: 100, tieneArchivo: true },
         creadoEn: new Date("2026-12-01"),
       }),
     ];
@@ -144,7 +144,7 @@ describe("listarProductos", () => {
     repositorio.productos = [
       productoDePrueba({
         formatoFisico: { precio: 900, stock: 1 },
-        formatoDigital: { precio: 300 },
+        formatoDigital: { precio: 300, tieneArchivo: true },
       }),
     ];
     const [producto] = await listarProductos(deps);
@@ -211,7 +211,7 @@ describe("verificarDisponibilidad", () => {
       productoDePrueba({
         id: "p1",
         formatoFisico: { precio: 1000, stock: 5 },
-        formatoDigital: { precio: 400 },
+        formatoDigital: { precio: 400, tieneArchivo: true },
       }),
     ];
     const resultado = await verificarDisponibilidad(deps, [
@@ -246,7 +246,7 @@ describe("verificarDisponibilidad", () => {
     repositorio.productos = [
       productoDePrueba({ id: "agotado", formatoFisico: { precio: 1, stock: 0 } }),
       productoDePrueba({ id: "oculto", visible: false, formatoFisico: { precio: 1, stock: 9 } }),
-      productoDePrueba({ id: "solo-digital", formatoDigital: { precio: 1 } }),
+      productoDePrueba({ id: "solo-digital", formatoDigital: { precio: 1, tieneArchivo: true } }),
       mailClub("2026-11", { id: "mail-club-viejo" }),
     ];
     const resultado = await verificarDisponibilidad(deps, [
@@ -268,7 +268,9 @@ describe("verificarDisponibilidad", () => {
   });
 
   it("rechaza cantidades que no son enteros positivos", async () => {
-    repositorio.productos = [productoDePrueba({ id: "p1", formatoDigital: { precio: 1 } })];
+    repositorio.productos = [
+      productoDePrueba({ id: "p1", formatoDigital: { precio: 1, tieneArchivo: true } }),
+    ];
     const resultado = await verificarDisponibilidad(deps, [
       { productoId: "p1", formato: "digital", cantidad: 0 },
     ]);
@@ -278,7 +280,52 @@ describe("verificarDisponibilidad", () => {
     });
   });
 
+  it("no vende el formato digital de un producto sin archivo cargado", async () => {
+    repositorio.productos = [
+      productoDePrueba({ id: "p1", formatoDigital: { precio: 1, tieneArchivo: false } }),
+    ];
+    const resultado = await verificarDisponibilidad(deps, [
+      { productoId: "p1", formato: "digital", cantidad: 1 },
+    ]);
+    expect(resultado).toEqual({
+      ok: false,
+      problemas: [{ productoId: "p1", formato: "digital", motivo: "formato_inexistente" }],
+    });
+  });
+
   it("rechaza un pedido sin ítems", async () => {
     expect(await verificarDisponibilidad(deps, [])).toEqual({ ok: false, problemas: [] });
+  });
+});
+
+describe("formato digital sin archivo", () => {
+  it("la ficha no ofrece el digital, pero sí el físico", async () => {
+    repositorio.productos = [
+      productoDePrueba({
+        slug: "print",
+        formatoFisico: { precio: 600, stock: 2 },
+        formatoDigital: { precio: 250, tieneArchivo: false },
+      }),
+    ];
+    const producto = await verProducto(deps, "print");
+    expect(producto?.formatoDigital).toBeNull();
+    expect(producto?.disponibilidad.digital).toBeNull();
+    expect(producto?.precioDesde).toBe(600);
+  });
+
+  it("la ficha muestra el digital con archivo solo con su precio", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "print", formatoDigital: { precio: 250, tieneArchivo: true } }),
+    ];
+    expect((await verProducto(deps, "print"))?.formatoDigital).toEqual({ precio: 250 });
+  });
+
+  it("un producto que solo es digital y no tiene archivo no se muestra", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "fondo", formatoDigital: { precio: 250, tieneArchivo: false } }),
+      productoDePrueba({ slug: "print", formatoDigital: { precio: 250, tieneArchivo: true } }),
+    ];
+    expect((await listarProductos(deps)).map((p) => p.slug)).toEqual(["print"]);
+    expect(await verProducto(deps, "fondo")).toBeNull();
   });
 });
