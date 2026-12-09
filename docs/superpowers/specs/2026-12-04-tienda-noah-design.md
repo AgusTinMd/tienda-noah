@@ -218,6 +218,11 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 2. Para pasar a `entregado`, Noah lo marca a mano o se marca solo a los 15 días del despacho **(criterio propio)**. Con el pedido entregado, el cliente puede dejar una reseña.
 
 ### 7.3 Cuentas
+- Auth.js estable (`next-auth` 4) con sesión en cookie JWT **(criterio propio)**. El ingreso con contraseña es una acción de servidor que emite la misma cookie que Auth.js.
+- Contraseñas con bcrypt. El error de ingreso no dice si el email existe. Hay un límite de intentos por email y por IP, guardado en la base **(criterio propio)**.
+- **Google se vincula por email (criterio propio):** si el email verificado de Google coincide con una cuenta existente, entra a esa cuenta. Si esa cuenta no tenía el email verificado, se le borra la contraseña, porque pudo crearla otra persona con ese email. Después, la cuenta de Google se reconoce por su id, aunque cambie el email.
+- El rol admin no se obtiene desde la web. Lo asigna un script, por email (`ADMIN_EMAILS`), solo a cuentas con el email verificado.
+- Recuperación de contraseña y verificación de email: pendientes, necesitan Resend.
 - Un pedido de invitado se vincula a la cuenta cuando el usuario se registra o verifica ese mismo email.
 - El link de seguimiento (`/pedido/[token]`) funciona sin cuenta.
 

@@ -267,3 +267,44 @@ export type ResultadoConfirmarComprobante =
       | "ruta_invalida"
       | "conflicto"
     >;
+
+// ─────────────────────────────── Cuenta (app/acciones/cuenta.ts) ───────────────────────────────
+//
+//   sesionActual(): Promise<UsuarioActual | null>
+//   registrarse(datos: { nombre; email; contrasenia }): Promise<ResultadoCuenta>
+//     (si sale bien, ya queda con la sesión iniciada)
+//   ingresar(datos: { email; contrasenia }): Promise<ResultadoCuenta>
+//   salir(): Promise<void>
+//   ingresoConGoogleDisponible(): Promise<boolean>   (ocultar el botón si es false)
+//
+// Google, desde un componente cliente:
+//   import { signIn } from "next-auth/react";
+//   signIn("google", { callbackUrl: "/" });
+// Si falla, Auth.js vuelve a /ingresar?error=<código>: mostrar mensajeErrorIngreso(código)
+// (de ./mensajes). Una cuenta de Google con el mismo email que una cuenta con contraseña entra
+// a esa misma cuenta.
+//
+// Las pantallas de ingreso y registro van en /ingresar (Auth.js manda ahí).
+
+export type Rol = "cliente" | "admin" | "desarrollador";
+
+export interface UsuarioActual {
+  nombre: string;
+  email: string;
+  rol: Rol;
+  /** Foto de Google, si entró con Google. */
+  imagen: string | null;
+  /** Puede entrar al panel. */
+  esAdmin: boolean;
+}
+
+export type CampoCuenta = "nombre" | "email" | "contrasenia";
+
+export type ResultadoCuenta =
+  | { ok: true; usuario: UsuarioActual }
+  | (Fallo<"datos_invalidos"> & { campo: CampoCuenta })
+  /** No dice si el email existe: mismo error para email inexistente o contraseña mala. */
+  | Fallo<"credenciales_invalidas" | "demasiados_intentos" | "no_se_pudo_registrar">;
+
+/** Reglas de la contraseña, para validar en el formulario antes de mandar. */
+export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;

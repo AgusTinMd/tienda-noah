@@ -71,6 +71,17 @@ model Session {
   @@map("sesiones")
 }
 
+/// Intentos de ingreso fallidos y registros, para el límite de intentos (por email o por IP).
+model IntentoIngreso {
+  id       String   @id @default(cuid())
+  /// "ingreso:email:<email>", "ingreso:ip:<ip>" o "registro:ip:<ip>".
+  clave    String
+  creadoEn DateTime @default(now())
+
+  @@index([clave, creadoEn])
+  @@map("intentos_ingreso")
+}
+
 model VerificationToken {
   identifier String
   token      String

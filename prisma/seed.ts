@@ -6,6 +6,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PROVINCIAS } from "../core/envios/zonas";
+import { asignarAdmins, emailsAdmin } from "../infra/cuentas/admins";
 import { PrismaClient } from "../generated/prisma/client";
 
 const prisma = new PrismaClient({
@@ -128,6 +129,12 @@ async function main() {
     } else {
       await prisma.zonaEnvio.create({ data: zona });
     }
+  }
+
+  // Admins de ADMIN_EMAILS: solo cuentas que ya existen y con el email verificado (ver
+  // infra/cuentas/asignar-admin.ts). Si todavía no existen, no corta el seed.
+  for (const r of await asignarAdmins(prisma, emailsAdmin(process.env.ADMIN_EMAILS))) {
+    console.log(`Admin ${r.linea}`);
   }
 }
 

@@ -134,6 +134,40 @@ Core: `core/pagos/` (puerto `PasarelaMercadoPago`, casos de uso `iniciarPagoMerc
 - Solo hace falta el token del link del pedido; no hace falta cuenta.
 - `transferencia.linkComprobante(pedidoId)`: link firmado de 5 minutos para el panel (lo tiene que llamar un admin).
 
+## Cuentas (login)
+
+Auth.js (`next-auth` 4, la versión estable) con sesión en una cookie JWT cifrada con `AUTH_SECRET`.
+
+- **Email y contraseña:** `app/acciones/cuenta.ts` (`registrarse`, `ingresar`, `salir`, `sesionActual`; contrato en `app/acciones/tipos.ts`).
+  - Hash con bcrypt (costo 12). Contraseña de 8 caracteres a 72 bytes.
+  - El error de ingreso es el mismo si el email no existe o si la contraseña está mal.
+  - Límite de intentos (tabla `intentos_ingreso`): 5 fallidos por email o 20 por IP en 15 minutos, y 5 registros por IP por hora.
+- **Google:** desde el navegador, `signIn("google")` de `next-auth/react`. Si el email de Google coincide con una cuenta existente, entra a esa cuenta. Si esa cuenta no tenía el email verificado, se le borra la contraseña, porque pudo crearla otra persona con ese email.
+- **Roles:** `cliente`, `admin` y `desarrollador`. El admin nunca se obtiene desde la web: `npm run admin:asignar` (o el seed) se lo da a los emails de `ADMIN_EMAILS` que ya tengan cuenta y hayan entrado con Google.
+- **Panel:** `requerirAdmin()` de `infra/sesion.ts`, en páginas y acciones del panel. Sin sesión redirige a `/ingresar` y sin rol admin responde 404. El rol se lee de la base en cada llamada.
+- Todavía no hay recuperación de contraseña ni verificación de email: necesitan Resend.
+
+### Google OAuth (lo hace Agustín, una vez)
+
+1. En [Google Cloud Console](https://console.cloud.google.com/), creá un proyecto (por ejemplo "Tienda Noah").
+2. **Google Auth Platform → Branding** (pantalla de consentimiento):
+   - tipo **Externo**;
+   - nombre "Noah's space" y email de soporte;
+   - alcances: los básicos (`openid`, `email`, `profile`), que no necesitan verificación de Google.
+3. En **Audience**, pasala a **En producción** para que entre cualquier cuenta de Google. En modo prueba solo entran los usuarios de prueba que agregues.
+4. **Clients → Crear cliente → Aplicación web**:
+   - **Orígenes de JavaScript autorizados:** `http://localhost:3000` y `https://tienda-noah-swart.vercel.app`.
+   - **URIs de redireccionamiento autorizados:** `http://localhost:3000/api/auth/callback/google` y `https://tienda-noah-swart.vercel.app/api/auth/callback/google`.
+5. Copiá el ID de cliente en `AUTH_GOOGLE_ID` y el secreto en `AUTH_GOOGLE_SECRET`, en el `.env` y en Vercel (Production y Preview).
+6. Generá `AUTH_SECRET` (comando en `.env.example`): uno para el `.env` y otro para Vercel.
+
+En los deploys de preview, Google no anda porque su URL no está registrada; email y contraseña sí.
+
+### Dar el rol admin
+
+1. Noah entra una vez a la tienda con Google.
+2. Agustín pone su email en `ADMIN_EMAILS` del `.env` y corre `npm run admin:asignar` (o `npm run admin:asignar -- email@ejemplo.com`).
+
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
@@ -168,17 +202,21 @@ de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de c
 
 ## Variables de entorno
 
-| Variable                    | Dónde                         | Para qué                                                                                                                                                                                   |
-| --------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`              | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`)                                                                                            |
-| `DIRECT_URL`                | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                                                                                                           |
-| `SUPABASE_URL`              | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                                                                                                               |
-| `SUPABASE_SERVICE_ROLE_KEY` | `.env` y Vercel (obligatoria) | Clave secreta de Supabase (`sb_secret_...`, de Project Settings → API Keys → Secret keys; no la legacy de service_role): subidas a Storage y links firmados. Saltea RLS: **solo servidor** |
-| `CRON_SECRET`               | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)                                                                                                 |
-| `DB_POOL_MAX`               | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                                                                                                                    |
-| `URL_PUBLICA`               | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción                                                                                          |
-| `MP_ACCESS_TOKEN`           | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                                                                                                                     |
-| `MP_WEBHOOK_SECRET`         | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                                                                                                                 |
+| Variable                                | Dónde                         | Para qué                                                                                                                                                                                   |
+| --------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                          | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`)                                                                                            |
+| `DIRECT_URL`                            | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                                                                                                           |
+| `SUPABASE_URL`                          | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                                                                                                               |
+| `SUPABASE_SERVICE_ROLE_KEY`             | `.env` y Vercel (obligatoria) | Clave secreta de Supabase (`sb_secret_...`, de Project Settings → API Keys → Secret keys; no la legacy de service_role): subidas a Storage y links firmados. Saltea RLS: **solo servidor** |
+| `AUTH_SECRET`                           | `.env` y Vercel (obligatoria) | Firma y cifra la cookie de sesión. Distinto en local y en Vercel                                                                                                                           |
+| `NEXTAUTH_URL`                          | Solo `.env` local             | `http://localhost:3000`. En Vercel no va                                                                                                                                                   |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `.env` y Vercel               | Cliente OAuth de Google. Sin ellas no aparece el ingreso con Google                                                                                                                        |
+| `ADMIN_EMAILS`                          | Solo `.env` local             | Emails a los que `npm run admin:asignar` les da el rol admin                                                                                                                               |
+| `CRON_SECRET`                           | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)                                                                                                 |
+| `DB_POOL_MAX`                           | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                                                                                                                    |
+| `URL_PUBLICA`                           | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción                                                                                          |
+| `MP_ACCESS_TOKEN`                       | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                                                                                                                     |
+| `MP_WEBHOOK_SECRET`                     | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                                                                                                                 |
 
 ## Despliegue en Vercel
 
@@ -193,7 +231,7 @@ Previsualización para desarrollo y demos, plan Hobby. El build no necesita la b
 
 1. En Vercel: **Add New → Project** e importar el repo de GitHub. Framework: Next.js (lo detecta solo). No hace falta tocar el comando de build ni el de instalación.
 2. **Settings → Environments → Production → Branch Tracking** (en la interfaz vieja, **Settings → Git → Production Branch**): rama `DEV`.
-3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
+3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
 4. Redeploy de `DEV` para que tome las variables.
 5. Pasar la URL de producción (`https://<proyecto>.vercel.app`) para programar Supabase Cron.
 
