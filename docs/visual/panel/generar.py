@@ -127,8 +127,8 @@ def aviso(color, icon, titulo, num, txt, accion):
             f'<a href="#" class="btn dark" style="display:inline-block;padding:10px 16px;font-size:14px">{accion}</a></div>')
 
 m_inicio = (ah('Hola, Noah', over='Miércoles 9 de diciembre') + body(
-    '<p class="p" style="font-size:15px;line-height:1.45">Esto es lo que necesita tu atención hoy:</p>'
-    + aviso('#FFF3E0', 'file', 'Comprobantes por revisar', 2, 'Fijate que la plata haya entrado y confirmá el pago.', 'Revisar comprobantes')
+    aviso('#FFF3E0', 'file', 'Comprobantes por revisar', 2, 'Fijate que la plata haya entrado y confirmá el pago.', 'Revisar comprobantes')
+    + aviso('#FFF3E0', 'alert', 'Pago de Mercado Pago para revisar', 1, 'NS-0035 se pagó por otro monto.', 'Ver el pedido')
     + aviso('#E6EDDC', 'truck', 'Pedidos para despachar', 3, 'El más viejo está pagado desde el lunes.', 'Ver pedidos')
     + '<div class="card it"><div class="at">' + ic('alert', 26) + '<p class="p" style="flex:1;font-size:16px;font-weight:800">Stock bajo</p><span class="big">2</span></div>'
     '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">'
@@ -231,11 +231,12 @@ m_comprobante = ('<div style="position:absolute;inset:0;background:#2E1D13"></di
     '<div class="row" style="font-size:15px"><span>Tiene que haber entrado</span><b style="font-size:18px">$15.300</b></div>'
     '<div style="display:flex;gap:8px;margin-top:12px">' + btn('Confirmar pago', 'red', 'flex:1;padding:13px 10px;font-size:15px') + btn('Rechazar', 'out', 'flex:1;padding:13px 10px;font-size:15px') + '</div></div>')
 
+MOTIVO = field('Motivo (obligatorio)', 'No me llegó la transferencia. Fijate que el alias sea noahs.space.mp.', cls='ta', hint='Se lo mandamos a Lucía por email, tal cual lo escribís.')
 m_rechazar = m_detalle + sheet(
-    '<p class="t" style="font-size:22px">¿Rechazar el pago de NS-0042?</p>'
-    '<p class="p" style="font-size:15px;line-height:1.5;margin:10px 0 0">Hacelo si la plata no entró o el monto no coincide. El pedido se cancela, el stock vuelve a la tienda y le avisamos a Lucía por email.</p>'
-    '<p class="p" style="font-size:15px;line-height:1.5;margin:10px 0 16px;font-weight:800">No se puede deshacer.</p>'
-    + btn('Sí, rechazar el pago') + btn('Volver', 'out', 'margin-top:8px'))
+    '<p class="t" style="font-size:22px">¿Rechazar este comprobante?</p>'
+    '<p class="p" style="font-size:14.5px;line-height:1.5;margin:8px 0 12px">El pedido vuelve a “Esperando pago” y Lucía puede subir otro comprobante hasta mañana a las 10:42. El stock sigue reservado.</p>'
+    + MOTIVO + '<div style="height:14px"></div>'
+    + btn('Rechazar y avisarle') + btn('Volver', 'out', 'margin-top:8px'))
 
 m_confirmado = (ah('NS-0040', back=True, over='Pedido') + body(
     f'<div>{tag("pd")} <span class="mu" style="font-size:13px;display:block;margin-top:6px">Pagado ayer · Mercado Pago</span></div>'
@@ -243,7 +244,6 @@ m_confirmado = (ah('NS-0040', back=True, over='Pedido') + body(
     + bloque('Productos', ''.join(f'<div class="at" style="padding:4px 0">{th(k, 40, 10)}<span style="flex:1;font-size:14px"><b>{PROD[k][0]}</b><br><span class="mu">{f}</span></span></div>'
                                   for k, f in [('abrigos', 'Físico · 1 u.'), ('chicas', 'Físico · 2 u.'), ('naranja', 'Físico · 3 u.')]))
     + btn('Marcar como despachado', 'red')
-    + '<a href="#" class="lnk" style="text-align:center;color:#B83A26">Cancelar pedido</a>'
 ) + tabbar('Pedidos'))
 
 m_despachar = m_confirmado + sheet(
@@ -258,9 +258,36 @@ m_cancelar = (ah('NS-0039', back=True, over='Pedido') + body(
     + btn('Cancelar pedido', 'out')
 ) + tabbar('Pedidos')) + sheet(
     '<p class="t" style="font-size:22px">¿Cancelar NS-0039?</p>'
-    '<p class="p" style="font-size:15px;line-height:1.5;margin:10px 0 0">El stock vuelve a la tienda y le avisamos a Juan por email. Si después te paga igual, vas a tener que devolverle la plata vos.</p>'
+    '<p class="p" style="font-size:15px;line-height:1.5;margin:10px 0 0">El stock vuelve a la tienda y le mandamos a Juan el email de pedido cancelado.</p>'
     '<p class="p" style="font-size:15px;line-height:1.5;margin:10px 0 16px;font-weight:800">No se puede deshacer.</p>'
     + btn('Sí, cancelar el pedido') + btn('Volver', 'out', 'margin-top:8px'))
+
+m_camino = (ah('NS-0038', back=True, over='Pedido') + body(
+    f'<div>{tag("cm")} <span class="mu" style="font-size:13px;display:block;margin-top:6px">Despachado el lunes 7 · Mercado Pago</span></div>'
+    + bloque('Seguimiento', '<p class="p" style="font-size:15px;font-weight:800">360002123450038</p><p class="hint">Andreani · el comprador ya recibió el link por email.</p>', 'Copiar')
+    + bloque('Envío', '<p class="p" style="font-size:15px;font-weight:800">Ana Luna</p><p class="p" style="font-size:14px;line-height:1.55">Belgrano 455, Salta · CP 4400</p>')
+    + bloque('Historial', '<p class="p" style="font-size:14px;line-height:1.7"><b>Despachado</b> · lun 7<br><b>Pagado</b> · dom 6<br><b>Pedido recibido</b> · dom 6</p>')
+    + '<a href="#" class="btn out" style="align-self:center;padding:9px 16px;font-size:14px">Marcar como entregado</a>'
+    + '<p class="hint" style="text-align:center;margin-top:-6px">Si no lo marcás, pasa a entregado solo el 22/12.</p>'
+) + tabbar('Pedidos'))
+
+m_mp = (ah('NS-0035', back=True, over='Pedido') + body(
+    f'<div><span class="tag rv">Para revisar</span> <span class="mu" style="font-size:13px;display:block;margin-top:6px">Hoy 8:20 · Mercado Pago</span></div>'
+    + '<div class="card it" style="background:#FFF3E0"><div class="at" style="align-items:flex-start">' + ic('alert', 26)
+    + '<div><p class="p" style="font-size:16px;font-weight:800">Se pagó por otro monto</p><p class="p" style="font-size:14px;line-height:1.5;margin-top:4px">Mercado Pago aprobó <b>$12.000</b> y el pedido es de <b>$15.300</b>. Por eso no lo di por pagado: revisalo en Mercado Pago y escribile a Carla.</p></div></div>'
+    + '<a href="#" class="btn dark" style="display:inline-block;padding:10px 16px;font-size:14px;margin-top:12px">Abrir en Mercado Pago</a></div>'
+    + bloque('Comprador', '<p class="p" style="font-size:15px;font-weight:800">Carla Paz</p><p class="p" style="font-size:14px;line-height:1.6">carla@ejemplo.com<br>381 555-0177</p>')
+    + bloque('Productos', linea('Print abrigos · físico × 1', '$6.500') + linea('Print café · físico × 1', '$6.500') + linea('Envío · Tucumán', '$1.900') + linea('Total', '$15.300', True))
+) + tabbar('Pedidos'))
+
+m_reenvio = (ah('NS-0042', back=True, over='Pedido') + body(
+    f'<div>{tag("ep")} <span class="mu" style="font-size:13px;display:block;margin-top:6px">Comprobante rechazado hoy 11:05</span></div>'
+    + bloque('Comprobante', '<p class="p" style="font-size:14px;line-height:1.5">Le mandamos a Lucía tu motivo:</p>'
+             '<p class="p" style="font-size:14px;line-height:1.5;margin-top:6px;padding:10px 12px;border-radius:12px;background:#E6EDDC">“No me llegó la transferencia. Fijate que el alias sea noahs.space.mp.”</p>'
+             '<p class="hint">Puede subir otro hasta mañana a las 10:42. Si no, el pedido se cancela solo.</p>')
+    + bloque('Historial', '<p class="p" style="font-size:14px;line-height:1.7"><b>Rechazaste el comprobante</b> · hoy 11:05<br><b>Subió el comprobante</b> · hoy 10:58<br><b>Pedido recibido</b> · hoy 10:42</p>')
+    + btn('Cancelar pedido', 'out')
+) + tabbar('Pedidos'))
 
 # ===== Productos =====
 def fila_prod(k, precio, stock_tag, oculto=False):
@@ -294,13 +321,19 @@ m_form1 = (ah('Print café', back=True, over='Editar producto') + body(
     + toggle('Visible en la tienda', True) + toggle('Destacado en el inicio', False, 'Aparece en la portada de la tienda.') + '</div>'
 ) + '<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:#FFFFFF;border-top:2px solid #E6EDDC">' + btn('Guardar cambios') + '</div>')
 
+def archivo(n, t):
+    return (f'<div class="opt" style="gap:10px;min-height:44px;padding:6px 6px 6px 12px">{ic("file", 20)}<span style="flex:1;font-size:14px"><b>{n}</b> <span class="mu">· {t}</span></span>'
+            f'<a href="#" class="ib" style="width:36px;height:36px" aria-label="Quitar {n}">{ic("x", 18)}</a></div>')
+ARCHIVOS = ('<div><span class="lab">Archivos · 2</span><div style="display:flex;flex-direction:column;gap:6px">'
+            + archivo('print-cafe.png', '4,2 MB') + archivo('print-cafe-fondo.png', '3,8 MB')
+            + f'<a href="#" class="btn out" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;font-size:14px">{ic("plus", 18)}Agregar archivo</a></div>'
+            '<p class="hint">Se descargan todos juntos. Sin archivos, el formato digital no se vende.</p></div>')
 m_form2 = (ah('Print café', back=True, over='Editar producto') + body(
     '<div class="card it" style="display:flex;flex-direction:column;gap:12px">' + toggle('Formato físico', True, 'Se envía por Andreani.')
     + '<div style="display:flex;gap:10px"><div style="flex:1">' + field('Precio', '$ 6.500') + '</div><div style="flex:1">' + field('Stock', '2') + '</div></div></div>'
     + '<div class="card it" style="display:flex;flex-direction:column;gap:12px">' + toggle('Formato digital (PNG)', True, 'Se descarga después de pagar.')
     + field('Precio', '$ 2.500')
-    + f'<div><span class="lab">Archivo</span><div class="opt" style="gap:10px">{ic("file", 22)}<span style="flex:1;font-size:14px"><b>print-cafe.png</b><br><span class="mu">4,2 MB</span></span><a href="#" class="lnk">Cambiar</a></div>'
-    '<p class="hint">Sin archivo, el formato digital no se vende.</p></div></div>'
+    + ARCHIVOS + '</div>'
     + '<a href="#" class="lnk" style="text-align:center;color:#B83A26;margin-top:4px">Borrar producto</a>'
 ) + '<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:#FFFFFF;border-top:2px solid #E6EDDC">' + btn('Guardar cambios') + '</div>')
 
@@ -323,20 +356,21 @@ m_categorias = (ah('Categorías', back=True, right=f'<a href="#" class="btn red"
 m_config = (ah('Configuración', back=True) + body(
     '<p class="t" style="font-size:19px">Datos para transferencias</p>'
     + field('Alias', 'noahs.space.mp') + field('CBU o CVU', '0000003100012345678901') + field('Titular de la cuenta', 'Noah [apellido]')
-    + '<p class="hint" style="margin-top:-4px">Se muestran en la pantalla y el email de cada compra por transferencia. Revisalos bien: si están mal, la plata no te llega.</p>'
+    + '<p class="hint" style="margin-top:-4px">Revisalos bien: si están mal, la plata no te llega.</p>'
     + '<p class="t" style="font-size:19px;margin-top:6px">Avisos de pedidos</p>'
-    + field('Email', 'noah@ejemplo.com') + field('WhatsApp', '381 555-0100')
+    + '<div class="card it" style="display:flex;flex-direction:column;gap:10px">' + toggle('Avisos por WhatsApp', True) + field('Tu número', '381 555-0100')
+    + '<p class="hint" style="margin:0">Para activarlo, mandale una vez desde tu celular el mensaje que te indica CallMeBot (el servicio que te manda los avisos). Después no hace falta repetirlo.</p></div>'
 ) + '<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:#FFFFFF;border-top:2px solid #E6EDDC">' + btn('Guardar cambios') + '</div>')
 
 m_config2 = (ah('Configuración', back=True) + body(
-    '<p class="t" style="font-size:19px">Avisos en este celular</p>'
-    '<div class="card it" style="display:flex;flex-direction:column;gap:12px">'
-    + toggle('Avisos del panel', True, 'Te llega un aviso cuando entra un pedido o un comprobante, aunque el panel esté cerrado.')
+    field('Email para avisos', 'noah@ejemplo.com')
+    + '<div class="card it" style="display:flex;flex-direction:column;gap:12px">'
+    + toggle('Avisos en este celular', True, 'Para recibirlos, agregá el panel a la pantalla de inicio desde el menú del navegador.')
     + f'<a href="#" class="btn out" style="padding:10px;font-size:14px">Mandarme un aviso de prueba</a></div>'
-    + '<div style="background:#FFF3E0;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.5">'
-    f'<div class="at" style="align-items:flex-start;gap:10px"><span style="flex-shrink:0">{ic("phone", 22)}</span><span>Para recibirlos, agregá el panel a la pantalla de inicio: en el menú del navegador, tocá <b>Agregar a la pantalla de inicio</b>.</span></div></div>'
     + '<p class="t" style="font-size:19px;margin-top:6px">Mail club</p>'
     + field('Día de corte', '20', hint='Lo que se compra hasta ese día entra en la carta del mes.')
+    + '<p class="t" style="font-size:19px;margin-top:6px">Stock bajo</p>'
+    + field('Avisarme cuando queden', '3', hint='Unidades o menos. Vale para todos los productos.')
 ) + '<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:#FFFFFF;border-top:2px solid #E6EDDC">' + btn('Guardar cambios') + '</div>')
 
 def zona(n, prov, precio, plazo, on=True):
@@ -413,10 +447,11 @@ def daviso(color, icon, titulo, num, txt, accion):
             f'<p class="p" style="font-size:15px;line-height:1.5;flex:1">{txt}</p><a href="#" class="btn dark" style="align-self:flex-start;padding:11px 18px;font-size:15px">{accion}</a></div>')
 d_inicio = desk('Inicio', dtitle('Hola, Noah', 'Miércoles 9 de diciembre')
     + '<p class="p" style="font-size:17px;margin:-8px 0 18px">Esto es lo que necesita tu atención hoy:</p>'
-    + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px">'
-    + daviso('#FFF3E0', 'file', 'Comprobantes por revisar', 2, 'Fijate que la plata haya entrado y confirmá el pago.', 'Revisar comprobantes')
+    + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">'
+    + daviso('#FFF3E0', 'file', 'Comprobantes por revisar', 2, 'Fijate que la plata haya entrado y confirmá el pago.', 'Revisar')
+    + daviso('#FFF3E0', 'alert', 'Mercado Pago para revisar', 1, 'NS-0035 se pagó por otro monto.', 'Ver el pedido')
     + daviso('#E6EDDC', 'truck', 'Pedidos para despachar', 3, 'El más viejo está pagado desde el lunes.', 'Ver pedidos')
-    + daviso('#FFFFFF', 'clock', 'Transferencias por vencer', 1, 'NS-0039 vence hoy a las 18:40 y todavía no mandó el comprobante.', 'Ver pedido') + '</div>'
+    + daviso('#FFFFFF', 'clock', 'Transferencias por vencer', 1, 'NS-0039 vence hoy a las 18:40 y no mandó el comprobante.', 'Ver pedido') + '</div>'
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px">'
     + '<div class="card" style="padding:20px"><div class="row" style="margin-bottom:12px"><p class="t" style="font-size:20px">Stock bajo</p><a href="#" class="lnk">Ver productos</a></div>'
     + ''.join(f'<div class="at" style="padding:7px 0;border-top:2px solid #E6EDDC">{th(k, 40, 10)}<b style="flex:1;font-size:15px">{PROD[k][0]}</b>{t}<a href="#" class="lnk" style="margin-left:12px">Editar stock</a></div>'
@@ -450,10 +485,9 @@ d_pedidos = desk('Pedidos', '<div style="display:flex;gap:26px;height:100%">'
     '</div></div>')
 
 d_rechazar = d_pedidos.replace('</main></div>', '<div class="dim"></div><div class="card" role="dialog" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:480px;padding:28px">'
-    '<p class="t" style="font-size:26px">¿Rechazar el pago de NS-0042?</p>'
-    '<p class="p" style="font-size:16px;line-height:1.55;margin-top:12px">Hacelo si la plata no entró o el monto no coincide. El pedido se cancela, el stock vuelve a la tienda y le avisamos a Lucía por email.</p>'
-    '<p class="p" style="font-size:16px;font-weight:800;margin:12px 0 20px">No se puede deshacer.</p>'
-    '<div style="display:flex;gap:10px;justify-content:flex-end">' + btn('Volver', 'out', 'padding:13px 22px') + btn('Sí, rechazar el pago', 'red', 'padding:13px 22px') + '</div></div></main></div>')
+    '<p class="t" style="font-size:26px">¿Rechazar este comprobante?</p>'
+    '<p class="p" style="font-size:16px;line-height:1.55;margin:12px 0 16px">El pedido NS-0042 vuelve a “Esperando pago” y Lucía puede subir otro comprobante hasta mañana a las 10:42. El stock sigue reservado.</p>'
+    + MOTIVO + '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">' + btn('Volver', 'out', 'padding:13px 22px') + btn('Rechazar y avisarle', 'red', 'padding:13px 22px') + '</div></div></main></div>')
 
 PRODS_D = [('corona', '$1.800', '—', '<span class="tag ok">14</span>', True), ('cafe', '$6.500', '$2.500', '<span class="tag or">Quedan 2</span>', True),
            ('naranja', '$1.800', '—', '<span class="tag or">Queda 1</span>', True), ('abrigos', '$6.500', '$2.500', '<span class="tag ok">9</span>', True),
@@ -479,8 +513,7 @@ d_form = desk('Productos', dtitle('Print café', 'Editar producto', '<div style=
     '<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px">' + toggle('Formato físico', True, 'Se envía por Andreani.')
     + '<div style="display:flex;gap:12px"><div style="flex:1">' + field('Precio', '$ 6.500') + '</div><div style="flex:1">' + field('Stock', '2') + '</div></div></div>'
     '<div class="card" style="padding:20px;display:flex;flex-direction:column;gap:12px">' + toggle('Formato digital (PNG)', True, 'Se descarga después de pagar.') + field('Precio', '$ 2.500')
-    + f'<div><span class="lab">Archivo</span><div class="opt" style="gap:10px">{ic("file", 22)}<span style="flex:1;font-size:14px"><b>print-cafe.png</b> <span class="mu">· 4,2 MB</span></span><a href="#" class="lnk">Cambiar</a></div>'
-    '<p class="hint">Sin archivo, el formato digital no se vende.</p></div></div>'
+    + ARCHIVOS + '</div>'
     '<a href="#" class="lnk" style="color:#B83A26;align-self:flex-start;margin-top:6px">Borrar producto</a></div></div>')
 
 d_config = desk('Configuración', dtitle('Configuración', right=btn('Guardar cambios', 'red', 'padding:12px 22px'))
@@ -490,10 +523,13 @@ d_config = desk('Configuración', dtitle('Configuración', right=btn('Guardar ca
     + '<div style="background:#FFF3E0;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.5"><b>Así lo ve quien compra:</b><br>Alias noahs.space.mp · CBU 0000003100012345678901 · Titular Noah [apellido]</div>'
     '<p class="hint" style="margin:0">Revisalos bien: si están mal, la plata no te llega.</p></div>'
     '<div style="display:flex;flex-direction:column;gap:18px"><div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><p class="t" style="font-size:21px">Avisos de pedidos</p>'
-    + field('Email', 'noah@ejemplo.com') + field('WhatsApp', '381 555-0100')
+    + field('Email', 'noah@ejemplo.com')
+    + '<div style="display:flex;gap:12px;align-items:flex-end"><div style="flex:1">' + field('WhatsApp', '381 555-0100') + '</div><div style="padding-bottom:9px">' + toggle('', True) + '</div></div>'
+    + '<p class="hint" style="margin:-4px 0 0">Para activarlo, mandale una vez desde tu celular el mensaje que te indica CallMeBot (el servicio que te manda los avisos).</p>'
     + toggle('Avisos en esta compu', True, 'Te llega un aviso cuando entra un pedido o un comprobante.') + '</div>'
-    '<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><p class="t" style="font-size:21px">Mail club</p>'
-    + field('Día de corte', '20', hint='Lo que se compra hasta ese día entra en la carta del mes.') + '</div></div></div>')
+    '<div class="card" style="padding:22px;display:flex;gap:16px"><div style="flex:1"><p class="t" style="font-size:21px;margin-bottom:10px">Mail club</p>'
+    + field('Día de corte', '20', hint='Lo que se compra hasta ese día entra en la carta del mes.') + '</div><div style="flex:1"><p class="t" style="font-size:21px;margin-bottom:10px">Stock bajo</p>'
+    + field('Avisarme cuando queden', '3', hint='Unidades o menos, en todos los productos.') + '</div></div></div></div>')
 
 ZONAS_D = [('Tucumán', 'Tucumán', '$1.900', '2 a 4 días', True), ('Norte', 'Salta, Jujuy, Santiago del Estero, Catamarca, Chaco, Formosa, La Rioja', '$2.700', '3 a 6 días', True),
            ('Centro', 'Buenos Aires, CABA, Córdoba, Santa Fe, Entre Ríos, San Luis, La Pampa, Mendoza', '$3.400', '4 a 7 días', True),
@@ -520,22 +556,22 @@ d_mail = desk('Mail club', dtitle('Mail club', right=NUEVO('Nueva edición'))
     + '<p class="hint" style="font-size:15px;margin-top:16px">Si el 20 no hay otra publicada, el inicio muestra “La próxima edición abre pronto” con la suscripción al newsletter.</p>')
 
 # ---------- dudas ----------
-DUDAS = [
- ('Stock bajo', 'Tomé “quedan 3 o menos”, igual que el aviso de la tienda. ¿Noah quiere otro número, o uno por producto?'),
- ('Rechazar una transferencia', 'El diseño dice que se avisa al comprador, pero no hay email de “pago rechazado” entre los seis. ¿Usamos el de cancelado con otro texto? ¿Noah escribe el motivo?'),
- ('Cancelar a mano', 'Solo se puede antes de que el pedido esté pagado. ¿Qué email recibe el comprador? ¿Y si Noah necesita cancelar uno ya pagado (devolución)?'),
- ('Marcar entregado', 'Está en el diseño pero no en el pedido de maquetas. Lo dejé fuera de las pantallas: se marca solo a los 15 días. ¿Hace falta el botón?'),
- ('Pagos de Mercado Pago para revisar', 'Un pago por otro monto o que llega tarde queda “para que Noah lo revise”. ¿Va en el inicio como otra tarjeta? No lo dibujé.'),
- ('Avisos', 'Agregué el interruptor de avisos push en el dispositivo y un aviso de prueba. ¿El WhatsApp de CallMeBot necesita que Noah active algo desde su teléfono?'),
- ('Archivo digital', 'El diseño dice “archivos”: ¿un producto puede tener más de un PNG? Dibujé uno solo.'),
- ('Orden', 'Productos y categorías se ordenan arrastrando en una pantalla aparte. ¿Alcanza, o Noah quiere un número de posición?'),
- ('Zonas sin cubrir', 'Sumé un aviso cuando hay provincias sin zona activa. ¿Lo dejamos?'),
- ('Fuera de esta entrega', 'Newsletter y reseñas están en el diseño del panel, pero no en este pedido de maquetas. Quedan para otra tanda.'),
+DECISIONES = [
+ ('Stock bajo', 'Cuando quedan 3 unidades o menos. Es un solo número para toda la tienda y Noah lo cambia en Configuración.'),
+ ('Rechazar un comprobante', 'Noah escribe el motivo, que es obligatorio. El comprador recibe el email “No pudimos confirmar tu pago” con ese motivo, y el pedido vuelve a “Esperando pago” para que suba otro comprobante dentro del plazo. No cancela ni devuelve el stock.'),
+ ('Cancelar a mano', 'Solo antes del pago, y el comprador recibe el email de pedido cancelado. Por ahora no hay devoluciones de pedidos pagados.'),
+ ('Marcar entregado', 'Un botón secundario chico en el detalle de un pedido “En camino”. Si Noah no lo toca, se marca solo a los 15 días.'),
+ ('Pagos de Mercado Pago para revisar', 'Una tarjeta más en el inicio, que lleva al pedido con el aviso.'),
+ ('WhatsApp', 'En Configuración, junto al interruptor, una ayuda corta: hay que mandarle una vez un mensaje a CallMeBot desde el teléfono para activarlo.'),
+ ('Archivos digitales', 'Un producto puede tener varios archivos, con una lista para agregar y quitar.'),
+ ('Orden', 'Productos y categorías se ordenan arrastrando, en una pantalla aparte.'),
+ ('Zonas sin cubrir', 'Queda el aviso cuando hay provincias sin ninguna zona activa.'),
+ ('Fuera de esta entrega', 'Newsletter y reseñas.'),
 ]
 d_dudas = ('<div style="width:1360px;height:880px;box-sizing:border-box;padding:56px 72px;background:#FFFFFF;color:#4A2E1E;font-family:\'Nunito\',sans-serif">'
-           '<h1 class="t" style="font-size:40px">Lo que falta definir</h1><p class="p" style="font-size:17px;margin:10px 0 26px">Dudas del flujo que el diseño no resuelve. No las inventé en las pantallas: necesitan una respuesta antes de construir.</p>'
+           '<h1 class="t" style="font-size:40px">Decisiones</h1><p class="p" style="font-size:17px;margin:10px 0 26px">Lo que Agustín resolvió sobre el flujo del panel. Las pantallas ya lo muestran así.</p>'
            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 28px">'
-           + ''.join(f'<div class="card" style="padding:14px 18px;border-radius:16px"><p class="p" style="font-size:16px;font-weight:800">{t}</p><p class="p" style="font-size:14.5px;line-height:1.5;margin-top:4px">{x}</p></div>' for t, x in DUDAS)
+           + ''.join(f'<div class="card" style="padding:14px 18px;border-radius:16px"><p class="p" style="font-size:16px;font-weight:800">{t}</p><p class="p" style="font-size:14.5px;line-height:1.5;margin-top:4px">{x}</p></div>' for t, x in DECISIONES)
            + '</div></div>')
 
 # ---------- armado ----------
@@ -543,6 +579,7 @@ PAGES = [
  board([('Inicio con pendientes', m_inicio), ('Inicio sin pendientes', m_inicio_vacio), ('Más secciones', m_mas)]),
  board([('Pedidos', m_pedidos), ('Pedido con comprobante', m_detalle), ('Pedido, más abajo', m_detalle_abajo)]),
  board([('Ver el comprobante', m_comprobante), ('Rechazar el pago', m_rechazar), ('Filtro sin pedidos', m_pedidos_vacio)]),
+ board([('Después de rechazar', m_reenvio), ('Pedido en camino', m_camino), ('Pago de Mercado Pago para revisar', m_mp)]),
  board([('Pedido para despachar', m_confirmado), ('Cargar el seguimiento', m_despachar), ('Cancelar un pedido', m_cancelar)]),
  board([('Productos', m_productos), ('Producto: fotos y datos', m_form1), ('Producto: formatos', m_form2)]),
  board([('Ordenar productos', m_orden), ('Categorías', m_categorias), ('Sin productos', m_productos_vacio)]),
@@ -554,7 +591,7 @@ cover = ('<div style="width:1360px;height:880px;box-sizing:border-box;background
          f'<img src="{ARTE}mini-noah.png" alt="" style="width:400px">'
          '<div><h1 class="t" style="font-size:60px">Noah’s space<br>Maquetas del panel</h1>'
          '<p class="p" style="font-size:20px;line-height:1.55;max-width:660px;margin-top:24px">El panel donde Noah maneja la tienda: pedidos, transferencias, productos, envíos y mail club. Pensado para usarlo sola desde el celular, con los mismos colores y letras de la tienda pero más tranquilo. Primero el celular, de a tres pantallas por página, y después la compu.</p>'
-         '<p class="p" style="font-size:16px;line-height:1.5;max-width:660px;margin-top:18px">Los nombres, montos, direcciones y productos son de ejemplo. Lo que está entre corchetes lo completa Noah. La última página junta las dudas que hay que resolver antes de construir.</p></div></div>')
+         '<p class="p" style="font-size:16px;line-height:1.5;max-width:660px;margin-top:18px">Los nombres, montos, direcciones y productos son de ejemplo. Lo que está entre corchetes lo completa Noah. La última página junta las decisiones sobre el flujo.</p></div></div>')
 html = (f'<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Noah\'s space · Maquetas del panel</title>{FONTS}'
         f'<style>{CSS}@page{{size:1360px 880px;margin:0}}html,body{{margin:0}}.pg{{display:block;page-break-after:always;overflow:hidden;width:1360px;height:880px;position:relative}}a{{text-decoration:none}}</style></head>'
         f'<body>{"".join(f"<section class=pg>{p}</section>" for p in [cover] + PAGES)}</body></html>')
