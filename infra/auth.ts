@@ -3,6 +3,7 @@ import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import { ingresarConGoogle } from "@/core/cuentas/casos-de-uso";
 import type { Rol } from "@/core/cuentas/tipos";
+import { cookiesSeguras } from "./cookie-sesion";
 import { crearDependenciasCuentas } from "./cuentas/dependencias";
 import { obtenerPrisma } from "./prisma/cliente";
 
@@ -18,13 +19,7 @@ import { obtenerPrisma } from "./prisma/cliente";
 
 export const DURACION_SESION_S = 30 * 24 * 60 * 60;
 
-/** HTTPS: en Vercel siempre; en local, según NEXTAUTH_URL. */
-export const cookiesSeguras = () =>
-  !!process.env.VERCEL || (process.env.NEXTAUTH_URL ?? "").startsWith("https://");
-
-/** Nombre de la cookie de sesión, el mismo que usa Auth.js. */
-export const nombreCookieSesion = () =>
-  `${cookiesSeguras() ? "__Secure-" : ""}next-auth.session-token`;
+export { cookiesSeguras, nombreCookieSesion } from "./cookie-sesion";
 
 export const secretoAuth = () => process.env.AUTH_SECRET;
 
