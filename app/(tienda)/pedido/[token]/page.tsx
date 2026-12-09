@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import Image from "next/image";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { verPedido, verTransferencia } from "@/app/acciones/pedido";
-import type { EstadoPedido, VistaPedido } from "@/app/acciones/tipos";
+import type { DescargaPedido, EstadoPedido, VistaPedido } from "@/app/acciones/tipos";
 import { ilustraciones } from "@/cliente/ilustraciones";
 import { Boton } from "@/componentes/Boton";
 import { CuentaRegresiva } from "@/componentes/CuentaRegresiva";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
 import { formatearPrecio } from "@/componentes/formato";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
+import { IconoDescargar } from "@/componentes/iconos";
 import { PasosPedido, type PasoPedido } from "@/componentes/PasosPedido";
 import { ResumenCompra } from "@/componentes/ResumenCompra";
 import { fechaConHora, fechaCorta } from "@/componentes/tiempo";
@@ -40,6 +42,15 @@ function cabecera(pedido: VistaPedido, vuelta: VueltaPago): { titulo: string; te
         texto: "Si creés que es un error, escribinos y lo vemos.",
       };
     case "entregado":
+      // Un pedido solo digital pasa a "entregado" al pagarse: no viajó, se descarga.
+      if (!pedido.direccion) {
+        return pedido.descargas.length > 0
+          ? {
+              titulo: "¡Listo para descargar!",
+              texto: "Gracias por comprar mis dibujos. Tus archivos están acá abajo.",
+            }
+          : { titulo: "¡Gracias por tu compra!", texto: "Ya confirmamos el pago." };
+      }
       return { titulo: "¡Tu pedido llegó!", texto: "Gracias por comprar mis dibujos." };
     case "despachado":
       return {
@@ -107,7 +118,14 @@ function pasosDe(pedido: VistaPedido): PasoPedido[] {
       estado: yaPagado ? "hecho" : "actual",
     },
   ];
-  if (pedido.direccion) {
+  if (!pedido.direccion) {
+    pasos.push({
+      titulo: "Listo para descargar",
+      // Pagado pero sin archivo cargado todavía: el paso queda en curso.
+      detalle: yaPagado && pedido.descargaPendiente ? "Estamos preparando tu archivo" : undefined,
+      estado: yaPagado ? (pedido.descargaPendiente ? "actual" : "hecho") : "pendiente",
+    });
+  } else {
     pasos.push(
       {
         titulo: "Despachado",
@@ -135,7 +153,64 @@ function pasosDe(pedido: VistaPedido): PasoPedido[] {
   return pasos;
 }
 
+/**
+ * Texto del estado. Un pedido solo digital pagado con el archivo sin cargar todavía no está listo
+ * para descargar, aunque el servidor ya lo dé por entregado.
+ */
+function textoEstado(pedido: VistaPedido): string {
+  return !pedido.direccion && pedido.descargaPendiente && pagado.includes(pedido.estado)
+    ? "Pago confirmado: estamos preparando tu archivo"
+    : pedido.estadoTexto;
+}
+
 const nombreFormato = { fisico: "Físico", digital: "PNG digital" } as const;
+
+/** Links de descarga de los digitales pagados, o el aviso si falta cargar algún archivo. */
+function Descargas({ descargas, pendiente }: { descargas: DescargaPedido[]; pendiente: boolean }) {
+  return (
+    <section aria-labelledby="titulo-descargas" className="rounded-tarjeta bg-fondo p-5 contorno">
+      <h2 id="titulo-descargas" className="text-xl">
+        Tus descargas
+      </h2>
+      {descargas.length > 0 ? (
+        <>
+          <ul className="mt-3">
+            {descargas.map((descarga) => (
+              <li
+                key={descarga.url}
+                className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-banda py-3 last:border-b-0"
+              >
+                <div className="min-w-0">
+                  <p className="font-extrabold">{descarga.producto}</p>
+                  <p className="text-sm break-all text-texto-suave">{descarga.archivo}</p>
+                </div>
+                <Boton
+                  href={descarga.url}
+                  variante="oscuro"
+                  tamano="chico"
+                  icono={<IconoDescargar />}
+                  prefetch={false}
+                  aria-label={`Descargar ${descarga.archivo}`}
+                >
+                  Descargar
+                </Boton>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm text-texto-suave">
+            Cada link anda 24 horas. Si venció, recargá esta página y se genera uno nuevo.
+          </p>
+        </>
+      ) : null}
+      {pendiente ? (
+        <p className="mt-3 rounded-campo bg-banda px-4 py-3 text-sm">
+          {descargas.length > 0 ? "Falta un archivo" : "Tu archivo todavía no está listo"}: vas a
+          poder descargarlo desde esta página apenas esté.
+        </p>
+      ) : null}
+    </section>
+  );
+}
 
 async function leerTransferencia(token: string) {
   try {
@@ -195,6 +270,8 @@ async function Contenido({
 }: Pick<PageProps<"/pedido/[token]">, "params" | "searchParams">) {
   const token = decodeURIComponent((await params).token);
   const vuelta = leerVuelta((await searchParams).pago);
+  // Lo que sigue (base, links firmados) es de cada visita: queda fuera de cualquier prerender.
+  await io();
   const resultado = await verPedido(token);
 
   if (!resultado.ok) {
@@ -236,6 +313,10 @@ async function Contenido({
 
         {esperandoMercadoPago && vuelta === "aprobado" ? <ConfirmandoPago /> : null}
 
+        {pedido.descargas.length > 0 || pedido.descargaPendiente ? (
+          <Descargas descargas={pedido.descargas} pendiente={pedido.descargaPendiente} />
+        ) : null}
+
         {esperandoMercadoPago && pedido.puedePagarConMercadoPago && vuelta !== "aprobado" ? (
           <div className="flex max-w-sm flex-col gap-2">
             <PagarMercadoPago
@@ -271,7 +352,7 @@ async function Contenido({
             className="rounded-tarjeta bg-fondo p-5 contorno"
           >
             <h2 id="titulo-estado" className="mb-4 text-xl">
-              Estado: {pedido.estadoTexto}
+              Estado: {textoEstado(pedido)}
             </h2>
             <PasosPedido pasos={pasosDe(pedido)} />
           </section>
