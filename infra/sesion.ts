@@ -5,13 +5,8 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { esAdmin } from "@/core/cuentas/casos-de-uso";
 import type { UsuarioSesion } from "@/core/cuentas/tipos";
-import {
-  authOptions,
-  cookiesSeguras,
-  DURACION_SESION_S,
-  nombreCookieSesion,
-  secretoAuth,
-} from "./auth";
+import { authOptions, DURACION_SESION_S, secretoAuth } from "./auth";
+import { cookieSesion } from "./cookie-sesion";
 import { crearDependenciasCuentas } from "./cuentas/dependencias";
 import { obtenerPrisma } from "./prisma/cliente";
 
@@ -42,17 +37,12 @@ export async function iniciarSesion(usuario: UsuarioSesion): Promise<void> {
       rol: usuario.rol,
     },
   });
-  (await cookies()).set(nombreCookieSesion(), token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    secure: cookiesSeguras(),
-    maxAge: DURACION_SESION_S,
-  });
+  (await cookies()).set(cookieSesion(token, DURACION_SESION_S));
 }
 
+/** Borra la cookie con los mismos atributos con que se creó (ver cookieSesion). */
 export async function cerrarSesion(): Promise<void> {
-  (await cookies()).delete(nombreCookieSesion());
+  (await cookies()).set(cookieSesion("", 0));
 }
 
 /** IP del cliente según Vercel (para el límite de intentos). */
