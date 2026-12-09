@@ -120,7 +120,9 @@ function pasosDe(pedido: VistaPedido): PasoPedido[] {
   if (!pedido.direccion) {
     pasos.push({
       titulo: "Listo para descargar",
-      estado: yaPagado ? "hecho" : "pendiente",
+      // Pagado pero sin archivo cargado todavía: el paso queda en curso.
+      detalle: yaPagado && pedido.descargaPendiente ? "Estamos preparando tu archivo" : undefined,
+      estado: yaPagado ? (pedido.descargaPendiente ? "actual" : "hecho") : "pendiente",
     });
   } else {
     pasos.push(
@@ -150,18 +152,20 @@ function pasosDe(pedido: VistaPedido): PasoPedido[] {
   return pasos;
 }
 
+/**
+ * Texto del estado. Un pedido solo digital pagado con el archivo sin cargar todavía no está listo
+ * para descargar, aunque el servidor ya lo dé por entregado.
+ */
+function textoEstado(pedido: VistaPedido): string {
+  return !pedido.direccion && pedido.descargaPendiente && pagado.includes(pedido.estado)
+    ? "Pago confirmado: estamos preparando tu archivo"
+    : pedido.estadoTexto;
+}
+
 const nombreFormato = { fisico: "Físico", digital: "PNG digital" } as const;
 
 /** Links de descarga de los digitales pagados, o el aviso si falta cargar algún archivo. */
-function Descargas({
-  descargas,
-  pendiente,
-  email,
-}: {
-  descargas: DescargaPedido[];
-  pendiente: boolean;
-  email: string;
-}) {
+function Descargas({ descargas, pendiente }: { descargas: DescargaPedido[]; pendiente: boolean }) {
   return (
     <section aria-labelledby="titulo-descargas" className="rounded-tarjeta bg-fondo p-5 contorno">
       <h2 id="titulo-descargas" className="text-xl">
@@ -199,8 +203,8 @@ function Descargas({
       ) : null}
       {pendiente ? (
         <p className="mt-3 rounded-campo bg-banda px-4 py-3 text-sm">
-          {descargas.length > 0 ? "Falta un archivo: " : "Tu archivo todavía no está listo: "}
-          te lo vamos a mandar a <span className="font-extrabold break-all">{email}</span>.
+          {descargas.length > 0 ? "Falta un archivo" : "Tu archivo todavía no está listo"}: vas a
+          poder descargarlo desde esta página apenas esté.
         </p>
       ) : null}
     </section>
@@ -307,11 +311,7 @@ async function Contenido({
         {esperandoMercadoPago && vuelta === "aprobado" ? <ConfirmandoPago /> : null}
 
         {pedido.descargas.length > 0 || pedido.descargaPendiente ? (
-          <Descargas
-            descargas={pedido.descargas}
-            pendiente={pedido.descargaPendiente}
-            email={pedido.comprador.email}
-          />
+          <Descargas descargas={pedido.descargas} pendiente={pedido.descargaPendiente} />
         ) : null}
 
         {esperandoMercadoPago && pedido.puedePagarConMercadoPago && vuelta !== "aprobado" ? (
@@ -349,7 +349,7 @@ async function Contenido({
             className="rounded-tarjeta bg-fondo p-5 contorno"
           >
             <h2 id="titulo-estado" className="mb-4 text-xl">
-              Estado: {pedido.estadoTexto}
+              Estado: {textoEstado(pedido)}
             </h2>
             <PasosPedido pasos={pasosDe(pedido)} />
           </section>
