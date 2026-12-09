@@ -92,7 +92,7 @@ describe("RepositorioDescargasPrisma", () => {
 
 describe("al pagarse un pedido digital (dependencias de la app)", () => {
   it("queda entregado y con sus descargas registradas", async () => {
-    const { pedidos } = crearDependencias(db);
+    const { pedidos } = crearDependencias(db, { enviador: { enviar: async () => ({ ok: true }) } });
     const creado = await crearPedido(pedidos, {
       usuarioId: null,
       comprador: { email: "ana@example.com", nombre: "Ana", telefono: null },

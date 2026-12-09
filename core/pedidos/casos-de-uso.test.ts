@@ -17,7 +17,6 @@ import {
   type DependenciasPedidos,
 } from "./casos-de-uso";
 import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
-import type { NotificadorClientes } from "../notificaciones/puertos";
 import { RepositorioPedidosEnMemoria } from "./pruebas/repositorio-en-memoria";
 import { PLAZOS } from "./reglas";
 import type { Pedido } from "./tipos";
@@ -525,16 +524,14 @@ describe("vencerReservas", () => {
 });
 
 describe("enviarRecordatoriosTransferencia", () => {
-  function notificadorQueRegistra(falla = false) {
-    const enviados: string[] = [];
-    const notificador: NotificadorClientes = {
-      recordatorioTransferencia: async (pedido) => {
-        if (falla) throw new Error("Falló el envío");
-        enviados.push(pedido.id);
-      },
+  let avisos: string[];
+
+  beforeEach(() => {
+    avisos = [];
+    deps.avisar = async (pedido, tipo) => {
+      if (tipo === "recordatorio_transferencia") avisos.push(pedido.id);
     };
-    return { enviados, notificador };
-  }
+  });
 
   it("el umbral es de 24 horas, la mitad del plazo para subir el comprobante", () => {
     expect(PLAZOS.recordatorioTransferenciaMs).toBe(24 * HORA);
@@ -547,54 +544,92 @@ describe("enviarRecordatoriosTransferencia", () => {
   it("avisa a las transferencias sin comprobante que pasaron el umbral", async () => {
     const pedido = await pedidoCreado({ medioPago: "transferencia" });
     await pedidoCreado({ medioPago: "mercadopago" });
-    const { enviados, notificador } = notificadorQueRegistra();
 
     avanzar(PLAZOS.recordatorioTransferenciaMs - HORA);
-    expect(await enviarRecordatoriosTransferencia({ ...deps, notificador })).toEqual({
-      enviados: 0,
-      fallidos: 0,
-    });
+    expect(await enviarRecordatoriosTransferencia(deps)).toEqual({ avisados: 0 });
     avanzar(2 * HORA);
-    expect(await enviarRecordatoriosTransferencia({ ...deps, notificador })).toEqual({
-      enviados: 1,
-      fallidos: 0,
-    });
-    expect(enviados).toEqual([pedido.id]);
+    expect(await enviarRecordatoriosTransferencia(deps)).toEqual({ avisados: 1 });
+    expect(avisos).toEqual([pedido.id]);
     expect((await repositorio.obtenerPorId(pedido.id))?.recordatorioEnviadoEn).toEqual(ahora);
   });
 
-  it("no manda dos veces el mismo recordatorio, aunque corra varias veces o en paralelo", async () => {
+  it("no pide dos veces el mismo recordatorio, aunque corra varias veces o en paralelo", async () => {
     await pedidoCreado({ medioPago: "transferencia" });
     avanzar(25 * HORA);
-    const { enviados, notificador } = notificadorQueRegistra();
     await Promise.all([
-      enviarRecordatoriosTransferencia({ ...deps, notificador }),
-      enviarRecordatoriosTransferencia({ ...deps, notificador }),
+      enviarRecordatoriosTransferencia(deps),
+      enviarRecordatoriosTransferencia(deps),
     ]);
-    await enviarRecordatoriosTransferencia({ ...deps, notificador });
-    expect(enviados).toHaveLength(1);
-  });
-
-  it("si el envío falla, lo cuenta y lo deja para reintentar en la próxima corrida", async () => {
-    const pedido = await pedidoCreado({ medioPago: "transferencia" });
-    avanzar(25 * HORA);
-    const conFalla = notificadorQueRegistra(true);
-    expect(
-      await enviarRecordatoriosTransferencia({ ...deps, notificador: conFalla.notificador }),
-    ).toEqual({ enviados: 0, fallidos: 1 });
-    expect((await repositorio.obtenerPorId(pedido.id))?.recordatorioEnviadoEn).toBeNull();
-
-    const sinFalla = notificadorQueRegistra();
-    expect(
-      await enviarRecordatoriosTransferencia({ ...deps, notificador: sinFalla.notificador }),
-    ).toEqual({ enviados: 1, fallidos: 0 });
+    await enviarRecordatoriosTransferencia(deps);
+    expect(avisos).toHaveLength(1);
   });
 
   it("no avisa si el pedido ya tiene comprobante", async () => {
     await pedidoEnRevision();
     avanzar(25 * HORA);
-    const { enviados, notificador } = notificadorQueRegistra();
-    await enviarRecordatoriosTransferencia({ ...deps, notificador });
-    expect(enviados).toEqual([]);
+    await enviarRecordatoriosTransferencia(deps);
+    expect(avisos).toEqual([]);
+  });
+});
+
+describe("avisos por email al comprador", () => {
+  let avisos: string[];
+
+  beforeEach(() => {
+    avisos = [];
+    deps.avisar = async (pedido, tipo) => {
+      avisos.push(`${tipo}:${pedido.estado}`);
+    };
+  });
+
+  it("al crear el pedido avisa que se recibió", async () => {
+    await pedidoCreado();
+    expect(avisos).toEqual(["pedido_recibido:pendiente_pago"]);
+  });
+
+  it("al subir el comprobante avisa que se recibió", async () => {
+    await pedidoEnRevision();
+    expect(avisos).toEqual(["pedido_recibido:pendiente_pago", "comprobante_recibido:en_revision"]);
+  });
+
+  it("al pagarse avisa el pago, tanto por Mercado Pago como por transferencia", async () => {
+    const mp = await pedidoCreado();
+    await registrarPagoAprobado(deps, mp.id, "pago-1");
+    const tr = await pedidoEnRevision();
+    await confirmarTransferencia(deps, tr.id);
+    expect(avisos.filter((a) => a.startsWith("pago_confirmado"))).toEqual([
+      "pago_confirmado:pagado",
+      "pago_confirmado:pagado",
+    ]);
+  });
+
+  it("al vencer la reserva avisa la cancelación", async () => {
+    await pedidoCreado();
+    avanzar(31 * MINUTO);
+    await vencerReservas(deps);
+    expect(avisos).toContain("pedido_cancelado:cancelado");
+  });
+
+  it("al despachar avisa con el número de seguimiento", async () => {
+    const pedido = await pedidoCreado();
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    await despacharPedido(deps, pedido.id, "AND123");
+    expect(avisos).toContain("pedido_despachado:despachado");
+  });
+
+  it("si el aviso falla, el cambio de estado queda hecho igual", async () => {
+    deps.avisar = async () => {
+      throw new Error("Resend caído");
+    };
+    const pedido = await pedidoCreado();
+    const r = await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(r.ok && r.pedido.estado).toBe("pagado");
+  });
+
+  it("no avisa cuando la operación no cambió nada", async () => {
+    const pedido = await pedidoCreado();
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(avisos.filter((a) => a.startsWith("pago_confirmado"))).toHaveLength(1);
   });
 });
