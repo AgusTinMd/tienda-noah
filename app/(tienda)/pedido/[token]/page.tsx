@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import Image from "next/image";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
@@ -269,6 +270,8 @@ async function Contenido({
 }: Pick<PageProps<"/pedido/[token]">, "params" | "searchParams">) {
   const token = decodeURIComponent((await params).token);
   const vuelta = leerVuelta((await searchParams).pago);
+  // Lo que sigue (base, links firmados) es de cada visita: queda fuera de cualquier prerender.
+  await io();
   const resultado = await verPedido(token);
 
   if (!resultado.ok) {
