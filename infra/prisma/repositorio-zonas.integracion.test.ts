@@ -6,7 +6,7 @@ import { clienteDePruebas, vaciarEsquemaDePruebas } from "./pruebas/base-de-prue
 import { RepositorioZonasPrisma } from "./repositorio-zonas";
 
 const db = clienteDePruebas();
-const deps = crearDependencias(db);
+const deps = crearDependencias(db, { enviador: { enviar: async () => ({ ok: true }) } });
 
 afterAll(() => db.$disconnect());
 

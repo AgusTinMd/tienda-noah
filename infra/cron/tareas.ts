@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { NotificadorClientes } from "@/core/notificaciones/puertos";
+import { reintentarEmails, type DependenciasEmails } from "@/core/emails/casos-de-uso";
 import {
   entregarDespachadosAntiguos,
   enviarRecordatoriosTransferencia,
@@ -7,22 +7,25 @@ import {
   type DependenciasPedidos,
 } from "@/core/pedidos/casos-de-uso";
 
+export type DependenciasCron = DependenciasPedidos & { emails: DependenciasEmails };
+
 /**
  * Tareas programadas. Todas se pueden correr las veces que haga falta sin efectos dobles:
- * cada cambio de estado está condicionado al estado anterior y cada recordatorio se reclama
- * antes de enviarse.
- * El orden de "todas" importa: primero se vence (así no se recuerda un pedido ya cancelado).
+ * cada cambio de estado está condicionado al estado anterior, cada recordatorio se reclama
+ * antes de pedirse y cada email tiene una marca por pedido y tipo.
+ * El orden de "todas" importa: primero se vence (así no se recuerda un pedido ya cancelado) y
+ * los emails van al final, para reintentar también los que fallaron en esta misma corrida.
  */
 const TAREAS = {
-  "vencer-reservas": vencerReservas,
-  recordatorios: enviarRecordatoriosTransferencia,
-  entregas: entregarDespachadosAntiguos,
+  "vencer-reservas": (d: DependenciasCron) => vencerReservas(d),
+  recordatorios: (d: DependenciasCron) => enviarRecordatoriosTransferencia(d),
+  entregas: (d: DependenciasCron) => entregarDespachadosAntiguos(d),
+  emails: (d: DependenciasCron) => reintentarEmails(d.emails),
 } as const;
 
 type TareaSimple = keyof typeof TAREAS;
 export type TareaCron = TareaSimple | "todas";
 
-export type DependenciasCron = DependenciasPedidos & { notificador: NotificadorClientes };
 export type ResultadoCron = Partial<
   Record<TareaSimple, Record<string, number> | { error: string }>
 >;

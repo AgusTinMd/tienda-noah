@@ -241,9 +241,9 @@ enum Formato {
 }
 
 model Pedido {
-  id                     String       @id @default(cuid())
+  id                     String        @id @default(cuid())
   /// Número correlativo; se muestra con el prefijo de cliente/ (por ejemplo NS-0001).
-  numero                 Int          @unique @default(autoincrement())
+  numero                 Int           @unique @default(autoincrement())
   usuarioId              String?
   emailComprador         String
   nombreComprador        String
@@ -254,11 +254,11 @@ model Pedido {
   direccionProvincia     String?
   direccionCodigoPostal  String?
   subtotal               Int
-  costoEnvio             Int          @default(0)
+  costoEnvio             Int           @default(0)
   total                  Int
   zonaEnvioId            String?
   medioPago              MedioPago
-  estado                 EstadoPedido @default(pendiente_pago)
+  estado                 EstadoPedido  @default(pendiente_pago)
   /// Vencimiento de la reserva de stock (30 min Mercado Pago, 48 h transferencia).
   venceEn                DateTime?
   /// Ruta del comprobante de transferencia en el bucket privado.
@@ -269,20 +269,21 @@ model Pedido {
   mercadoPagoPago        String?
   numeroSeguimiento      String?
   /// Token del link público de seguimiento (/pedido/[token]).
-  tokenSeguimiento       String       @unique
+  tokenSeguimiento       String        @unique
   /// Marca un caso que Noah tiene que resolver a mano (por ejemplo, pago aprobado sin stock).
-  requiereRevision       Boolean      @default(false)
+  requiereRevision       Boolean       @default(false)
   motivoCancelacion      String?
   pagadoEn               DateTime?
   despachadoEn           DateTime?
   entregadoEn            DateTime?
   canceladoEn            DateTime?
-  creadoEn               DateTime     @default(now())
-  actualizadoEn          DateTime     @updatedAt
-  usuario                User?        @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
-  zonaEnvio              ZonaEnvio?   @relation(fields: [zonaEnvioId], references: [id], onDelete: SetNull)
+  creadoEn               DateTime      @default(now())
+  actualizadoEn          DateTime      @updatedAt
+  usuario                User?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  zonaEnvio              ZonaEnvio?    @relation(fields: [zonaEnvioId], references: [id], onDelete: SetNull)
   items                  ItemPedido[]
   descargas              Descarga[]
+  emails                 EmailPedido[]
   resenas                Resena[]
 
   @@index([estado, venceEn])
@@ -319,6 +320,44 @@ model Descarga {
 
   @@unique([pedidoId, archivoDigitalId])
   @@map("descargas")
+}
+
+// ───────────────────────────────────── Emails ─────────────────────────────────────
+
+enum TipoEmailPedido {
+  pedido_recibido
+  comprobante_recibido
+  recordatorio_transferencia
+  pago_confirmado
+  pedido_cancelado
+  pedido_despachado
+}
+
+enum EstadoEmail {
+  pendiente
+  enviado
+  fallido
+  descartado
+}
+
+/// Cola de emails al comprador. Uno por pedido y tipo como mucho: evita mandar dos veces el
+/// mismo email aunque el webhook llegue repetido. Los pendientes los reintenta el cron.
+model EmailPedido {
+  id          String          @id @default(cuid())
+  pedidoId    String
+  tipo        TipoEmailPedido
+  estado      EstadoEmail     @default(pendiente)
+  intentos    Int             @default(0)
+  /// Quién lo está mandando ahora (para que dos procesos no lo manden a la vez).
+  reclamadoEn DateTime?
+  ultimoError String?
+  enviadoEn   DateTime?
+  creadoEn    DateTime        @default(now())
+  pedido      Pedido          @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@unique([pedidoId, tipo])
+  @@index([estado, creadoEn])
+  @@map("emails_pedido")
 }
 
 // ───────────────────────────────────── Reseñas ─────────────────────────────────────

@@ -191,6 +191,25 @@ npm run digital:archivos -- quitar <id del archivo>
 - Un archivo que ya está en algún pedido no se puede quitar, porque esos clientes lo siguen descargando.
 - Usa `DIRECT_URL`, `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del `.env`.
 
+## Emails al comprador (Resend)
+
+| Email                        | Cuándo sale                                                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pedido_recibido`            | Al crear el pedido. Si es transferencia, lleva alias, CBU, titular y vencimiento                                                                 |
+| `comprobante_recibido`       | Al subir el comprobante                                                                                                                          |
+| `recordatorio_transferencia` | A las 24 h sin comprobante (cron)                                                                                                                |
+| `pago_confirmado`            | Al pagarse (Mercado Pago o transferencia confirmada). Con digitales, manda a descargar desde `/pedido/<token>`, donde se arman los links de 24 h |
+| `pedido_cancelado`           | Al vencer la reserva                                                                                                                             |
+| `pedido_despachado`          | Al despachar con número de seguimiento (lo va a usar el panel)                                                                                   |
+
+- **Lógica:** `core/emails`. El puerto `EnviadorEmails` sirve también para los emails de cuenta (recuperar contraseña, verificar email).
+- **Adaptadores:** `infra/emails/enviadores.ts` tiene el de Resend (API con `fetch`) y el de log, que se usa si falta `RESEND_API_KEY`.
+- **Plantillas:** todo el texto y el HTML están en `emails/plantillas.ts`. Para cambiar el diseño se reemplaza ese archivo, sin tocar la lógica.
+- **Nunca frena un pedido:** el email se manda después de guardar el cambio, y un error de envío no revierte nada.
+- **Sin duplicados:** la tabla `emails_pedido` tiene un registro por pedido y tipo, así que aunque el webhook llegue dos veces sale un solo email. Además se usa el `Idempotency-Key` de Resend.
+- **Reintentos:** si falla, queda pendiente y el cron (`/api/cron/emails`, incluido en `todas`) lo reintenta hasta 5 veces. Los errores que no se arreglan solos no se reintentan, por ejemplo un 403 por remitente de prueba o una dirección inválida. Antes de cada envío se chequea que el email siga correspondiendo: no se recuerda una transferencia que ya tiene comprobante.
+- **Sin dominio propio:** con `onboarding@resend.dev`, Resend solo entrega al email del dueño de la cuenta. Para mandarles a los clientes hay que verificar un dominio en resend.com/domains y cambiar `EMAIL_REMITENTE`.
+
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
@@ -235,6 +254,9 @@ de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de c
 | `NEXTAUTH_URL`                          | Solo `.env` local             | `http://localhost:3000`. En Vercel no va                                                                                                                                                   |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `.env` y Vercel               | Cliente OAuth de Google. Sin ellas no aparece el ingreso con Google                                                                                                                        |
 | `ADMIN_EMAILS`                          | Solo `.env` local             | Emails a los que `npm run admin:asignar` les da el rol admin                                                                                                                               |
+| `RESEND_API_KEY`                        | `.env` y Vercel               | Emails al comprador. Sin ella los emails solo van al log                                                                                                                                   |
+| `EMAIL_REMITENTE`                       | `.env` y Vercel               | Sin dominio propio: `Noah's space <onboarding@resend.dev>` (solo entrega al dueño de la cuenta de Resend)                                                                                  |
+| `EMAIL_RESPONDER_A`                     | `.env` y Vercel (opcional)    | Adonde llegan las respuestas de los clientes                                                                                                                                               |
 | `CRON_SECRET`                           | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)                                                                                                 |
 | `DB_POOL_MAX`                           | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                                                                                                                    |
 | `URL_PUBLICA`                           | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción                                                                                          |
@@ -254,7 +276,7 @@ Previsualización para desarrollo y demos, plan Hobby. El build no necesita la b
 
 1. En Vercel: **Add New → Project** e importar el repo de GitHub. Framework: Next.js (lo detecta solo). No hace falta tocar el comando de build ni el de instalación.
 2. **Settings → Environments → Production → Branch Tracking** (en la interfaz vieja, **Settings → Git → Production Branch**): rama `DEV`.
-3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
+3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `RESEND_API_KEY`, `EMAIL_REMITENTE`, `EMAIL_RESPONDER_A`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
 4. Redeploy de `DEV` para que tome las variables.
 5. Pasar la URL de producción (`https://<proyecto>.vercel.app`) para programar Supabase Cron.
 

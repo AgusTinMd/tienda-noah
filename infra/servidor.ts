@@ -4,7 +4,6 @@ import { vencerReservas } from "@/core/pedidos/casos-de-uso";
 import { ejecutarTarea, type TareaCron } from "./cron/tareas";
 import { crearVencimientoPerezoso } from "./cron/vencimiento-perezoso";
 import { crearDependencias } from "./dependencias";
-import { notificadorLog } from "./notificaciones/notificador-log";
 import { crearPasarelaMercadoPago } from "./mercadopago/pasarela";
 import { ConfiguracionTransferenciaPrisma } from "./prisma/configuracion-transferencia";
 import { obtenerPrisma } from "./prisma/cliente";
@@ -21,9 +20,10 @@ export const vencerReservasAlDia = crearVencimientoPerezoso({
   vencer: () => vencerReservas(dependencias().pedidos),
 });
 
-/** Corre una tarea programada con la base de la app y el notificador actual. */
+/** Corre una tarea programada con la base de la app. */
 export function ejecutarCron(tarea: TareaCron) {
-  return ejecutarTarea(tarea, { ...dependencias().pedidos, notificador: notificadorLog });
+  const { pedidos, emails } = dependencias();
+  return ejecutarTarea(tarea, { ...pedidos, emails });
 }
 
 /** Pasarela de Mercado Pago con las credenciales del entorno. Se crea al usarla. */

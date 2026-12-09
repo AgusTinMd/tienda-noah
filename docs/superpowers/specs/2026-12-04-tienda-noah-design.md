@@ -231,9 +231,14 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 - El WhatsApp lleva solo número de pedido, total y medio de pago.
 - Los avisos se mandan **después** de guardar el pedido. Si alguno falla, se registra el error y se sigue.
 
+### 7.4 b Emails al comprador
+- Pedido recibido (con los datos bancarios si es transferencia), comprobante recibido, recordatorio de transferencia, pago confirmado, cancelado por vencimiento y despachado.
+- **Cola con marca por pedido y tipo (criterio propio):** cada email sale una sola vez aunque el webhook llegue repetido. Se manda en el momento, después de guardar el cambio, y si falla el cron lo reintenta hasta 5 veces. Nunca frena ni revierte un pago o un cambio de estado.
+- Las plantillas están separadas de la lógica, en `emails/plantillas.ts`.
+
 ### 7.5 Descargas digitales
 - Links firmados de Supabase Storage que vencen a las 24 horas **(criterio propio)**.
-- Se generan cada vez que el cliente entra a la cuenta o al link del pedido, y también se mandan por email.
+- Se generan cada vez que el cliente entra a la cuenta o al link del pedido. El email de pago confirmado no lleva los links, porque vencerían: lleva el link al pedido, donde se generan.
 - Los archivos van en el bucket privado, carpeta `digitales/<productoId>/`. Hasta que exista el panel, se cargan con `npm run digital:archivos`.
 - Al pagarse un pedido se registra una descarga por cada archivo de sus productos digitales. Si eso falla, se registra al abrir el pedido.
 - **No hay límite de descargas (criterio propio):** el link vence a las 24 horas y el token del pedido ya funciona como secreto. Un límite solo agregaría reclamos.

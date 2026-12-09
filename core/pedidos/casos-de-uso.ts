@@ -7,7 +7,7 @@ import {
 import { multiplicar, sumar } from "../compartido/dinero";
 import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
 import type { CotizadorEnvio } from "../envios/puertos";
-import type { NotificadorClientes } from "../notificaciones/puertos";
+import type { TipoEmailPedido } from "../emails/tipos";
 import type { Reloj } from "../puertos/reloj";
 import { estaPago, puedeTransicionar } from "./estados";
 import type { CambiosPedido, GeneradorTokens, RepositorioPedidos } from "./puertos";
@@ -33,6 +33,11 @@ export interface DependenciasPedidos {
    * registrado igual: las descargas se vuelven a intentar al ver el pedido.
    */
   alPagar?: (pedido: Pedido) => Promise<void>;
+  /**
+   * Email al comprador después de un cambio ya guardado (ver core/emails: `avisarPedido`). Nunca
+   * se espera que falle; si tira, se ignora: el email no puede revertir ni frenar el pedido.
+   */
+  avisar?: (pedido: Pedido, tipo: TipoEmailPedido) => Promise<void>;
 }
 
 export type ErrorPedido =
@@ -69,14 +74,28 @@ function cambiosAlPagar(pedido: Pedido, ahora: Date): CambiosPedido {
   };
 }
 
-/** Después de registrar un pago: avisa a `alPagar` si el pedido quedó pago. */
+async function avisar(deps: DependenciasPedidos, pedido: Pedido, tipo: TipoEmailPedido) {
+  await deps.avisar?.(pedido, tipo).catch(() => {});
+}
+
+/** Si la operación cambió el pedido, manda el email de ese cambio. */
+async function avisarSiCambio(
+  deps: DependenciasPedidos,
+  r: ResultadoPedido,
+  tipo: TipoEmailPedido,
+): Promise<ResultadoPedido> {
+  if (r.ok && !r.sinCambios) await avisar(deps, r.pedido, tipo);
+  return r;
+}
+
+/** Después de registrar un pago: si el pedido quedó pago, registra descargas y avisa. */
 async function despuesDePagar(
   deps: DependenciasPedidos,
   r: ResultadoPedido,
 ): Promise<ResultadoPedido> {
-  if (r.ok && !r.sinCambios && estaPago(r.pedido.estado) && deps.alPagar) {
-    await deps.alPagar(r.pedido).catch(() => {});
-  }
+  if (!r.ok || r.sinCambios || !estaPago(r.pedido.estado)) return r;
+  if (deps.alPagar) await deps.alPagar(r.pedido).catch(() => {});
+  await avisar(deps, r.pedido, "pago_confirmado");
   return r;
 }
 
@@ -199,7 +218,10 @@ export async function crearPedido(
   };
 
   const r = await deps.repositorio.crear(nuevo, stockFisico(nuevo));
-  if (r.ok) return { ok: true, pedido: r.pedido };
+  if (r.ok) {
+    await avisar(deps, r.pedido, "pedido_recibido");
+    return { ok: true, pedido: r.pedido };
+  }
   if (r.motivo === "sin_stock")
     return { ok: false, error: "sin_stock", productoIds: r.productoIds };
   throw new Error("El repositorio devolvió un conflicto al crear un pedido.");
@@ -279,12 +301,13 @@ export async function subirComprobante(
   if (!comprobanteValido(comprobante)) return { ok: false, error: "comprobante_invalido" };
   const ahora = deps.reloj.ahora();
   if (pedido.venceEn && pedido.venceEn < ahora) return { ok: false, error: "vencido" };
-  return transicionar(deps, pedido, "en_revision", {
+  const r = await transicionar(deps, pedido, "en_revision", {
     estado: "en_revision",
     comprobanteRuta: comprobante.ruta,
     comprobanteSubidoEn: ahora,
     venceEn: null,
   });
+  return avisarSiCambio(deps, r, "comprobante_recibido");
 }
 
 export async function confirmarTransferencia(
@@ -332,13 +355,14 @@ export async function despacharPedido(
 ): Promise<ResultadoPedido> {
   const seguimiento = numeroSeguimiento.trim();
   if (!seguimiento) return { ok: false, error: "falta_seguimiento" };
-  return conPedido(deps, pedidoId, async (pedido) =>
+  const r = await conPedido(deps, pedidoId, async (pedido) =>
     transicionar(deps, pedido, "despachado", {
       estado: "despachado",
       numeroSeguimiento: seguimiento,
       despachadoEn: deps.reloj.ahora(),
     }),
   );
+  return avisarSiCambio(deps, r, "pedido_despachado");
 }
 
 export async function marcarEntregado(
@@ -363,7 +387,10 @@ export async function vencerReservas(deps: DependenciasPedidos): Promise<{ cance
   for (const pedido of await deps.repositorio.listarVencidos(ahora)) {
     const { cambios, stock } = cancelacion(pedido, ahora, "vencido");
     const r = await deps.repositorio.actualizar(pedido.id, "pendiente_pago", cambios, stock);
-    if (r.ok) cancelados += 1;
+    if (r.ok) {
+      cancelados += 1;
+      await avisar(deps, r.pedido, "pedido_cancelado");
+    }
   }
   return { cancelados };
 }
@@ -376,26 +403,20 @@ export async function pedidosParaRecordatorio(deps: DependenciasPedidos): Promis
 
 /**
  * Recordatorio a las transferencias sin comprobante con más de 24 horas. Se puede correr las
- * veces que haga falta: cada pedido se reclama antes de avisar, así nunca recibe dos. Si el aviso
- * falla, se libera el reclamo para que la próxima corrida lo reintente.
+ * veces que haga falta: cada pedido se reclama antes de avisar, así nunca se pide dos veces. El
+ * envío y sus reintentos quedan a cargo de la cola de emails (core/emails).
  */
 export async function enviarRecordatoriosTransferencia(
-  deps: DependenciasPedidos & { notificador: NotificadorClientes },
-): Promise<{ enviados: number; fallidos: number }> {
+  deps: DependenciasPedidos,
+): Promise<{ avisados: number }> {
   const ahora = deps.reloj.ahora();
-  let enviados = 0;
-  let fallidos = 0;
+  let avisados = 0;
   for (const pedido of await pedidosParaRecordatorio(deps)) {
     if (!(await deps.repositorio.reclamarRecordatorio(pedido.id, ahora))) continue;
-    try {
-      await deps.notificador.recordatorioTransferencia(pedido);
-      enviados += 1;
-    } catch {
-      await deps.repositorio.reclamarRecordatorio(pedido.id, null);
-      fallidos += 1;
-    }
+    await avisar(deps, pedido, "recordatorio_transferencia");
+    avisados += 1;
   }
-  return { enviados, fallidos };
+  return { avisados };
 }
 
 /** Los pedidos despachados hace más de 15 días se marcan entregados. */

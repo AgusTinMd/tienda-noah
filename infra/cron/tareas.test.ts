@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { productoDePrueba } from "@/core/catalogo/pruebas/fabricas";
 import { RepositorioCatalogoEnMemoria } from "@/core/catalogo/pruebas/repositorio-en-memoria";
-import { crearPedido, type DependenciasPedidos } from "@/core/pedidos/casos-de-uso";
+import { crearPedido } from "@/core/pedidos/casos-de-uso";
 import { RepositorioPedidosEnMemoria } from "@/core/pedidos/pruebas/repositorio-en-memoria";
-import type { NotificadorClientes } from "@/core/notificaciones/puertos";
-import { autorizado, ejecutarTarea, esTareaCron } from "./tareas";
+import {
+  ColaEmailsEnMemoria,
+  EnviadorFalso,
+  plantillasDePrueba,
+} from "@/core/emails/pruebas/en-memoria";
+import { autorizado, ejecutarTarea, esTareaCron, type DependenciasCron } from "./tareas";
 
 const HORA = 60 * 60 * 1000;
 let ahora: Date;
 let repositorio: RepositorioPedidosEnMemoria;
-let deps: DependenciasPedidos & { notificador: NotificadorClientes };
+let deps: DependenciasCron;
+let cola: ColaEmailsEnMemoria;
 let recordatorios: string[];
 
 beforeEach(() => {
@@ -17,6 +22,7 @@ beforeEach(() => {
   const reloj = { ahora: () => ahora };
   repositorio = new RepositorioPedidosEnMemoria({ pin: 3 });
   recordatorios = [];
+  cola = new ColaEmailsEnMemoria();
   let token = 0;
   deps = {
     repositorio,
@@ -32,10 +38,17 @@ beforeEach(() => {
       configuracion: { diaCorteMailClub: async () => 20 },
       reloj,
     },
-    notificador: {
-      recordatorioTransferencia: async (pedido) => {
-        recordatorios.push(pedido.id);
-      },
+    avisar: async (pedido, tipo) => {
+      if (tipo === "recordatorio_transferencia") recordatorios.push(pedido.id);
+    },
+    emails: {
+      cola,
+      enviador: new EnviadorFalso(),
+      plantillas: plantillasDePrueba,
+      pedidos: repositorio,
+      transferencia: { datosBancarios: async () => ({ alias: "a", cbu: "c", titular: "t" }) },
+      reloj,
+      tienda: { nombre: "Tienda", prefijoPedido: "NS", linkPedido: (t) => `/pedido/${t}` },
     },
   };
 });
@@ -74,6 +87,7 @@ describe("esTareaCron", () => {
     expect(esTareaCron("vencer-reservas")).toBe(true);
     expect(esTareaCron("recordatorios")).toBe(true);
     expect(esTareaCron("entregas")).toBe(true);
+    expect(esTareaCron("emails")).toBe(true);
     expect(esTareaCron("todas")).toBe(true);
     expect(esTareaCron("borrar-todo")).toBe(false);
   });
@@ -99,8 +113,9 @@ describe("ejecutarTarea", () => {
     ahora = new Date(ahora.getTime() + 25 * HORA); // vieja: 55 h (vence); nueva: 25 h
     expect(await ejecutarTarea("todas", deps)).toEqual({
       "vencer-reservas": { cancelados: 1 },
-      recordatorios: { enviados: 1, fallidos: 0 },
+      recordatorios: { avisados: 1 },
       entregas: { entregados: 0 },
+      emails: { enviados: 0, fallidos: 0, descartados: 0 },
     });
     expect(recordatorios).toEqual([nueva.id]);
     expect((await repositorio.obtenerPorId(vieja.id))?.estado).toBe("cancelado");
@@ -114,5 +129,13 @@ describe("ejecutarTarea", () => {
     const resultado = await ejecutarTarea("todas", deps);
     expect(resultado["vencer-reservas"]).toEqual({ error: "base caída" });
     expect(resultado.entregas).toEqual({ entregados: 0 });
+  });
+
+  it("'emails' reintenta los emails pendientes", async () => {
+    const p = await pedido("transferencia");
+    await cola.encolar(p.id, "pedido_recibido", ahora);
+    expect(await ejecutarTarea("emails", deps)).toEqual({
+      emails: { enviados: 1, fallidos: 0, descartados: 0 },
+    });
   });
 });
