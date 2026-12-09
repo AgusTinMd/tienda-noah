@@ -1,10 +1,27 @@
 import { cacheLife } from "next/cache";
+import { Suspense } from "react";
 import { cliente } from "@/cliente";
 import { AvisoCookies } from "@/componentes/AvisoCookies";
 import { Encabezado } from "@/componentes/Encabezado";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { Pie } from "@/componentes/Pie";
-import { enlacesPrincipales, hrefCarrito } from "./navegacion";
+import { leerCarrito } from "./datos";
+import { enlacesPie, enlacesPrincipales, hrefCarrito } from "./navegacion";
+
+const encabezado = (cantidadCarrito = 0) => (
+  <Encabezado
+    nombre={cliente.nombre}
+    enlaces={enlacesPrincipales}
+    hrefCarrito={hrefCarrito}
+    cantidadCarrito={cantidadCarrito}
+  />
+);
+
+/** El encabezado con las unidades del carrito, que se leen en cada visita. */
+async function EncabezadoConCarrito() {
+  const carrito = await leerCarrito();
+  return encabezado(carrito?.unidades ?? 0);
+}
 
 async function anioActual() {
   "use cache";
@@ -22,7 +39,9 @@ export default async function LayoutTienda({ children }: LayoutProps<"/">) {
       >
         Saltar al contenido
       </a>
-      <Encabezado nombre={cliente.nombre} enlaces={enlacesPrincipales} hrefCarrito={hrefCarrito} />
+      <Suspense fallback={encabezado()}>
+        <EncabezadoConCarrito />
+      </Suspense>
       <main id="contenido" className="flex-1">
         {children}
       </main>
@@ -31,7 +50,7 @@ export default async function LayoutTienda({ children }: LayoutProps<"/">) {
         eslogan={cliente.marca.eslogan}
         texto={cliente.marca.textoPie}
         instagram={cliente.marca.instagram}
-        enlaces={enlacesPrincipales}
+        enlaces={enlacesPie}
         anio={anio}
         newsletter={
           cliente.modulos.newsletter ? (

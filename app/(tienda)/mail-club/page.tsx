@@ -5,12 +5,12 @@ import { Suspense } from "react";
 import { cliente } from "@/cliente";
 import { ilustraciones } from "@/cliente/ilustraciones";
 import { BannerMailClub } from "@/componentes/BannerMailClub";
-import { CompraProducto } from "@/componentes/CompraProducto";
 import { nombreMes } from "@/componentes/formato";
 import { opcionesDeFormato } from "@/componentes/formato-producto";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import { Tarjeta, type TonoTarjeta } from "@/componentes/Tarjeta";
+import { AgregarAlCarrito } from "../_compra/AgregarAlCarrito";
 import { leerCatalogo } from "../datos";
 
 export const metadata: Metadata = {
@@ -111,7 +111,8 @@ async function Contenido() {
             </strong>
           </p>
           <div className="mt-5">
-            <CompraProducto
+            <AgregarAlCarrito
+              productoId={edicion.id}
               opciones={opcionesDeFormato(edicion, {
                 fisico: "En papel",
                 detalleFisico: "Llega por correo",
