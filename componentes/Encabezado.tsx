@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { EnlaceNavegacion } from "./EnlaceNavegacion";
 import { IconoBolsa } from "./iconos";
 import { MenuMovil } from "./MenuMovil";
@@ -10,23 +11,32 @@ export interface EnlaceNav {
   activo?: boolean;
 }
 
+/** Enlace de cuenta del encabezado: "Mi cuenta" con sesión, "Ingresar" sin sesión. */
+export interface EnlaceCuenta {
+  texto: string;
+  href: string;
+}
+
 /**
- * Encabezado de la tienda. En el celular: menú, nombre y carrito. En la compu: nombre, enlaces,
- * "Mi cuenta" y carrito.
+ * Encabezado de la tienda. En el celular: menú, nombre y carrito (la cuenta va en el menú). En la
+ * compu: nombre, enlaces, cuenta y carrito.
  */
 export function Encabezado({
   nombre,
   enlaces,
   hrefInicio = "/",
-  hrefCuenta,
+  cuenta,
+  salir,
   hrefCarrito,
   cantidadCarrito = 0,
 }: {
   nombre: string;
   enlaces: EnlaceNav[];
   hrefInicio?: string;
-  /** Sin cuenta (todavía no hay inicio de sesión), no se muestra "Mi cuenta". */
-  hrefCuenta?: string;
+  /** Sin este dato no se muestra nada de cuenta. */
+  cuenta?: EnlaceCuenta;
+  /** Botón para cerrar la sesión, si hay una. */
+  salir?: ReactNode;
   hrefCarrito: string;
   cantidadCarrito?: number;
 }) {
@@ -36,7 +46,7 @@ export function Encabezado({
   return (
     <header className="border-b-[2.5px] border-contorno bg-fondo">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 md:px-8 md:py-5">
-        <MenuMovil nombre={nombre} enlaces={enlaces} hrefCuenta={hrefCuenta} />
+        <MenuMovil nombre={nombre} enlaces={enlaces} cuenta={cuenta} salir={salir} />
         <Link
           href={hrefInicio}
           className="font-titulos text-2xl font-bold text-texto no-underline md:text-3xl"
@@ -59,13 +69,16 @@ export function Encabezado({
           </ul>
         </nav>
         <div className="flex items-center gap-4">
-          {hrefCuenta ? (
-            <Link
-              href={hrefCuenta}
-              className="hidden font-extrabold text-texto no-underline hover:text-comprar md:inline"
-            >
-              Mi cuenta
-            </Link>
+          {cuenta ? (
+            <div className="hidden items-center gap-4 md:flex">
+              <EnlaceNavegacion
+                href={cuenta.href}
+                className="py-2 font-extrabold text-texto no-underline hover:text-comprar aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-acento)]"
+              >
+                {cuenta.texto}
+              </EnlaceNavegacion>
+              {salir}
+            </div>
           ) : null}
           <Link
             href={hrefCarrito}

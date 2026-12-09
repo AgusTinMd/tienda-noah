@@ -2,7 +2,8 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { verCarrito } from "@/app/acciones/carrito";
-import type { Carrito } from "@/app/acciones/tipos";
+import { sesionActual } from "@/app/acciones/cuenta";
+import type { Carrito, UsuarioActual } from "@/app/acciones/tipos";
 import { catalogo } from "@/infra/catalogo";
 import { cliente } from "@/cliente";
 import type { ProductoParaMostrar } from "@/infra/catalogo";
@@ -37,6 +38,21 @@ export async function leerCarrito(): Promise<Carrito | null> {
   } catch (error) {
     unstable_rethrow(error);
     console.error("No se pudo leer el carrito", error);
+    return null;
+  }
+}
+
+/**
+ * El usuario con sesión iniciada, o null. Si la lectura falla, se trata como sin sesión para que
+ * el encabezado siga andando; el error queda en el log del servidor.
+ */
+export async function leerSesion(): Promise<UsuarioActual | null> {
+  await connection();
+  try {
+    return await sesionActual();
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("No se pudo leer la sesión", error);
     return null;
   }
 }
