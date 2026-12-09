@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { verPedido, verTransferencia } from "@/app/acciones/pedido";
 import type { EstadoPedido, VistaPedido } from "@/app/acciones/tipos";
@@ -136,8 +137,22 @@ function pasosDe(pedido: VistaPedido): PasoPedido[] {
 
 const nombreFormato = { fisico: "Físico", digital: "PNG digital" } as const;
 
+async function leerTransferencia(token: string) {
+  try {
+    return await verTransferencia(token);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("No se pudieron leer los datos de la transferencia", error);
+    return {
+      ok: false as const,
+      mensaje: "No pudimos cargar los datos para transferir. Probá de nuevo en un rato.",
+    };
+  }
+}
+
 async function BloqueTransferencia({ token }: { token: string }) {
-  const resultado = await verTransferencia(token);
+  // Si fallan los datos de la transferencia, el resto del pedido se sigue mostrando.
+  const resultado = await leerTransferencia(token);
   if (!resultado.ok) {
     return (
       <p className="rounded-tarjeta bg-error-claro p-4 font-bold text-error contorno">
