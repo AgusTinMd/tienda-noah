@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { EnlaceNavegacion } from "./EnlaceNavegacion";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { IconoCerrar, IconoFlecha, IconoMenu } from "./iconos";
-import type { EnlaceNav } from "./Encabezado";
+import type { EnlaceCuenta, EnlaceNav } from "./Encabezado";
 
 /**
  * Menú del celular. Usa <dialog> modal: atrapa el foco, se cierra con Escape y devuelve el foco
@@ -13,11 +13,13 @@ import type { EnlaceNav } from "./Encabezado";
 export function MenuMovil({
   nombre,
   enlaces,
-  hrefCuenta,
+  cuenta,
+  salir,
 }: {
   nombre: string;
   enlaces: EnlaceNav[];
-  hrefCuenta?: string;
+  cuenta?: EnlaceCuenta;
+  salir?: ReactNode;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const cerrar = () => dialogo.current?.close();
@@ -70,15 +72,16 @@ export function MenuMovil({
             ))}
           </ul>
         </nav>
-        {hrefCuenta ? (
-          <div className="p-4">
+        {cuenta ? (
+          <div className="flex flex-col items-center gap-2 p-4">
             <Link
-              href={hrefCuenta}
+              href={cuenta.href}
               onClick={cerrar}
-              className="flex min-h-12 items-center justify-center rounded-full font-extrabold text-texto no-underline contorno-interno"
+              className="flex min-h-12 w-full items-center justify-center rounded-full font-extrabold text-texto no-underline contorno-interno"
             >
-              Mi cuenta
+              {cuenta.texto}
             </Link>
+            {salir}
           </div>
         ) : null}
       </dialog>

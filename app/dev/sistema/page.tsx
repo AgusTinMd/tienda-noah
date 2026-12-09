@@ -129,7 +129,7 @@ export default function SistemaDeDiseno() {
       <Encabezado
         nombre={cliente.nombre}
         enlaces={enlaces}
-        hrefCuenta="/cuenta"
+        cuenta={{ texto: "Mi cuenta", href: "/cuenta" }}
         hrefCarrito="/carrito"
         cantidadCarrito={2}
       />
