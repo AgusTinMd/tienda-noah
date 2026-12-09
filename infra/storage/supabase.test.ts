@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { almacenComprobantes, crearClienteStorage } from "./supabase";
+import { almacenComprobantes, crearClienteStorage, firmadorDescargas } from "./supabase";
 
 let llamadas: { url: string; metodo: string; headers: Headers; cuerpo: unknown }[];
 let respuesta: (url: string, metodo: string) => Response;
@@ -165,5 +165,25 @@ describe("almacén de comprobantes (bucket privado)", () => {
     expect(url).toBe(
       "https://abc.supabase.co/storage/v1/object/sign/privado/comprobantes/p1/1-a?token=corto",
     );
+  });
+});
+
+describe("firmador de descargas (bucket privado)", () => {
+  it("firma la lectura y agrega el nombre con el que se baja el archivo", async () => {
+    respuesta = () => json({ signedURL: "/object/sign/privado/digitales/p1/x-print.png?token=t" });
+
+    const url = await firmadorDescargas(cliente()).urlDeDescarga(
+      "digitales/p1/x-print.png",
+      86400,
+      "Print Árbol.png",
+    );
+
+    expect(llamadas[0]).toMatchObject({
+      url: "https://abc.supabase.co/storage/v1/object/sign/privado/digitales/p1/x-print.png",
+      cuerpo: { expiresIn: 86400 },
+    });
+    const firmada = new URL(url);
+    expect(firmada.searchParams.get("token")).toBe("t");
+    expect(firmada.searchParams.get("download")).toBe("Print Árbol.png");
   });
 });

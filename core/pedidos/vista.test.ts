@@ -84,7 +84,35 @@ describe("vistaDelPedido", () => {
       puedePagarConMercadoPago: true,
       puedeSubirComprobante: false,
       comprobanteSubido: false,
+      descargas: [],
+      descargaPendiente: false,
     });
+  });
+
+  it("suma los links de descarga que se le pasan", () => {
+    const descargas = {
+      descargas: [
+        {
+          producto: "Sticker",
+          archivo: "sticker.png",
+          url: "https://firmado/x",
+          venceEn: new Date(AHORA.getTime() + 24 * 60 * MINUTO),
+        },
+      ],
+      descargaPendiente: false,
+    };
+    const v = vistaDelPedido(pedido({ estado: "pagado", venceEn: null }), "NS", AHORA, descargas);
+    expect(v).toMatchObject(descargas);
+  });
+
+  it("un pedido solo digital entregado se muestra listo para descargar", () => {
+    const soloDigital = pedido().items.filter((i) => i.formato === "digital");
+    const v = vistaDelPedido(
+      pedido({ estado: "entregado", venceEn: null, items: soloDigital }),
+      "NS",
+      AHORA,
+    );
+    expect(v.estadoTexto).toBe("Listo para descargar");
   });
 
   it("con transferencia pendiente se puede subir el comprobante", () => {

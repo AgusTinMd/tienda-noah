@@ -8,8 +8,9 @@ import { notificadorLog } from "./notificaciones/notificador-log";
 import { crearPasarelaMercadoPago } from "./mercadopago/pasarela";
 import { ConfiguracionTransferenciaPrisma } from "./prisma/configuracion-transferencia";
 import { obtenerPrisma } from "./prisma/cliente";
-import { almacenComprobantes, crearClienteStorage } from "./storage/supabase";
+import { almacenComprobantes, crearClienteStorage, firmadorDescargas } from "./storage/supabase";
 import { urlPublica } from "./rutas";
+import { relojDelSistema } from "./sistema";
 
 /** Dependencias de core armadas con la base de la app. */
 export const dependencias = () => crearDependencias(obtenerPrisma());
@@ -61,4 +62,11 @@ export const dependenciasTransferencia = () => ({
   pedidos: dependencias().pedidos,
   configuracion: new ConfiguracionTransferenciaPrisma(obtenerPrisma()),
   almacen: almacenComprobantes(clienteStorage()),
+});
+
+/** Dependencias de las descargas digitales (links firmados del bucket privado). */
+export const dependenciasDescargas = () => ({
+  repositorio: dependencias().descargas,
+  firmador: firmadorDescargas(clienteStorage()),
+  reloj: relojDelSistema,
 });

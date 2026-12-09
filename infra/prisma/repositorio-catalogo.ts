@@ -10,7 +10,7 @@ const incluirProducto = {
   categoria: true,
   imagenes: { orderBy: { orden: "asc" } },
   formatoFisico: true,
-  formatoDigital: true,
+  formatoDigital: { include: { _count: { select: { archivos: true } } } },
   edicionMailClub: true,
 } satisfies Prisma.ProductoInclude;
 
@@ -47,7 +47,12 @@ export function aProducto(fila: FilaProducto): Producto {
     formatoFisico: fila.formatoFisico
       ? { precio: fila.formatoFisico.precio, stock: fila.formatoFisico.stock }
       : null,
-    formatoDigital: fila.formatoDigital ? { precio: fila.formatoDigital.precio } : null,
+    formatoDigital: fila.formatoDigital
+      ? {
+          precio: fila.formatoDigital.precio,
+          tieneArchivo: fila.formatoDigital._count.archivos > 0,
+        }
+      : null,
     edicionMailClub: fila.edicionMailClub
       ? {
           mes: fila.edicionMailClub.mes,

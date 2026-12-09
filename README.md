@@ -168,6 +168,29 @@ En los deploys de preview, Google no anda porque su URL no está registrada; ema
 1. Noah entra una vez a la tienda con Google.
 2. Agustín pone su email en `ADMIN_EMAILS` del `.env` y corre `npm run admin:asignar` (o `npm run admin:asignar -- email@ejemplo.com`).
 
+## Productos digitales (archivos y descargas)
+
+- **Archivos:** cada formato digital tiene uno o más archivos en el bucket `privado`, carpeta `digitales/<productoId>/`. Los comprobantes van en otra carpeta, `comprobantes/`.
+- **Sin archivo no se vende:** un formato digital sin archivo no aparece en la ficha ni se puede agregar al carrito. Un producto que solo es digital y no tiene archivo no se muestra.
+- **Descargas:** cuando el pedido se paga, se registra una descarga por cada archivo de los productos comprados en digital (tabla `descargas`). `verPedido(token)` trae los links en `pedido.descargas`:
+  - son links firmados de Supabase que vencen a las 24 horas;
+  - se arman de nuevo cada vez que se abre el pedido;
+  - el archivo se baja con su nombre;
+  - no hay límite de descargas: el token del pedido ya es el secreto.
+- **El email con los links** queda para la tarea de emails (Resend).
+
+### Cargar archivos (hasta que exista el panel)
+
+```bash
+npm run digital:archivos -- subir print-arbol ./print-arbol.png "Print Árbol.png"
+npm run digital:archivos -- listar print-arbol
+npm run digital:archivos -- quitar <id del archivo>
+```
+
+- El tipo se toma del contenido del archivo: PNG, JPG, WebP, PDF o ZIP, de hasta 50 MB. El tercer argumento es el nombre con el que se descarga.
+- Un archivo que ya está en algún pedido no se puede quitar, porque esos clientes lo siguen descargando.
+- Usa `DIRECT_URL`, `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del `.env`.
+
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,

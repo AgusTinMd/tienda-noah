@@ -59,7 +59,7 @@ export interface LineaCarrito {
   formato: Formato;
   cantidad: number;
   nombre: string;
-  /** Para el link a la ficha: /producto/<slug>. Null si el producto ya no existe. */
+  /** Para el link a la ficha: /tienda/<slug>. Null si el producto ya no existe. */
   slug: string | null;
   /** Primera imagen del producto (URL pública). */
   imagen: { url: string; alt: string } | null;
@@ -193,6 +193,14 @@ export type ResultadoPagoMercadoPago =
 //        headers: { "content-type": archivo.type } })        // directo a Storage, sin claves
 //   3. const r = await confirmarComprobante(token, p.ruta)  // valida y pasa a en_revision
 // Antes del paso 1 conviene chequear archivo.size <= p.comprobante.tamanioMaximoBytes.
+//
+// Descargas digitales: con el pedido pago (pagado, despachado o entregado), `pedido.descargas`
+// trae un link por archivo de cada producto comprado en digital. El link baja el archivo directo
+// (con su nombre) y vence a las 24 h (`venceEn`); cada llamada a verPedido arma links nuevos, así
+// que no hay que guardarlos. No hay límite de descargas. Un pedido solo digital pasa a
+// "entregado" al pagarse y su `estadoTexto` es "Listo para descargar".
+// Si `descargaPendiente` es true, se pagó un digital que todavía no tiene archivo: mostrar algo
+// como "Noah te va a mandar el archivo por email" (es raro: sin archivo, el digital no se vende).
 
 export interface ItemVistaPedido {
   nombre: string;
@@ -200,6 +208,17 @@ export interface ItemVistaPedido {
   cantidad: number;
   precioUnitario: Centavos;
   subtotal: Centavos;
+}
+
+export interface DescargaPedido {
+  /** Producto comprado, p. ej. "Print Árbol". */
+  producto: string;
+  /** Nombre del archivo, p. ej. "print-arbol.png". */
+  archivo: string;
+  /** Link firmado: baja el archivo. Usarlo en un <a href> (no hace falta `download`). */
+  url: string;
+  /** Hasta cuándo anda el link (24 h). */
+  venceEn: Date;
 }
 
 export interface VistaPedido {
@@ -225,6 +244,10 @@ export interface VistaPedido {
   /** Mostrar los datos de transferencia y la subida (pendiente, transferencia y sin vencer). */
   puedeSubirComprobante: boolean;
   comprobanteSubido: boolean;
+  /** Links de descarga de los ítems digitales; vacío si el pedido no está pago. */
+  descargas: DescargaPedido[];
+  /** Se pagó un digital sin archivo cargado: Noah lo manda a mano. */
+  descargaPendiente: boolean;
 }
 
 export type ResultadoVerPedido = { ok: true; pedido: VistaPedido } | Fallo<"no_existe">;

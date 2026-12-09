@@ -29,7 +29,7 @@ beforeEach(() => {
       { ruta: "productos/sticker/frente.png", alt: "Frente", orden: 1 },
     ],
     formatoFisico: { precio: 1000, stock: 5 },
-    formatoDigital: { precio: 400 },
+    formatoDigital: { precio: 400, tieneArchivo: true },
   });
   pin = productoDePrueba({ id: "pin", nombre: "Pin", formatoFisico: { precio: 3000, stock: 1 } });
   repositorio = new RepositorioCatalogoEnMemoria([sticker, pin]);
@@ -120,7 +120,7 @@ describe("agregarAlCarrito", () => {
   });
 
   it("al cambiar el carrito, todas las líneas pasan a tener el precio actual", async () => {
-    sticker.formatoDigital = { precio: 500 };
+    sticker.formatoDigital = { precio: 500, tieneArchivo: true };
     const r = await agregarAlCarrito(deps, [item("sticker", "digital", 1, 400)], {
       productoId: "pin",
       formato: "fisico",
@@ -244,7 +244,7 @@ describe("verCarrito", () => {
 
   it("avisa de agotados, no disponibles, falta de stock y precios cambiados", async () => {
     sticker.formatoFisico = { precio: 1200, stock: 1 };
-    sticker.formatoDigital = { precio: 400 };
+    sticker.formatoDigital = { precio: 400, tieneArchivo: true };
     pin.formatoFisico = { precio: 3000, stock: 0 };
     const v = await verCarrito(deps, [
       item("sticker", "fisico", 2, 1000),
@@ -299,7 +299,7 @@ describe("verCarrito", () => {
   });
 
   it("un cambio de precio solo avisa: se puede comprar al precio nuevo", async () => {
-    sticker.formatoDigital = { precio: 450 };
+    sticker.formatoDigital = { precio: 450, tieneArchivo: true };
     const v = await verCarrito(deps, [item("sticker", "digital", 1, 400)]);
     expect(v.listoParaComprar).toBe(true);
     expect(v.avisos.map((a) => a.tipo)).toEqual(["precio_cambiado"]);

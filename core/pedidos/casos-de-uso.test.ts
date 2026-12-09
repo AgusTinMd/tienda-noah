@@ -42,7 +42,7 @@ beforeEach(() => {
       id: "sticker",
       nombre: "Sticker",
       formatoFisico: { precio: 1000, stock: 5 },
-      formatoDigital: { precio: 400 },
+      formatoDigital: { precio: 400, tieneArchivo: true },
     }),
     productoDePrueba({ id: "pin", nombre: "Pin", formatoFisico: { precio: 3000, stock: 1 } }),
   ]);
@@ -280,6 +280,60 @@ describe("registrarPagoAprobado (Mercado Pago)", () => {
       ok: false,
       error: "no_existe",
     });
+  });
+});
+
+describe("alPagar (descargas)", () => {
+  let pagados: string[];
+
+  beforeEach(() => {
+    pagados = [];
+    deps.alPagar = async (pedido) => {
+      pagados.push(`${pedido.id}:${pedido.estado}`);
+    };
+  });
+
+  it("avisa una vez cuando Mercado Pago aprueba el pago", async () => {
+    const pedido = await pedidoCreado({
+      items: [{ productoId: "sticker", formato: "digital", cantidad: 1 }],
+    });
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(pagados).toEqual([`${pedido.id}:entregado`]);
+  });
+
+  it("avisa al reactivar un pedido cancelado que se pagó tarde", async () => {
+    const pedido = await pedidoCreado();
+    avanzar(31 * MINUTO);
+    await vencerReservas(deps);
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(pagados).toEqual([`${pedido.id}:pagado`]);
+  });
+
+  it("no avisa si el pago tardío quedó para revisión", async () => {
+    const pedido = await pedidoCreado({
+      items: [{ productoId: "pin", formato: "fisico", cantidad: 1 }],
+    });
+    avanzar(31 * MINUTO);
+    await vencerReservas(deps);
+    repositorio.stock.set("pin", 0);
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(pagados).toEqual([]);
+  });
+
+  it("avisa cuando se confirma una transferencia", async () => {
+    const pedido = await pedidoEnRevision();
+    await confirmarTransferencia(deps, pedido.id);
+    expect(pagados).toEqual([`${pedido.id}:pagado`]);
+  });
+
+  it("si el aviso falla, el pago queda registrado igual", async () => {
+    deps.alPagar = async () => {
+      throw new Error("se cortó la base");
+    };
+    const pedido = await pedidoCreado();
+    const r = await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(r.ok && r.pedido.estado).toBe("pagado");
   });
 });
 

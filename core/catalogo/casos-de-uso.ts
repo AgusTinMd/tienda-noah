@@ -1,7 +1,13 @@
 import type { Centavos } from "../compartido/dinero";
 import type { Mes } from "../compartido/fechas";
 import type { Reloj } from "../puertos/reloj";
-import { disponibilidadDe, estaAgotado, precioDe, precioDesde } from "./disponibilidad";
+import {
+  digitalALaVenta,
+  disponibilidadDe,
+  estaAgotado,
+  precioDe,
+  precioDesde,
+} from "./disponibilidad";
 import { edicionVigente, mesDeEntrega } from "./mail-club";
 import type { ConfiguracionCatalogo, RepositorioCatalogo } from "./puertos";
 import type { Categoria, Disponibilidad, Formato, Producto } from "./tipos";
@@ -12,8 +18,12 @@ export interface DependenciasCatalogo {
   configuracion: ConfiguracionCatalogo;
 }
 
-/** Producto listo para mostrar en la tienda, con su disponibilidad calculada. */
-export interface ProductoPublico extends Producto {
+/**
+ * Producto listo para mostrar en la tienda, con su disponibilidad calculada. El formato digital
+ * aparece solo si tiene archivo para descargar.
+ */
+export interface ProductoPublico extends Omit<Producto, "formatoDigital"> {
+  formatoDigital: { precio: Centavos } | null;
   disponibilidad: { fisico: Disponibilidad | null; digital: Disponibilidad | null };
   agotado: boolean;
   precioDesde: Centavos | null;
@@ -34,6 +44,7 @@ export interface FiltrosProductos {
 function aPublico(producto: Producto): ProductoPublico {
   return {
     ...producto,
+    formatoDigital: digitalALaVenta(producto) ? { precio: producto.formatoDigital!.precio } : null,
     disponibilidad: {
       fisico: disponibilidadDe(producto, "fisico"),
       digital: disponibilidadDe(producto, "digital"),
@@ -45,6 +56,11 @@ function aPublico(producto: Producto): ProductoPublico {
 
 function esVisible(producto: Producto): boolean {
   return producto.visible && (producto.categoria === null || producto.categoria.visible);
+}
+
+/** Solo tiene formato digital y todavía no tiene archivo: no se muestra hasta que lo tenga. */
+function digitalSinArchivo(producto: Producto): boolean {
+  return !producto.formatoFisico && !!producto.formatoDigital && !digitalALaVenta(producto);
 }
 
 /** Productos de tipo mail_club que se pueden comprar ahora (como mucho, la edición vigente). */
@@ -88,7 +104,7 @@ export async function listarProductos(
     tipo: "normal",
   });
   return encontrados
-    .filter(esVisible)
+    .filter((p) => esVisible(p) && !digitalSinArchivo(p))
     .filter((p) => !filtros.formato || disponibilidadDe(p, filtros.formato) !== null)
     .map(aPublico)
     .filter((p) => !filtros.soloDisponibles || !p.agotado)
@@ -102,7 +118,7 @@ export async function verProducto(
   const producto = await deps.repositorio.obtenerPorSlug(slug);
   if (!producto) return null;
   const vigente = producto.tipo === "mail_club" ? await mailClubVigente(deps) : null;
-  return seVende(producto, vigente) ? aPublico(producto) : null;
+  return seVende(producto, vigente) && !digitalSinArchivo(producto) ? aPublico(producto) : null;
 }
 
 export interface MailClubActual {

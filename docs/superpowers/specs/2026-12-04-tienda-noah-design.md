@@ -234,6 +234,10 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 ### 7.5 Descargas digitales
 - Links firmados de Supabase Storage que vencen a las 24 horas **(criterio propio)**.
 - Se generan cada vez que el cliente entra a la cuenta o al link del pedido, y también se mandan por email.
+- Los archivos van en el bucket privado, carpeta `digitales/<productoId>/`. Hasta que exista el panel, se cargan con `npm run digital:archivos`.
+- Al pagarse un pedido se registra una descarga por cada archivo de sus productos digitales. Si eso falla, se registra al abrir el pedido.
+- **No hay límite de descargas (criterio propio):** el link vence a las 24 horas y el token del pedido ya funciona como secreto. Un límite solo agregaría reclamos.
+- **Un formato digital sin archivo no se vende (criterio propio):** no aparece en la ficha ni en el carrito, así un pedido no queda "entregado" sin nada para bajar. Si igual se pagó uno sin archivo, el pedido lo muestra como descarga pendiente.
 
 ### 7.6 Mail club
 - Es un producto de tipo `mail_club` con stock ilimitado. Se vende como mucho una edición a la vez: la publicada que corresponde por fecha, que se muestra en el banner de la portada.

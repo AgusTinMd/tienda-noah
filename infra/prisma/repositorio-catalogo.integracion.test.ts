@@ -68,7 +68,7 @@ describe("RepositorioCatalogoPrisma", () => {
       tipo: "normal",
       categoria: { slug: "stickers", visible: true },
       formatoFisico: { precio: 150000, stock: 3 },
-      formatoDigital: { precio: 80000 },
+      formatoDigital: { precio: 80000, tieneArchivo: false },
       edicionMailClub: null,
     });
     expect(producto?.imagenes.map((i) => i.ruta)).toEqual(["a.png", "b.png"]);

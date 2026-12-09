@@ -4,11 +4,12 @@ import type { Disponibilidad, Formato, Producto } from "./tipos";
 /**
  * Regla de "Agotado": un formato físico con stock 0 no se vende.
  * El formato digital y los físicos sin stock cargado (mail club) no tienen límite.
+ * Un formato digital sin archivo cargado no se vende: se trata como si el producto no lo tuviera.
  * Devuelve null si el producto no tiene ese formato.
  */
 export function disponibilidadDe(producto: Producto, formato: Formato): Disponibilidad | null {
   if (formato === "digital") {
-    return producto.formatoDigital ? { disponible: true, stock: null } : null;
+    return digitalALaVenta(producto) ? { disponible: true, stock: null } : null;
   }
   const fisico = producto.formatoFisico;
   if (!fisico) return null;
@@ -22,10 +23,14 @@ export function estaAgotado(producto: Producto): boolean {
   return !formatos.some((formato) => disponibilidadDe(producto, formato)?.disponible);
 }
 
+/** El formato digital existe y tiene archivo para descargar. */
+export function digitalALaVenta(producto: Producto): boolean {
+  return producto.formatoDigital?.tieneArchivo === true;
+}
+
 export function precioDe(producto: Producto, formato: Formato): Centavos | null {
-  return formato === "fisico"
-    ? (producto.formatoFisico?.precio ?? null)
-    : (producto.formatoDigital?.precio ?? null);
+  if (formato === "fisico") return producto.formatoFisico?.precio ?? null;
+  return digitalALaVenta(producto) ? producto.formatoDigital!.precio : null;
 }
 
 /** El menor precio entre los formatos del producto. */
