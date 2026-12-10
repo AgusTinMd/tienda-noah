@@ -95,7 +95,8 @@ export const SISTEMA: Actor = { tipo: "sistema" };
 
 /** Un cambio de estado del pedido: el historial que ve Noah en el panel. */
 export interface EventoPedido {
-  /** Null en la creación. */
+  id: string;
+  /** Null en la creación. Igual a `a` si no cambió el estado (pago de Mercado Pago revisado). */
   de: EstadoPedido | null;
   a: EstadoPedido;
   actor: Actor;

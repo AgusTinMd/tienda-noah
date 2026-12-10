@@ -1,10 +1,13 @@
-import { SISTEMA } from "../pedidos/tipos";
+import { SISTEMA, type Actor } from "../pedidos/tipos";
+
+const NOAH_ADMIN: Actor = { tipo: "admin", usuarioId: "u1", email: "noah@example.com" };
 import { beforeEach, describe, expect, it } from "vitest";
 import { productoDePrueba } from "../catalogo/pruebas/fabricas";
 import { RepositorioCatalogoEnMemoria } from "../catalogo/pruebas/repositorio-en-memoria";
 import {
   cancelarPedido,
   crearPedido,
+  marcarPagoRevisado,
   type DatosPedido,
   type DependenciasPedidos,
 } from "../pedidos/casos-de-uso";
@@ -246,6 +249,18 @@ describe("procesarNotificacionPago", () => {
     expect(guardado?.estado).toBe("pendiente_pago");
     expect(guardado?.requiereRevision).toBe(true);
     expect(guardado?.mercadoPagoPago).toBe("pago-1");
+  });
+
+  it("una vez revisado por Noah, el mismo pago repetido no lo vuelve a marcar", async () => {
+    const pedido = await pedidoNuevo();
+    pasarela.pagos.set("pago-1", pagoInformado(pedido, { monto: pedido.total - 100 }));
+    await procesarNotificacionPago(deps(), "pago-1");
+    await marcarPagoRevisado(pedidos, pedido.id, "", NOAH_ADMIN);
+    expect(await procesarNotificacionPago(deps(), "pago-1")).toEqual({
+      resultado: "monto_distinto",
+      pedidoId: pedido.id,
+    });
+    expect((await repositorio.obtenerPorId(pedido.id))?.requiereRevision).toBe(false);
   });
 
   it("si la moneda no es pesos, tampoco", async () => {

@@ -65,11 +65,14 @@ export async function verPedidoPanel(id: string): Promise<ResultadoPedidoPanel> 
   return pedido ? { ok: true, pedido } : fallo("no_existe", "pedido_no_existe");
 }
 
-export async function linkComprobante(id: string): Promise<ResultadoComprobantePanel> {
+export async function linkComprobante(
+  id: string,
+  comprobanteId?: string,
+): Promise<ResultadoComprobantePanel> {
   if (!(await adminActual())) return fallo("no_autorizado");
   const pedidoId = texto(id, 100);
   if (!pedidoId) return fallo("no_existe", "pedido_no_existe");
-  const r = await panelPedidos.linkComprobante(pedidoId);
+  const r = await panelPedidos.linkComprobante(pedidoId, texto(comprobanteId, 100) || undefined);
   if (r.ok) return { ok: true, url: r.url, duracionSegundos: DURACION_LINK_COMPROBANTE_S };
   return r.error === "no_existe"
     ? fallo("no_existe", "pedido_no_existe")
@@ -115,4 +118,10 @@ export async function marcarEntregado(id: string): Promise<ResultadoAccionPanel>
   const actor = await adminActual();
   if (!actor) return fallo("no_autorizado");
   return resultado(await panelPedidos.marcarEntregado(texto(id, 100), actor));
+}
+
+export async function marcarPagoRevisado(id: string, nota = ""): Promise<ResultadoAccionPanel> {
+  const actor = await adminActual();
+  if (!actor) return fallo("no_autorizado");
+  return resultado(await panelPedidos.marcarPagoRevisado(texto(id, 100), texto(nota, 500), actor));
 }

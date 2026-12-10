@@ -263,7 +263,11 @@ export async function registrarPagoAprobado(
   const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.medioPago !== "mercadopago") return { ok: false, error: "transicion_invalida" };
     if (estaPago(pedido.estado)) return { ok: true, pedido, sinCambios: true };
-    if (pedido.estado === "cancelado" && pedido.requiereRevision) {
+    // Pago tardío sin stock: ya se marcó (o Noah ya lo revisó). El mismo pago repetido no cambia nada.
+    if (
+      pedido.estado === "cancelado" &&
+      (pedido.requiereRevision || pedido.mercadoPagoPago === pagoId)
+    ) {
       return { ok: true, pedido, sinCambios: true };
     }
 
@@ -461,6 +465,31 @@ export async function marcarEntregado(
       { estado: "entregado", entregadoEn: deps.reloj.ahora() },
       registro(deps, actor),
     );
+  });
+}
+
+/**
+ * Noah ya resolvió un pago de Mercado Pago marcado para revisar (monto distinto, o pago tardío
+ * sobre un pedido cancelado sin stock): le saca la marca. No cambia el estado; queda un evento
+ * en el historial con la nota (opcional). Si el mismo pago vuelve a notificarse, no se marca de
+ * nuevo (ver `registrarPagoAprobado` y `procesarNotificacionPago`).
+ */
+export async function marcarPagoRevisado(
+  deps: DependenciasPedidos,
+  pedidoId: string,
+  nota: string,
+  actor: Actor,
+): Promise<ResultadoPedido> {
+  return conPedido(deps, pedidoId, async (pedido) => {
+    if (!pedido.requiereRevision) return { ok: false, error: "transicion_invalida" };
+    const r = await deps.repositorio.actualizar(
+      pedido.id,
+      pedido.estado,
+      { requiereRevision: false },
+      {},
+      registro(deps, actor, nota.trim() || null),
+    );
+    return r.ok ? { ok: true, pedido: r.pedido } : { ok: false, error: "conflicto" };
   });
 }
 

@@ -43,6 +43,7 @@ describe("filaDelPedidoPanel", () => {
 describe("detalleDelPedidoPanel", () => {
   const historial: EventoPedido[] = [
     {
+      id: "e1",
       de: null,
       a: "pendiente_pago",
       actor: { tipo: "comprador" },
@@ -51,6 +52,7 @@ describe("detalleDelPedidoPanel", () => {
       en: AHORA,
     },
     {
+      id: "e2",
       de: "pendiente_pago",
       a: "en_revision",
       actor: { tipo: "comprador" },
@@ -88,12 +90,52 @@ describe("detalleDelPedidoPanel", () => {
         cancelar: true,
         despachar: false,
         marcarEntregado: false,
+        marcarPagoRevisado: false,
       },
+      comprobantesRechazados: [],
     });
     expect(d.historial.map((e) => [e.texto, e.autor])).toEqual([
       ["Pedido creado", "Comprador"],
       ["Comprobante subido", "Comprador"],
     ]);
+  });
+
+  it("lista los comprobantes rechazados con su link, motivo y fecha", () => {
+    const rechazo: EventoPedido = {
+      id: "e3",
+      de: "en_revision",
+      a: "pendiente_pago",
+      actor: { tipo: "admin", usuarioId: "u1", email: "noah@example.com" },
+      detalle: "Ilegible",
+      comprobanteRuta: "comprobantes/p1/viejo.pdf",
+      en: AHORA,
+    };
+    const d = detalleDelPedidoPanel(
+      pedidoDePrueba({ medioPago: "transferencia" }),
+      [...historial, rechazo],
+      "NS",
+      AHORA,
+      null,
+      new Map([["e3", "https://firmado/viejo"]]),
+    );
+    expect(d.comprobantesRechazados).toEqual([
+      {
+        id: "e3",
+        url: "https://firmado/viejo",
+        motivo: "Ilegible",
+        rechazadoEn: AHORA,
+        duracionSegundos: 300,
+      },
+    ]);
+    expect(d.historial.at(-1)).toMatchObject({ id: "e3", texto: "Comprobante rechazado" });
+  });
+
+  it("ofrece marcar revisado solo un pago marcado para revisar", () => {
+    const d = (requiereRevision: boolean) =>
+      detalleDelPedidoPanel(pedidoDePrueba({ requiereRevision }), [], "NS", AHORA, null).acciones
+        .marcarPagoRevisado;
+    expect(d(true)).toBe(true);
+    expect(d(false)).toBe(false);
   });
 
   it("solo ofrece las acciones que el estado admite", () => {
@@ -105,6 +147,7 @@ describe("detalleDelPedidoPanel", () => {
       cancelar: true,
       despachar: false,
       marcarEntregado: false,
+      marcarPagoRevisado: false,
     });
     expect(acciones({ estado: "pagado" })).toMatchObject({ cancelar: false, despachar: true });
     expect(acciones({ estado: "despachado" })).toMatchObject({ marcarEntregado: true });
@@ -114,7 +157,7 @@ describe("detalleDelPedidoPanel", () => {
 
 describe("textoDelEvento", () => {
   const ev = (de: EventoPedido["de"], a: EventoPedido["a"], actor: EventoPedido["actor"] = NOAH) =>
-    textoDelEvento({ de, a, actor, detalle: null, comprobanteRuta: null, en: AHORA });
+    textoDelEvento({ id: "e", de, a, actor, detalle: null, comprobanteRuta: null, en: AHORA });
 
   it("describe cada cambio con su autor", () => {
     expect(ev("en_revision", "pagado")).toEqual({
@@ -131,6 +174,7 @@ describe("textoDelEvento", () => {
     );
     expect(ev("en_revision", "cancelado").texto).toBe("Cancelado");
     expect(ev("en_revision", "pendiente_pago").texto).toBe("Comprobante rechazado");
+    expect(ev("cancelado", "cancelado").texto).toBe("Pago de Mercado Pago revisado");
     expect(ev("pendiente_pago", "cancelado", { tipo: "sistema" })).toEqual({
       texto: "Venció la reserva",
       autor: "Automático",

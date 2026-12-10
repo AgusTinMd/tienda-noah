@@ -215,8 +215,8 @@ npm run digital:archivos -- quitar <id del archivo>
 
 Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/tipos.ts`.
 
-- **Lectura:** resumen del inicio, lista con filtros y búsqueda, detalle con historial y link al comprobante.
-- **Cambios:** confirmar o rechazar transferencia, cancelar (solo antes del pago) y marcar entregado. Rechazar vuelve el pedido a pendiente de pago dentro del plazo original, con el stock reservado.
+- **Lectura:** resumen del inicio, lista con filtros y búsqueda, detalle con historial, link al comprobante y links a los comprobantes rechazados.
+- **Cambios:** confirmar o rechazar transferencia, cancelar (solo antes del pago), marcar entregado y marcar revisado un pago de Mercado Pago marcado para revisar (con nota opcional, sin cambiar el estado). Rechazar vuelve el pedido a pendiente de pago dentro del plazo original, con el stock reservado.
 - **Stock bajo:** el umbral es `ConfigTienda.umbralStockBajo` (3 por defecto).
 - **Permisos:** cada acción lee el rol de la base. Sin sesión de admin devuelve `no_autorizado` y no hace nada. Las páginas del panel igual tienen que llamar a `requerirAdmin()`.
 - **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.

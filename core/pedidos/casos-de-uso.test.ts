@@ -8,6 +8,7 @@ import {
   despacharPedido,
   entregarDespachadosAntiguos,
   marcarEntregado,
+  marcarPagoRevisado,
   enviarRecordatoriosTransferencia,
   rechazarTransferencia,
   registrarPagoAprobado,
@@ -268,6 +269,21 @@ describe("registrarPagoAprobado (Mercado Pago)", () => {
     expect(r.ok && r.pedido.estado).toBe("cancelado");
     expect(r.ok && r.pedido.requiereRevision).toBe(true);
     expect(r.ok && r.pedido.mercadoPagoPago).toBe("pago-1");
+  });
+
+  it("si Noah ya revisó el pago tardío, el mismo pago repetido no lo reactiva ni lo vuelve a marcar", async () => {
+    const pedido = await pedidoCreado({
+      items: [{ productoId: "pin", formato: "fisico", cantidad: 1 }],
+    });
+    avanzar(31 * MINUTO);
+    await vencerReservas(deps);
+    repositorio.stock.set("pin", 0);
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    await marcarPagoRevisado(deps, pedido.id, "Le devolví la plata desde MP", NOAH);
+    repositorio.stock.set("pin", 5);
+    const r = await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(r.ok && r.pedido).toMatchObject({ estado: "cancelado", requiereRevision: false });
+    expect(repositorio.stock.get("pin")).toBe(5);
   });
 
   it("rechaza pedidos por transferencia y pedidos inexistentes", async () => {
@@ -719,6 +735,42 @@ describe("historial del pedido (auditoría)", () => {
       actor: e.actor.tipo === "admin" ? e.actor.email : e.actor.tipo,
       detalle: e.detalle,
     }));
+
+  it("marcar un pago revisado le saca la marca y deja un evento con la nota, sin cambiar el estado", async () => {
+    const pedido = await pedidoCreado();
+    await repositorio.actualizar(pedido.id, "pendiente_pago", {
+      requiereRevision: true,
+      mercadoPagoPago: "pago-1",
+    });
+    const r = await marcarPagoRevisado(
+      deps,
+      pedido.id,
+      "  Pagó de menos, le pedí la diferencia ",
+      NOAH,
+    );
+    expect(r.ok && r.pedido).toMatchObject({ estado: "pendiente_pago", requiereRevision: false });
+    expect((await historial(pedido.id)).at(-1)).toEqual({
+      de: "pendiente_pago",
+      a: "pendiente_pago",
+      actor: "noah@example.com",
+      detalle: "Pagó de menos, le pedí la diferencia",
+    });
+  });
+
+  it("la nota es opcional y solo se marca revisado un pedido marcado", async () => {
+    const pedido = await pedidoCreado();
+    expect(await marcarPagoRevisado(deps, pedido.id, "", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
+    await repositorio.actualizar(pedido.id, "pendiente_pago", { requiereRevision: true });
+    await marcarPagoRevisado(deps, pedido.id, "   ", NOAH);
+    expect((await historial(pedido.id)).at(-1)?.detalle).toBeNull();
+    expect(await marcarPagoRevisado(deps, "no-existe", "", NOAH)).toEqual({
+      ok: false,
+      error: "no_existe",
+    });
+  });
 
   it("registra cada cambio con quién lo hizo y cuándo", async () => {
     const pedido = await pedidoEnRevision();

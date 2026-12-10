@@ -50,6 +50,7 @@ function aActor(fila: FilaEvento): Actor {
 
 export function aEvento(fila: FilaEvento): EventoPedido {
   return {
+    id: fila.id,
     de: fila.de,
     a: fila.a,
     actor: aActor(fila),
@@ -251,8 +252,8 @@ export class RepositorioPedidosPrisma implements RepositorioPedidos {
       if (count === 0) throw new Conflicto();
       if (stock.reservar?.length) await reservar(tx, stock.reservar);
       if (stock.devolver?.length) await devolver(tx, stock.devolver);
-      if (registro && cambios.estado && cambios.estado !== estadoEsperado) {
-        await registrar(tx, id, estadoEsperado, cambios.estado, registro);
+      if (registro) {
+        await registrar(tx, id, estadoEsperado, cambios.estado ?? estadoEsperado, registro);
       }
       return tx.pedido.findUniqueOrThrow({ where: { id }, include: { items: true } });
     });

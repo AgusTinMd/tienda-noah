@@ -33,7 +33,8 @@ export interface Registro {
  * - `actualizar` solo aplica si el pedido sigue en `estadoEsperado` (control de concurrencia
  *   entre el webhook, el cron y el panel).
  * - Si se pasa `registro`, en la misma transacción se guarda el evento del historial: la creación
- *   (de null a su estado) o el cambio de estado (de `estadoEsperado` a `cambios.estado`).
+ *   (de null a su estado) o el cambio (de `estadoEsperado` a `cambios.estado`). Un cambio sin
+ *   estado nuevo (por ejemplo, Noah marca un pago revisado) queda con `de` igual a `a`.
  */
 export interface RepositorioPedidos {
   crear(

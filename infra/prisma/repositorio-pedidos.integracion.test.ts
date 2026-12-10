@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   confirmarTransferencia,
   crearPedido,
+  marcarPagoRevisado,
   rechazarTransferencia,
   subirComprobante,
   vencerReservas,
@@ -348,7 +349,7 @@ describe("historial", () => {
       en: despues(5),
       detalle: "Duplicado",
     });
-    expect(await repositorio.historial(id)).toEqual([
+    expect(await repositorio.historial(id)).toMatchObject([
       {
         de: null,
         a: "pendiente_pago",
@@ -479,6 +480,20 @@ describe("panel: confirmar y rechazar sobre Prisma", () => {
       ["comprobante_recibido", 1],
       ["pago_no_confirmado", 1],
     ]);
+  });
+
+  it("marcar un pago revisado deja el evento sin cambio de estado y saca la marca", async () => {
+    const deps = dependencias();
+    const pedido = await enRevision(deps);
+    await db.pedido.update({ where: { id: pedido.id }, data: { requiereRevision: true } });
+    const r = await marcarPagoRevisado(deps, pedido.id, "Resuelto por MP", NOAH);
+    expect(r.ok && r.pedido.requiereRevision).toBe(false);
+    expect((await repositorio.historial(pedido.id)).at(-1)).toMatchObject({
+      de: "en_revision",
+      a: "en_revision",
+      actor: NOAH,
+      detalle: "Resuelto por MP",
+    });
   });
 
   it("confirmar pasa a pagado, registra las descargas y encola el email de pago", async () => {

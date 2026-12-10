@@ -348,8 +348,9 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //   listarPedidos(filtro?: FiltroPedidosPanel): Promise<ResultadoListaPedidos>
 //   verPedidoPanel(id: string): Promise<ResultadoPedidoPanel>
 //     (detalle con ítems, envío, historial y link firmado al comprobante, que anda 5 minutos)
-//   linkComprobante(id: string): Promise<ResultadoComprobantePanel>
-//     (link nuevo cuando venció el del detalle)
+//   linkComprobante(id: string, comprobanteId?: string): Promise<ResultadoComprobantePanel>
+//     (link nuevo cuando venció el del detalle; con `comprobanteId`, el de un comprobante
+//     rechazado, usando el `id` de `comprobantesRechazados`)
 //   confirmarTransferencia(id: string): Promise<ResultadoAccionPanel>
 //     (pasa a pagado; el comprador recibe el email de pago confirmado y, si hay digitales,
 //     ya puede descargarlos)
@@ -362,6 +363,9 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //     (solo antes del pago: devuelve el stock y avisa al comprador con el motivo)
 //   marcarEntregado(id: string): Promise<ResultadoAccionPanel>
 //     (pedido despachado → entregado; además del automático a los 15 días)
+//   marcarPagoRevisado(id: string, nota?: string): Promise<ResultadoAccionPanel>
+//     (pago de Mercado Pago marcado para revisar ya resuelto por Noah: le saca la marca y deja
+//     la nota en el historial; el estado no cambia. Botón según `acciones.marcarPagoRevisado`)
 //
 // Todas son solo para admin: sin sesión de admin devuelven Fallo<"no_autorizado"> y no hacen
 // nada. Igual, las páginas del panel tienen que llamar a `requerirAdmin()` (de @/infra/sesion)
@@ -372,6 +376,7 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 
 export type {
   AccionesPedidoPanel,
+  ComprobanteRechazadoPanel,
   DetallePedidoPanel,
   EventoPedidoPanel,
   FilaPedidoPanel,

@@ -1,5 +1,6 @@
 import type { Formato } from "../catalogo/tipos";
 import { multiplicar, type Centavos } from "../compartido/dinero";
+import { DURACION_LINK_COMPROBANTE_S } from "../pagos/transferencia";
 import { puedeTransicionar } from "./estados";
 import { numeroLegible } from "./numero";
 import type {
@@ -48,6 +49,7 @@ export interface ItemPedidoPanel {
 
 /** Un cambio de estado en el historial del detalle. */
 export interface EventoPedidoPanel {
+  id: string;
   de: EstadoPedido | null;
   a: EstadoPedido;
   /** "Transferencia confirmada", "Comprobante rechazado", "Venció la reserva"... */
@@ -66,6 +68,19 @@ export interface AccionesPedidoPanel {
   cancelar: boolean;
   despachar: boolean;
   marcarEntregado: boolean;
+  /** Pago de Mercado Pago marcado para revisar (`requiereRevision`): Noah lo da por resuelto. */
+  marcarPagoRevisado: boolean;
+}
+
+/** Un comprobante que Noah rechazó (el pedido volvió a pendiente de pago). */
+export interface ComprobanteRechazadoPanel {
+  /** Para pedir un link nuevo: `linkComprobante(pedidoId, id)`. */
+  id: string;
+  /** Link firmado; null si Storage no respondió (pedir otro con `linkComprobante`). */
+  url: string | null;
+  duracionSegundos: number;
+  motivo: string | null;
+  rechazadoEn: Date;
 }
 
 export interface DetallePedidoPanel extends FilaPedidoPanel {
@@ -91,6 +106,8 @@ export interface DetallePedidoPanel extends FilaPedidoPanel {
    */
   comprobante: { url: string; subidoEn: Date | null; duracionSegundos: number } | null;
   acciones: AccionesPedidoPanel;
+  /** Comprobantes rechazados antes, del más viejo al más nuevo. */
+  comprobantesRechazados: ComprobanteRechazadoPanel[];
   /** Del más viejo al más nuevo. */
   historial: EventoPedidoPanel[];
 }
@@ -146,6 +163,7 @@ export function textoDelEvento(e: EventoPedido): { texto: string; autor: string 
 
 function textoCambio(e: EventoPedido): string {
   if (e.de === null) return "Pedido creado";
+  if (e.de === e.a) return "Pago de Mercado Pago revisado";
   if (e.a === "en_revision") return "Comprobante subido";
   if (e.de === "en_revision" && e.a === "pendiente_pago") return "Comprobante rechazado";
   if (e.a === "cancelado") return e.actor.tipo === "sistema" ? "Venció la reserva" : "Cancelado";
@@ -165,6 +183,7 @@ function acciones(pedido: Pedido): AccionesPedidoPanel {
     cancelar: puedeTransicionar(pedido.estado, "cancelado"),
     despachar: pedido.estado === "pagado",
     marcarEntregado: pedido.estado === "despachado",
+    marcarPagoRevisado: pedido.requiereRevision,
   };
 }
 
@@ -174,6 +193,8 @@ export function detalleDelPedidoPanel(
   prefijo: string,
   ahora: Date,
   comprobante: { url: string; duracionSegundos: number } | null,
+  /** Links firmados de los comprobantes rechazados, por id del evento. */
+  linksRechazados: ReadonlyMap<string, string> = new Map(),
 ): DetallePedidoPanel {
   return {
     ...filaDelPedidoPanel(pedido, prefijo, ahora),
@@ -199,7 +220,17 @@ export function detalleDelPedidoPanel(
     canceladoEn: pedido.canceladoEn,
     comprobante: comprobante ? { ...comprobante, subidoEn: pedido.comprobanteSubidoEn } : null,
     acciones: acciones(pedido),
+    comprobantesRechazados: historial
+      .filter((e) => e.comprobanteRuta !== null)
+      .map((e) => ({
+        id: e.id,
+        url: linksRechazados.get(e.id) ?? null,
+        duracionSegundos: DURACION_LINK_COMPROBANTE_S,
+        motivo: e.detalle,
+        rechazadoEn: e.en,
+      })),
     historial: historial.map((e) => ({
+      id: e.id,
       de: e.de,
       a: e.a,
       ...textoDelEvento(e),

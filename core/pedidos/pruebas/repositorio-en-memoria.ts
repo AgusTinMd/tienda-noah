@@ -37,9 +37,12 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
     }
   }
 
+  private ultimoEvento = 0;
+
   private registrar(id: string, de: EstadoPedido | null, a: EstadoPedido, r?: Registro) {
     if (!r) return;
     const evento = {
+      id: `ev${++this.ultimoEvento}`,
       de,
       a,
       actor: r.actor,
@@ -98,9 +101,7 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
     if (stock.devolver?.length) this.devolver(stock.devolver);
     const pedido = { ...actual, ...cambios };
     this.pedidos.set(id, pedido);
-    if (cambios.estado && cambios.estado !== estadoEsperado) {
-      this.registrar(id, estadoEsperado, cambios.estado, registro);
-    }
+    this.registrar(id, estadoEsperado, cambios.estado ?? estadoEsperado, registro);
     return { ok: true, pedido };
   }
 

@@ -10,6 +10,7 @@ const panel = vi.hoisted(() => ({
   rechazarTransferencia: vi.fn(),
   cancelarPedido: vi.fn(),
   marcarEntregado: vi.fn(),
+  marcarPagoRevisado: vi.fn(),
 }));
 vi.mock("@/infra/sesion", () => sesion);
 vi.mock("@/infra/panel", () => ({ panelPedidos: panel }));
@@ -20,6 +21,7 @@ import {
   linkComprobante,
   listarPedidos,
   marcarEntregado,
+  marcarPagoRevisado,
   rechazarTransferencia,
   resumenPanel,
   verPedidoPanel,
@@ -47,6 +49,7 @@ describe("acciones del panel de pedidos", () => {
       rechazarTransferencia("p1", "motivo"),
       cancelarPedido("p1", "motivo"),
       marcarEntregado("p1"),
+      marcarPagoRevisado("p1", "nota"),
     ]);
     for (const r of resultados) expect(r).toMatchObject({ ok: false, error: "no_autorizado" });
     for (const f of Object.values(panel)) expect(f).not.toHaveBeenCalled();
@@ -64,6 +67,14 @@ describe("acciones del panel de pedidos", () => {
     panel.marcarEntregado.mockResolvedValue({ ok: true, pedido: { id: "p1" } });
     expect(await marcarEntregado("p1")).toEqual({ ok: true, pedido: DETALLE });
     expect(panel.marcarEntregado).toHaveBeenCalledWith("p1", ACTOR);
+
+    panel.marcarPagoRevisado.mockResolvedValue({ ok: true, pedido: { id: "p1" } });
+    await marcarPagoRevisado("p1");
+    expect(panel.marcarPagoRevisado).toHaveBeenCalledWith("p1", "", ACTOR);
+
+    panel.linkComprobante.mockResolvedValue({ ok: true, url: "https://firmado" });
+    expect(await linkComprobante("p1", "ev3")).toMatchObject({ ok: true, url: "https://firmado" });
+    expect(panel.linkComprobante).toHaveBeenCalledWith("p1", "ev3");
   });
 
   it("traduce los errores de core a códigos del contrato", async () => {

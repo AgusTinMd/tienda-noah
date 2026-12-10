@@ -5,6 +5,7 @@ import {
   cancelarPedido,
   confirmarTransferencia,
   marcarEntregado,
+  marcarPagoRevisado,
   rechazarTransferencia,
 } from "@/core/pedidos/casos-de-uso";
 import {
@@ -39,17 +40,28 @@ export const panelPedidos = {
     const deps = dependencias().panel;
     const d = await detallePedidoPanel(deps, pedidoId);
     if (!d) return null;
-    const comprobante = d.pedido.comprobanteRuta ? await linkSeguro(pedidoId) : null;
+    const rechazados = d.historial.filter((e) => e.comprobanteRuta !== null);
+    const [comprobante, ...links] = await Promise.all([
+      d.pedido.comprobanteRuta ? linkSeguro(pedidoId) : null,
+      ...rechazados.map((e) => linkSeguro(pedidoId, e.id)),
+    ]);
+    const linksRechazados = new Map<string, string>();
+    rechazados.forEach((e, i) => {
+      const link = links[i];
+      if (link) linksRechazados.set(e.id, link.url);
+    });
     return detalleDelPedidoPanel(
       d.pedido,
       d.historial,
       cliente.prefijoPedido,
       deps.reloj.ahora(),
       comprobante,
+      linksRechazados,
     );
   },
 
-  linkComprobante: (pedidoId: string) => transferencia.linkComprobante(pedidoId),
+  linkComprobante: (pedidoId: string, comprobanteId?: string) =>
+    transferencia.linkComprobante(pedidoId, comprobanteId),
 
   confirmarTransferencia: (pedidoId: string, actor: Actor) =>
     confirmarTransferencia(dependencias().pedidos, pedidoId, actor),
@@ -59,12 +71,14 @@ export const panelPedidos = {
     cancelarPedido(dependencias().pedidos, pedidoId, motivo, actor),
   marcarEntregado: (pedidoId: string, actor: Actor) =>
     marcarEntregado(dependencias().pedidos, pedidoId, actor),
+  marcarPagoRevisado: (pedidoId: string, nota: string, actor: Actor) =>
+    marcarPagoRevisado(dependencias().pedidos, pedidoId, nota, actor),
 };
 
 /** Si Storage no responde (o falta su clave), el detalle se muestra igual, sin el link. */
-async function linkSeguro(pedidoId: string) {
+async function linkSeguro(pedidoId: string, comprobanteId?: string) {
   try {
-    const r = await transferencia.linkComprobante(pedidoId);
+    const r = await transferencia.linkComprobante(pedidoId, comprobanteId);
     return r.ok ? { url: r.url, duracionSegundos: DURACION_LINK_COMPROBANTE_S } : null;
   } catch (error) {
     console.error("[panel] No se pudo firmar el link del comprobante:", error);

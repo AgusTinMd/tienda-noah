@@ -148,14 +148,23 @@ export async function confirmarComprobante(
   return r.ok ? r : descartar(r);
 }
 
-/** Link firmado y corto para ver el comprobante de un pedido (panel de Noah). */
+/**
+ * Link firmado y corto para ver el comprobante de un pedido (panel de Noah). Con
+ * `comprobanteId` (el id del evento del rechazo, en `comprobantesRechazados` del detalle) firma
+ * ese comprobante rechazado en lugar del actual.
+ */
 export async function linkComprobante(
   deps: DependenciasTransferencia,
   pedidoId: string,
+  comprobanteId?: string,
 ): Promise<ResultadoLinkComprobante> {
   const pedido = await deps.pedidos.repositorio.obtenerPorId(pedidoId);
   if (!pedido) return { ok: false, error: "no_existe" };
-  if (!pedido.comprobanteRuta) return { ok: false, error: "sin_comprobante" };
-  const url = await deps.almacen.urlDeLectura(pedido.comprobanteRuta, DURACION_LINK_COMPROBANTE_S);
+  const ruta = comprobanteId
+    ? ((await deps.pedidos.repositorio.historial(pedidoId)).find((e) => e.id === comprobanteId)
+        ?.comprobanteRuta ?? null)
+    : pedido.comprobanteRuta;
+  if (!ruta) return { ok: false, error: "sin_comprobante" };
+  const url = await deps.almacen.urlDeLectura(ruta, DURACION_LINK_COMPROBANTE_S);
   return { ok: true, url };
 }

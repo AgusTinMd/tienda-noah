@@ -278,6 +278,8 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
   - Acciones: confirmar o rechazar transferencia, despachar con número de seguimiento, marcar entregado, cancelar. Rechazar y cancelar piden un motivo, que le llega al comprador por email.
   - **Cancelar a mano (decisión de Agustín):** solo antes del pago (`pendiente_pago` o `en_revision`). Libera el stock y manda el email de cancelado con el motivo. Por ahora no hay devoluciones de pedidos pagados.
   - **Marcar entregado a mano (decisión de Agustín):** para pedidos despachados, además del automático a los 15 días.
+  - **Pago de Mercado Pago revisado (decisión de Agustín):** cuando Noah resuelve un pago marcado para revisar, lo marca revisado con una nota opcional. Se le saca la marca (deja de contar en el inicio) y queda un evento en el historial con autor y nota, sin cambiar el estado. Si el mismo pago vuelve a notificarse, no se marca de nuevo.
+  - **Comprobantes rechazados (decisión de Agustín):** el detalle los lista con su motivo, fecha y un link firmado de 5 minutos; el link se renueva con la misma acción que el del comprobante actual.
   - **Historial con auditoría (criterio propio):** cada cambio de estado queda en `eventos_pedido`, en la misma transacción que el cambio, con quién lo hizo (comprador, Mercado Pago, automático o el admin con su email) y cuándo.
 - **Productos:** alta, edición, fotos (arrastrar para ordenar), formatos, precio, stock, visible, destacado y orden.
 - **Categorías.**
