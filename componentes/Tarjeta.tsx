@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { unir } from "./clases";
 
-export type TonoTarjeta = "blanco" | "banda" | "acento" | "destacado" | "retrato";
+export type TonoTarjeta = "blanco" | "banda" | "acento" | "acento-claro" | "destacado" | "retrato";
 
 const tonos: Record<TonoTarjeta, string> = {
   blanco: "bg-fondo",
   banda: "bg-banda",
   acento: "bg-acento",
+  "acento-claro": "bg-acento-claro",
   destacado: "bg-destacado",
   retrato: "bg-retrato",
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fechaConHora, fechaCorta, relojRestante, textoRestante } from "./tiempo";
+import { diaConFecha, fechaConHora, fechaCorta, relojRestante, textoRestante } from "./tiempo";
 
 const hora = 3_600_000;
 const minuto = 60_000;
@@ -31,5 +31,12 @@ describe("fechas", () => {
     const fecha = new Date("2026-12-04T02:30:00Z"); // 3 de diciembre 23:30 en Argentina
     expect(fechaCorta(fecha)).toBe("3 de diciembre");
     expect(fechaConHora(fecha)).toBe("3 de diciembre a las 23:30");
+  });
+});
+
+describe("diaConFecha", () => {
+  it("dice el día de la semana con mayúscula, en hora de Argentina", () => {
+    // 10/12 a las 2:00 UTC todavía es el miércoles 9 en Argentina.
+    expect(diaConFecha(new Date("2026-12-10T02:00:00Z"))).toBe("Miércoles 9 de diciembre");
   });
 });
