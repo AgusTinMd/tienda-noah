@@ -69,6 +69,13 @@ function cabecera(pedido: VistaPedido, vuelta: VueltaPago): { titulo: string; te
       };
     case "pendiente_pago":
       if (pedido.medioPago === "transferencia") {
+        if (pedido.puedeSubirComprobante && pedido.comprobanteRechazado) {
+          return {
+            titulo: "No pudimos confirmar tu pago",
+            texto:
+              "Leé lo que te escribimos y subí otro comprobante antes de que se termine el tiempo.",
+          };
+        }
         return pedido.puedeSubirComprobante
           ? {
               titulo: "Te reservamos todo por 48 horas",
@@ -225,7 +232,27 @@ async function leerTransferencia(token: string) {
   }
 }
 
-async function BloqueTransferencia({ token }: { token: string }) {
+/** El motivo con el que Noah rechazó el último comprobante, arriba de la subida del nuevo. */
+function AvisoRechazo({ motivo }: { motivo: string }) {
+  return (
+    <div role="status" className="rounded-tarjeta bg-acento-claro p-4 contorno">
+      <p className="font-extrabold">Tu comprobante anterior no se pudo confirmar</p>
+      <p className="mt-1 text-sm">Esto es lo que nos dijo Noah:</p>
+      <p className="mt-2 rounded-campo bg-fondo px-3 py-2 break-words whitespace-pre-line">
+        {motivo}
+      </p>
+      <p className="mt-2 text-sm">Subí otro comprobante acá abajo. Tu pedido sigue reservado.</p>
+    </div>
+  );
+}
+
+async function BloqueTransferencia({
+  token,
+  motivoRechazo,
+}: {
+  token: string;
+  motivoRechazo: string | null;
+}) {
   // Si fallan los datos de la transferencia, el resto del pedido se sigue mostrando.
   const resultado = await leerTransferencia(token);
   if (!resultado.ok) {
@@ -255,7 +282,10 @@ async function BloqueTransferencia({ token }: { token: string }) {
           Ya recibimos tu comprobante. Lo revisamos y te confirmamos el pago.
         </p>
       ) : (
-        <SubirComprobante token={token} limites={datos.comprobante} />
+        <>
+          {motivoRechazo ? <AvisoRechazo motivo={motivoRechazo} /> : null}
+          <SubirComprobante token={token} limites={datos.comprobante} />
+        </>
       )}
       <p className="text-sm text-texto-suave">
         Si en 48 horas no hay comprobante, el pedido se cancela y los productos vuelven a la tienda.
@@ -334,7 +364,7 @@ async function Contenido({
         {pedido.estado === "pendiente_pago" &&
         pedido.medioPago === "transferencia" &&
         pedido.puedeSubirComprobante ? (
-          <BloqueTransferencia token={token} />
+          <BloqueTransferencia token={token} motivoRechazo={pedido.comprobanteRechazado} />
         ) : null}
 
         {pedido.estado === "cancelado" ||

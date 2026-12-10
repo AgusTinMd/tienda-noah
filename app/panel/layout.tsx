@@ -3,8 +3,9 @@ import { Suspense, type ReactNode } from "react";
 import { cliente } from "@/cliente";
 import { requerirAdmin } from "@/infra/sesion";
 import { BotonSalir } from "../(tienda)/_cuenta/BotonSalir";
-import { MarcoPanel } from "./_piezas/MarcoPanel";
-import { pendientesDe, resumenDePrueba } from "./_prueba/datos";
+import { Contador, MarcoPanel } from "./_piezas/MarcoPanel";
+import { pendientesDe } from "./_piezas/ResumenInicio";
+import { leerResumen } from "./datos";
 import { hrefPanel } from "./navegacion";
 
 export const metadata: Metadata = {
@@ -18,6 +19,11 @@ async function SoloAdmin({ children }: { children: ReactNode }) {
   return children;
 }
 
+async function Pendientes({ className }: { className: string }) {
+  const resumen = await leerResumen();
+  return resumen ? <Contador cantidad={pendientesDe(resumen)} className={className} /> : null;
+}
+
 function Cargando() {
   return <p className="px-4 pt-8 text-texto-suave md:px-10">Cargando…</p>;
 }
@@ -26,7 +32,11 @@ export default function LayoutPanel({ children }: LayoutProps<"/panel">) {
   return (
     <MarcoPanel
       nombreTienda={cliente.nombre}
-      pendientes={pendientesDe(resumenDePrueba)}
+      contador={(className) => (
+        <Suspense fallback={null}>
+          <Pendientes className={className} />
+        </Suspense>
+      )}
       salir={<BotonSalir estilo="enlace" />}
     >
       <Suspense fallback={<Cargando />}>
