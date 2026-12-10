@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { cliente } from "@/cliente";
 import { Contador, MarcoPanel } from "@/app/panel/_piezas/MarcoPanel";
 import { pendientesDe, ResumenInicio } from "@/app/panel/_piezas/ResumenInicio";
-import { DetallePedido } from "@/app/panel/pedidos/[id]/DetallePedido";
+import { DetalleDePrueba } from "./PantallasPedidos";
 import { leerVista } from "@/app/panel/pedidos/filtros";
 import { ListaPedidos } from "@/app/panel/pedidos/ListaPedidos";
 import { ListaProductos } from "@/app/panel/productos/ListaProductos";
@@ -57,7 +57,7 @@ function Pantalla({ p }: { p: Parametros }) {
   if (pantalla === "orden") return <OrdenDePrueba productos={productosDePrueba} />;
   if (pantalla === "categorias") return <CategoriasDePrueba categorias={categoriasDePrueba} />;
   const detalle = detallesDePrueba[pantalla];
-  if (detalle) return <DetallePedido pedido={detalle} />;
+  if (detalle) return <DetalleDePrueba pedido={detalle} />;
   return (
     <ResumenInicio
       resumen={p.vacio !== undefined ? resumenVacio : resumenDePrueba}

@@ -254,6 +254,30 @@ export const detallesDePrueba: Record<string, DetallePedidoPanel> = {
       },
     ],
   }),
+  despachar: detalle(filas[2], {
+    pagadoEn: hace(20),
+    acciones: { ...SIN_ACCIONES, despachar: true },
+    historial: [
+      {
+        id: "e1",
+        de: null,
+        a: "pendiente_pago",
+        texto: "Pedido creado",
+        autor: "Comprador",
+        detalle: null,
+        en: hace(22),
+      },
+      {
+        id: "e2",
+        de: "pendiente_pago",
+        a: "pagado",
+        texto: "Pago aprobado",
+        autor: "Mercado Pago",
+        detalle: null,
+        en: hace(20),
+      },
+    ],
+  }),
   "mercado-pago": detalle(filas[5], {
     mercadoPagoPago: "1325849123",
     causaCancelacion: "vencimiento",

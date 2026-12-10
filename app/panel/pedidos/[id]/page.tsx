@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { verPedidoPanel } from "@/app/acciones/panel/pedidos";
+import { despacharPedido, verPedidoPanel } from "@/app/acciones/panel/pedidos";
 import { requerirAdmin } from "@/infra/sesion";
 import { hrefPedido } from "../filtros";
 import { DetallePedido } from "./DetallePedido";
@@ -22,7 +22,7 @@ async function Detalle({ params }: Pick<PageProps<"/panel/pedidos/[id]">, "param
       </p>
     );
   }
-  return <DetallePedido key={r.pedido.id} pedido={r.pedido} />;
+  return <DetallePedido key={r.pedido.id} pedido={r.pedido} despachar={despacharPedido} />;
 }
 
 export default function PedidoPanel({ params }: PageProps<"/panel/pedidos/[id]">) {

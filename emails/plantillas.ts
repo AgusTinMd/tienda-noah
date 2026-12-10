@@ -272,18 +272,23 @@ export const plantillasPedido: PlantillasEmailPedido = {
 
   pedido_despachado(d) {
     const seguimiento = d.numeroSeguimiento ?? "";
+    // Sin empresa cargada, el envío es por Andreani (la de siempre).
+    const empresa = d.empresaEnvio?.trim() || "Andreani";
+    const andreani = empresa === "Andreani";
     return armar(d, `Tu pedido ${d.numero} está en camino`, {
       titulo: "¡Tu pedido está en camino!",
-      resumen: `Número de seguimiento de Andreani: ${seguimiento}.`,
+      resumen: `Número de seguimiento de ${empresa}: ${seguimiento}.`,
       gato: "naranja",
       parrafos: [
-        `Tu pedido ${d.numero} ya salió. Lo podés seguir en andreani.com con este número:`,
+        andreani
+          ? `Tu pedido ${d.numero} ya salió. Lo podés seguir en andreani.com con este número:`
+          : `Tu pedido ${d.numero} ya salió por ${empresa}. Lo podés seguir en su página con este número:`,
       ],
       extra: caja(
-        subtitulo("Seguimiento de Andreani") +
+        subtitulo(`Seguimiento de ${empresa}`) +
           `<p style="margin:0;font-family:${FUENTE_TEXTO};font-size:20px;font-weight:800;letter-spacing:0.03em;color:${COLORES.trazo};word-break:break-all">${esc(seguimiento)}</p>`,
       ),
-      extraTexto: `Número de seguimiento de Andreani: ${seguimiento}`,
+      extraTexto: `Número de seguimiento de ${empresa}: ${seguimiento}`,
     });
   },
 };
