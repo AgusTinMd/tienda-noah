@@ -230,6 +230,20 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 - **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.
 - **Historial:** tabla `eventos_pedido`. Cada cambio de estado guarda quién lo hizo y cuándo, en la misma transacción.
 
+## Mail club en el panel (admin)
+
+Acciones en `app/acciones/panel/mail-club.ts`; el contrato está en `app/acciones/tipos.ts`.
+
+- **Qué es una edición:** un producto de tipo `mail_club` con su `EdicionMailClub`, en papel (sin límite de stock), digital o los dos.
+- **Operaciones:** listar, ver, crear (queda oculta), editar, publicar y despublicar.
+  - Una edición por mes. No se crea en un mes que ya cerró.
+  - Con pedidos no se le cambia el mes ni se le saca un formato.
+- **Venta:** la carta de un mes se vende desde el día después del corte del mes anterior hasta el corte (`ConfigTienda.diaCorteMailClub`, 20 por defecto).
+  - Pueden estar publicadas varias a la vez: la tienda vende la que le toca por fecha (`edicionVigente`).
+- **Estados:** a la venta, publicada (abre más adelante), oculta o cerrada, con las unidades vendidas en pedidos pagos.
+- **Auditoría:** va a `cambios_configuracion`, con el prefijo "Mail club:".
+- **Pendiente:** el banner de portada y la carga del archivo del formato digital de una edición.
+
 ## Configuración de la tienda (admin)
 
 Acciones en `app/acciones/panel/configuracion.ts`; el contrato está en `app/acciones/tipos.ts`. Los datos viven en `ConfigTienda`, una sola fila.
