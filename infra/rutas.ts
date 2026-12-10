@@ -9,13 +9,19 @@ export const RUTAS = {
 } as const;
 
 /**
- * URL pública del sitio, sin barra final. URL_PUBLICA manda; si no está, en Vercel se usa
- * el dominio de producción que Vercel expone solo (VERCEL_PROJECT_PRODUCTION_URL).
+ * URL pública del sitio, sin barra final: links de los emails, URLs de retorno de Mercado Pago.
+ * - URL_PUBLICA manda en cualquier entorno (local, o un dominio propio).
+ * - En Vercel, en un despliegue de previsualización (la rama DEV), la URL fija de la rama
+ *   (VERCEL_BRANCH_URL, p. ej. tienda-noah-git-dev-….vercel.app), no la del despliegue suelto.
+ * - En producción, el dominio de producción (VERCEL_PROJECT_PRODUCTION_URL).
+ * Las tres VERCEL_* las expone Vercel solo; no hay que cargarlas.
  */
 export function urlPublica(env: Record<string, string | undefined> = process.env): string {
-  const base =
-    env.URL_PUBLICA ||
-    (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+  const dominio =
+    env.VERCEL_ENV === "preview" && env.VERCEL_BRANCH_URL
+      ? env.VERCEL_BRANCH_URL
+      : env.VERCEL_PROJECT_PRODUCTION_URL;
+  const base = env.URL_PUBLICA || (dominio ? `https://${dominio}` : "");
   if (!base) throw new Error("Falta URL_PUBLICA en el entorno (ver .env.example).");
   return base.replace(/\/+$/, "");
 }
