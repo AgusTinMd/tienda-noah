@@ -1,66 +1,74 @@
 import { describe, expect, it } from "vitest";
 import { normalizar, revisarConfiguracion } from "./revisar";
-import type { ConfiguracionPanel } from "./tipos";
+import type { Configuracion } from "./tipos";
 
-const base: ConfiguracionPanel = {
-  transferencia: {
-    alias: "noahs.space.mp",
-    cbu: "0000003100012345678901",
-    titular: "Noah",
-    banco: "Mercado Pago",
-  },
-  avisos: { email: "noah@ejemplo.com", whatsapp: true, telefono: "3815550100" },
+// CBU con los dígitos verificadores bien.
+const CBU = "2850590940090418135201";
+
+const base: Configuracion = {
+  alias: "noahs.space.mp",
+  cbu: CBU,
+  titular: "Noah",
+  banco: "Macro",
   umbralStockBajo: 3,
+  diaCorteMailClub: 20,
+  emailAvisos: "noah@ejemplo.com",
+  avisosEmail: true,
+  telefonoAvisos: "3815550100",
+  avisosWhatsapp: true,
 };
+const textos = { umbralStockBajo: "3", diaCorteMailClub: "20" };
 
 describe("normalizar", () => {
-  it("saca espacios y guiones del CBU y del teléfono", () => {
-    const n = normalizar({
-      ...base,
-      transferencia: { ...base.transferencia, cbu: " 0000003 1000123-45678901 " },
-      avisos: { ...base.avisos, telefono: "381 555-0100" },
-    });
-    expect(n.transferencia.cbu).toBe("0000003100012345678901");
-    expect(n.avisos.telefono).toBe("3815550100");
+  it("saca espacios y guiones del CBU y del teléfono y pasa los números", () => {
+    const n = normalizar(
+      { ...base, cbu: " 2850590-9 40090418135201 ", telefonoAvisos: "381 555-0100" },
+      { umbralStockBajo: " 5 ", diaCorteMailClub: "15" },
+    );
+    expect(n.cbu).toBe(CBU);
+    expect(n.telefonoAvisos).toBe("3815550100");
+    expect(n.umbralStockBajo).toBe(5);
+    expect(n.diaCorteMailClub).toBe(15);
   });
 });
 
 describe("revisarConfiguracion", () => {
   it("acepta una configuración completa", () => {
-    expect(revisarConfiguracion(base, "3")).toEqual({});
+    expect(revisarConfiguracion(base, textos)).toEqual({});
   });
 
-  it("pide los datos de la transferencia", () => {
-    const e = revisarConfiguracion(
-      { ...base, transferencia: { alias: "", cbu: "", titular: "", banco: "" } },
-      "3",
-    );
-    expect(Object.keys(e).sort()).toEqual(["alias", "cbu", "titular"]);
+  it("acepta sin datos bancarios, pero no a medias", () => {
+    expect(revisarConfiguracion({ ...base, alias: "", cbu: "", titular: "" }, textos)).toEqual({});
+    expect(Object.keys(revisarConfiguracion({ ...base, cbu: "", titular: "" }, textos))).toEqual([
+      "cbu",
+      "titular",
+    ]);
   });
 
-  it("revisa el largo del CBU y el formato del alias", () => {
+  it("revisa el formato del alias y los dígitos verificadores del CBU", () => {
     const e = revisarConfiguracion(
-      { ...base, transferencia: { ...base.transferencia, alias: "a b", cbu: "123" } },
-      "3",
+      { ...base, alias: "a b", cbu: "2850590940090418135202" },
+      textos,
     );
     expect(e.alias).toBeDefined();
-    expect(e.cbu).toBe("El CBU o CVU tiene 22 números (escribiste 3).");
+    expect(e.cbu).toContain("alguno no coincide");
+    expect(revisarConfiguracion({ ...base, cbu: "123" }, textos).cbu).toContain("escribiste 3");
   });
 
-  it("pide el teléfono solo con WhatsApp prendido", () => {
-    const sinTelefono = { ...base, avisos: { ...base.avisos, telefono: "" } };
-    expect(revisarConfiguracion(sinTelefono, "3").telefono).toBeDefined();
+  it("un aviso encendido necesita su dato", () => {
+    const sinDatos = { ...base, emailAvisos: "", telefonoAvisos: "" };
+    const e = revisarConfiguracion(sinDatos, textos);
+    expect(e.emailAvisos).toBeDefined();
+    expect(e.telefonoAvisos).toBeDefined();
     expect(
-      revisarConfiguracion(
-        { ...sinTelefono, avisos: { ...sinTelefono.avisos, whatsapp: false } },
-        "3",
-      ).telefono,
-    ).toBeUndefined();
+      revisarConfiguracion({ ...sinDatos, avisosEmail: false, avisosWhatsapp: false }, textos),
+    ).toEqual({});
   });
 
-  it("pide un umbral entero", () => {
-    expect(revisarConfiguracion(base, "-1").umbralStockBajo).toBeDefined();
-    expect(revisarConfiguracion(base, "2,5").umbralStockBajo).toBeDefined();
-    expect(revisarConfiguracion(base, "0").umbralStockBajo).toBeUndefined();
+  it("pide números enteros en su rango", () => {
+    const e = revisarConfiguracion(base, { umbralStockBajo: "-1", diaCorteMailClub: "29" });
+    expect(e.umbralStockBajo).toBeDefined();
+    expect(e.diaCorteMailClub).toBeDefined();
+    expect(revisarConfiguracion(base, { umbralStockBajo: "0", diaCorteMailClub: "1" })).toEqual({});
   });
 });

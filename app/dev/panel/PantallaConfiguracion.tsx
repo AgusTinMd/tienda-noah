@@ -1,35 +1,40 @@
 "use client";
 
 import { FormularioConfiguracion } from "@/app/panel/configuracion/FormularioConfiguracion";
-import type { ConfiguracionPanel } from "@/app/panel/configuracion/tipos";
+import type { Configuracion } from "@/app/panel/configuracion/tipos";
 
-// Configuración de ejemplo. Guardar está simulado: con ?falla responde con un error.
+// Configuración de ejemplo. Guardar está simulado: con ?falla responde con el error del CBU.
 
-const configuracion: ConfiguracionPanel = {
-  transferencia: {
-    alias: "noahs.space.mp",
-    cbu: "0000003100012345678901",
-    titular: "Noah de ejemplo",
-    banco: "Mercado Pago",
-  },
-  avisos: { email: "noah@ejemplo.com", whatsapp: true, telefono: "3815550100" },
+const configuracion: Configuracion = {
+  alias: "noahs.space.mp",
+  cbu: "2850590940090418135201",
+  titular: "Noah de ejemplo",
+  banco: "Mercado Pago",
   umbralStockBajo: 3,
+  diaCorteMailClub: 20,
+  emailAvisos: "noah@ejemplo.com",
+  avisosEmail: true,
+  telefonoAvisos: "3815550100",
+  avisosWhatsapp: false,
 };
 
 export function ConfiguracionDePrueba() {
   return (
     <FormularioConfiguracion
       configuracion={configuracion}
-      admins={[{ nombre: "Noah", email: "noah@ejemplo.com" }]}
+      admins={[
+        { nombre: "Noah", email: "noah@ejemplo.com", sosVos: true },
+        { nombre: null, email: "ayuda@ejemplo.com", sosVos: false },
+      ]}
       guardar={async (datos) => {
         await new Promise((r) => setTimeout(r, 400));
         return location.search.includes("falla")
           ? {
               ok: false,
-              mensaje: "Error de prueba: no se guardó nada.",
-              campos: { cbu: "Ese CBU no existe." },
+              error: "cbu_invalido",
+              mensaje: "Revisá el CBU o CVU: tiene que tener 22 números y alguno no coincide.",
             }
-          : { ok: true, configuracion: datos };
+          : { ok: true, configuracion: { ...configuracion, ...datos } };
       }}
     />
   );

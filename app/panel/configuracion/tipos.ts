@@ -1,24 +1,32 @@
-/*
- * Forma provisoria de la configuración del panel, mientras el Backend arma el contrato.
- * Cuando esté, estos tipos pasan a salir de app/acciones/tipos.ts.
- */
+import type {
+  CambiosConfiguracionEntrada,
+  ErrorConfiguracionPanel,
+  ResultadoGuardarConfiguracion,
+} from "@/app/acciones/tipos";
+import type { Configuracion } from "@/app/acciones/tipos";
 
-export interface ConfiguracionPanel {
-  transferencia: { alias: string; cbu: string; titular: string; banco: string };
-  avisos: { email: string; whatsapp: boolean; telefono: string };
-  umbralStockBajo: number;
-}
+export type { Configuracion, VistaConfiguracion } from "@/app/acciones/tipos";
 
-export interface AdminPanel {
-  nombre: string;
-  email: string;
-}
+export type AdminPanel = { nombre: string | null; email: string; sosVos: boolean };
 
-export type CampoConfiguracion =
-  "alias" | "cbu" | "titular" | "banco" | "email" | "telefono" | "umbralStockBajo";
+/** Los campos del formulario que pueden tener un error. */
+export type CampoConfiguracion = Exclude<keyof Configuracion, "avisosEmail" | "avisosWhatsapp">;
 
-export type ResultadoConfiguracion =
-  | { ok: true; configuracion: ConfiguracionPanel }
-  | { ok: false; mensaje: string; campos?: Partial<Record<CampoConfiguracion, string>> };
+export type GuardarConfiguracion = (
+  cambios: CambiosConfiguracionEntrada,
+) => Promise<ResultadoGuardarConfiguracion>;
 
-export type GuardarConfiguracion = (datos: ConfiguracionPanel) => Promise<ResultadoConfiguracion>;
+/** En qué campo se muestra cada error del servidor. */
+export const CAMPO_DEL_ERROR: Partial<Record<ErrorConfiguracionPanel, CampoConfiguracion>> = {
+  datos_bancarios_incompletos: "alias",
+  alias_invalido: "alias",
+  cbu_invalido: "cbu",
+  titular_invalido: "titular",
+  banco_invalido: "banco",
+  umbral_invalido: "umbralStockBajo",
+  dia_corte_invalido: "diaCorteMailClub",
+  email_invalido: "emailAvisos",
+  falta_email_avisos: "emailAvisos",
+  telefono_invalido: "telefonoAvisos",
+  falta_telefono_avisos: "telefonoAvisos",
+};

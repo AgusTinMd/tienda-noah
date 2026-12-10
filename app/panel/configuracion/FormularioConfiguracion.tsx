@@ -6,8 +6,18 @@ import { Boton } from "@/componentes/Boton";
 import { Campo } from "@/componentes/Campo";
 import { Tarjeta } from "@/componentes/Tarjeta";
 import { Interruptor } from "../_piezas/Interruptor";
-import { normalizar, revisarConfiguracion, type ErroresConfiguracion } from "./revisar";
-import type { AdminPanel, ConfiguracionPanel, GuardarConfiguracion } from "./tipos";
+import {
+  normalizar,
+  revisarConfiguracion,
+  type ErroresConfiguracion,
+  type TextosNumeros,
+} from "./revisar";
+import {
+  CAMPO_DEL_ERROR,
+  type AdminPanel,
+  type Configuracion,
+  type GuardarConfiguracion,
+} from "./tipos";
 
 function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   const id = useId();
@@ -21,16 +31,23 @@ function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) 
   );
 }
 
+const textosDe = (c: Configuracion): TextosNumeros => ({
+  umbralStockBajo: String(c.umbralStockBajo),
+  diaCorteMailClub: String(c.diaCorteMailClub),
+});
+
+type CampoTexto = "alias" | "cbu" | "titular" | "banco" | "emailAvisos" | "telefonoAvisos";
+
 /**
- * Configuración de la tienda: datos para transferencias, avisos de pedidos y stock bajo.
- * Muestra también quién tiene acceso al panel, sin poder cambiarlo desde acá.
+ * Configuración de la tienda: datos para transferencias, avisos de pedidos, mail club y stock
+ * bajo. Muestra también quién entra al panel, sin poder cambiarlo desde acá.
  */
 export function FormularioConfiguracion({
   configuracion: inicial,
   admins,
   guardar,
 }: {
-  configuracion: ConfiguracionPanel;
+  configuracion: Configuracion;
   admins: AdminPanel[];
   guardar: GuardarConfiguracion;
 }) {
@@ -38,16 +55,29 @@ export function FormularioConfiguracion({
   const idForm = useId();
   const [enCurso, iniciar] = useTransition();
   const [c, setC] = useState(inicial);
-  const [umbral, setUmbral] = useState(String(inicial.umbralStockBajo));
+  const [textos, setTextos] = useState(textosDe(inicial));
   const [errores, setErrores] = useState<ErroresConfiguracion>({});
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
-  const t = c.transferencia;
-  const cambiarTransferencia = (campo: keyof typeof t, valor: string) =>
-    setC((x) => ({ ...x, transferencia: { ...x.transferencia, [campo]: valor } }));
-  const cambiarAvisos = <K extends keyof typeof c.avisos>(campo: K, valor: (typeof c.avisos)[K]) =>
-    setC((x) => ({ ...x, avisos: { ...x.avisos, [campo]: valor } }));
+  const texto = (campo: CampoTexto) => ({
+    value: c[campo],
+    onChange: (ev: { target: { value: string } }) =>
+      setC((x) => ({ ...x, [campo]: ev.target.value })),
+    error: errores[campo],
+  });
+  const numero = (campo: keyof TextosNumeros) => ({
+    value: textos[campo],
+    onChange: (ev: { target: { value: string } }) =>
+      setTextos((t) => ({ ...t, [campo]: ev.target.value })),
+    error: errores[campo],
+    inputMode: "numeric" as const,
+    maxLength: 3,
+  });
+  const interruptor = (campo: "avisosEmail" | "avisosWhatsapp") => ({
+    activo: c[campo],
+    cambiar: (v: boolean) => setC((x) => ({ ...x, [campo]: v })),
+  });
 
   /** Lleva el foco al primer campo marcado, cuando React ya lo pintó. */
   const enfocarError = () =>
@@ -58,8 +88,8 @@ export function FormularioConfiguracion({
   function enviar() {
     setError(null);
     setAviso(null);
-    const datos = normalizar({ ...c, umbralStockBajo: Number(umbral.trim()) });
-    const e = revisarConfiguracion(datos, umbral);
+    const datos = normalizar(c, textos);
+    const e = revisarConfiguracion(datos, textos);
     setErrores(e);
     if (Object.keys(e).length > 0) {
       setError("Revisá los campos marcados.");
@@ -70,18 +100,20 @@ export function FormularioConfiguracion({
       const r = await guardar(datos).catch(() => null);
       if (!r) return setError("Algo falló de nuestro lado. Probá de nuevo en un rato.");
       if (!r.ok) {
-        setErrores(r.campos ?? {});
-        setError(r.mensaje);
+        const campo = CAMPO_DEL_ERROR[r.error];
+        setErrores(campo ? { [campo]: r.mensaje } : {});
+        setError(campo ? "Revisá los campos marcados." : r.mensaje);
         enfocarError();
         return;
       }
       setC(r.configuracion);
-      setUmbral(String(r.configuracion.umbralStockBajo));
+      setTextos(textosDe(r.configuracion));
       setAviso("Listo: guardaste la configuración.");
       router.refresh();
     });
   }
 
+  const sinTransferencia = !c.alias.trim() && !c.cbu.trim() && !c.titular.trim();
   const botonGuardar = (
     <Boton type="submit" form={idForm} disabled={enCurso}>
       {enCurso ? "Guardando…" : "Guardar cambios"}
@@ -117,81 +149,77 @@ export function FormularioConfiguracion({
         }}
         className="mt-4 grid items-start gap-4 md:grid-cols-2 md:gap-6"
       >
-        <Seccion titulo="Datos para transferencias">
-          <Campo
-            etiqueta="Alias"
-            value={t.alias}
-            onChange={(ev) => cambiarTransferencia("alias", ev.target.value)}
-            error={errores.alias}
-            autoComplete="off"
-            maxLength={20}
-            required
-          />
-          <Campo
-            etiqueta="CBU o CVU"
-            value={t.cbu}
-            onChange={(ev) => cambiarTransferencia("cbu", ev.target.value)}
-            error={errores.cbu}
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={30}
-            required
-          />
-          <Campo
-            etiqueta="Titular de la cuenta"
-            value={t.titular}
-            onChange={(ev) => cambiarTransferencia("titular", ev.target.value)}
-            error={errores.titular}
-            maxLength={80}
-            required
-          />
-          <Campo
-            etiqueta="Banco o billetera"
-            ayuda="Opcional. Por ejemplo, Mercado Pago o Banco Macro."
-            value={t.banco}
-            onChange={(ev) => cambiarTransferencia("banco", ev.target.value)}
-            error={errores.banco}
-            maxLength={60}
-          />
-          <div className="rounded-tarjeta bg-acento-claro px-4 py-3 text-sm leading-relaxed">
-            <p className="font-extrabold">Así lo ve quien compra:</p>
-            <p className="break-words">
-              Alias {t.alias.trim() || "—"} · CBU {t.cbu.replace(/[\s.-]/g, "") || "—"} · Titular{" "}
-              {t.titular.trim() || "—"}
-              {t.banco.trim() ? ` · ${t.banco.trim()}` : ""}
-            </p>
-          </div>
-          <p className="text-sm font-bold">Revisalos bien: si están mal, la plata no te llega.</p>
-        </Seccion>
+        <div className="flex flex-col gap-4 md:gap-6">
+          <Seccion titulo="Datos para transferencias">
+            <Campo etiqueta="Alias" {...texto("alias")} autoComplete="off" maxLength={20} />
+            <Campo
+              etiqueta="CBU o CVU"
+              {...texto("cbu")}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={30}
+            />
+            <Campo etiqueta="Titular de la cuenta" {...texto("titular")} maxLength={100} />
+            <Campo
+              etiqueta="Banco o billetera"
+              ayuda="Opcional. Por ejemplo, Mercado Pago o Banco Macro."
+              {...texto("banco")}
+              maxLength={60}
+            />
+            {sinTransferencia ? (
+              <p className="rounded-tarjeta bg-acento-claro px-4 py-3 text-sm leading-relaxed">
+                <strong>Sin estos datos, la tienda no ofrece pagar por transferencia.</strong>{" "}
+                Alias, CBU y titular van los tres juntos.
+              </p>
+            ) : (
+              <div className="rounded-tarjeta bg-acento-claro px-4 py-3 text-sm leading-relaxed">
+                <p className="font-extrabold">Así lo ve quien compra:</p>
+                <p className="break-words">
+                  Alias {c.alias.trim() || "—"} · CBU {c.cbu.replace(/[\s.-]/g, "") || "—"} ·
+                  Titular {c.titular.trim() || "—"}
+                  {c.banco.trim() ? ` · ${c.banco.trim()}` : ""}
+                </p>
+              </div>
+            )}
+            <p className="text-sm font-bold">Revisalos bien: si están mal, la plata no te llega.</p>
+          </Seccion>
+
+          <Seccion titulo="Mail club">
+            <Campo
+              etiqueta="Día de corte"
+              ayuda="Lo que se compra hasta ese día del mes entra en la carta de ese mes. Del 1 al 28."
+              {...numero("diaCorteMailClub")}
+              required
+            />
+          </Seccion>
+        </div>
 
         <div className="flex flex-col gap-4 md:gap-6">
           <Seccion titulo="Avisos de pedidos">
-            <Campo
-              etiqueta="Email para avisos"
-              ayuda="Opcional. Te llega un email cuando entra un pedido o un comprobante."
-              type="email"
-              value={c.avisos.email}
-              onChange={(ev) => cambiarAvisos("email", ev.target.value)}
-              error={errores.email}
-              autoComplete="email"
-            />
-            <Interruptor
-              etiqueta="Avisos por WhatsApp"
-              activo={c.avisos.whatsapp}
-              cambiar={(v) => cambiarAvisos("whatsapp", v)}
-            />
-            {c.avisos.whatsapp ? (
+            <p className="text-sm leading-relaxed text-texto-suave">
+              Te avisamos cuando entra un pedido o un comprobante.
+            </p>
+            <Interruptor etiqueta="Avisos por email" {...interruptor("avisosEmail")} />
+            {c.avisosEmail || c.emailAvisos ? (
+              <Campo
+                etiqueta="Email para avisos"
+                type="email"
+                {...texto("emailAvisos")}
+                autoComplete="email"
+                required={c.avisosEmail}
+              />
+            ) : null}
+            <Interruptor etiqueta="Avisos por WhatsApp" {...interruptor("avisosWhatsapp")} />
+            {c.avisosWhatsapp || c.telefonoAvisos ? (
               <>
                 <Campo
                   etiqueta="Tu número de WhatsApp"
                   type="tel"
                   inputMode="tel"
                   placeholder="381 555-0100"
-                  value={c.avisos.telefono}
-                  onChange={(ev) => cambiarAvisos("telefono", ev.target.value)}
-                  error={errores.telefono}
+                  {...texto("telefonoAvisos")}
                   autoComplete="tel"
-                  required
+                  required={c.avisosWhatsapp}
                 />
                 <p className="text-sm leading-relaxed text-texto-suave">
                   Para activarlo, mandale una vez desde tu celular el mensaje que te indica
@@ -205,11 +233,7 @@ export function FormularioConfiguracion({
             <Campo
               etiqueta="Avisarme cuando queden"
               ayuda="Unidades o menos. Vale para todos los productos."
-              inputMode="numeric"
-              value={umbral}
-              onChange={(ev) => setUmbral(ev.target.value)}
-              error={errores.umbralStockBajo}
-              maxLength={3}
+              {...numero("umbralStockBajo")}
               required
             />
           </Seccion>
@@ -219,8 +243,15 @@ export function FormularioConfiguracion({
               <ul className="flex flex-col gap-2">
                 {admins.map((a) => (
                   <li key={a.email} className="rounded-campo px-3 py-2 contorno-interno">
-                    <span className="block font-extrabold">{a.nombre}</span>
-                    <span className="block text-sm break-all text-texto-suave">{a.email}</span>
+                    <span className="block font-extrabold">
+                      {a.nombre ?? a.email}
+                      {a.sosVos ? (
+                        <span className="font-normal text-texto-suave"> (vos)</span>
+                      ) : null}
+                    </span>
+                    {a.nombre ? (
+                      <span className="block text-sm break-all text-texto-suave">{a.email}</span>
+                    ) : null}
                   </li>
                 ))}
               </ul>
