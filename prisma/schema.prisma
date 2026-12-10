@@ -286,6 +286,8 @@ model Pedido {
   mercadoPagoPreferencia String?
   mercadoPagoPago        String?
   numeroSeguimiento      String?
+  /// Empresa del envío si Noah la indicó al despachar; null: Andreani.
+  empresaEnvio           String?
   /// Token del link público de seguimiento (/pedido/[token]).
   tokenSeguimiento       String            @unique
   /// Marca un caso que Noah tiene que resolver a mano (por ejemplo, pago aprobado sin stock).
