@@ -11,6 +11,7 @@ import type { TipoEmailPedido } from "../emails/tipos";
 import type { Reloj } from "../puertos/reloj";
 import { estaPago, puedeTransicionar } from "./estados";
 import type { CambiosPedido, GeneradorTokens, Registro, RepositorioPedidos } from "./puertos";
+import { EMPRESA_POR_DEFECTO } from "./seguimiento";
 import { COMPROBANTE, PLAZOS } from "./reglas";
 import {
   COMPRADOR,
@@ -433,7 +434,7 @@ export async function cancelarPedido(
 
 /**
  * Pedido pagado con productos físicos → despachado, con el número de seguimiento (y la empresa,
- * si no es la de siempre). Manda el email "en camino". Las descargas de un pedido mixto ya se
+ * Andreani si no se indica). Manda el email "en camino". Las descargas de un pedido mixto ya se
  * registraron al pagarse: no cambian. El entregado automático cuenta desde acá (`despachadoEn`).
  */
 export async function despacharPedido(
@@ -445,7 +446,7 @@ export async function despacharPedido(
 ): Promise<ResultadoPedido> {
   const seguimiento = numeroSeguimiento.trim();
   if (!seguimiento) return { ok: false, error: "falta_seguimiento" };
-  const empresaEnvio = empresa.trim() || null;
+  const empresaEnvio = empresa.trim() || EMPRESA_POR_DEFECTO;
   const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (!tieneFisicos(pedido.items)) return { ok: false, error: "transicion_invalida" };
     return transicionar(
@@ -458,7 +459,7 @@ export async function despacharPedido(
         empresaEnvio,
         despachadoEn: deps.reloj.ahora(),
       },
-      registro(deps, actor, empresaEnvio ? `${empresaEnvio}: ${seguimiento}` : seguimiento),
+      registro(deps, actor, `${empresaEnvio}: ${seguimiento}`),
     );
   });
   return avisarSiCambio(deps, r, "pedido_despachado");

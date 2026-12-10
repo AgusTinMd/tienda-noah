@@ -86,6 +86,7 @@ describe("vistaDelPedido", () => {
       },
       numeroSeguimiento: null,
       empresaEnvio: null,
+      urlSeguimiento: null,
       puedePagarConMercadoPago: true,
       puedeSubirComprobante: false,
       comprobanteSubido: false,
