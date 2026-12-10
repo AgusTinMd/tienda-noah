@@ -113,6 +113,8 @@ export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel 
   const [texto, setTexto] = useState("");
 
   const p = pedido;
+  /** Solo un pedido que espera la transferencia puede tener el comprobante pendiente. */
+  const esperaComprobante = p.estado === "pendiente_pago";
   const nombre = p.comprador.nombre.split(/\s+/)[0] || p.comprador.nombre;
 
   function abrir(d: Dialogos) {
@@ -233,7 +235,8 @@ export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel 
             </Bloque>
           ) : null}
 
-          {p.medioPago === "transferencia" && p.estado !== "cancelado" ? (
+          {p.medioPago === "transferencia" &&
+          (p.comprobante || p.comprobantesRechazados.length > 0 || esperaComprobante) ? (
             <Bloque titulo="Comprobante">
               {p.comprobante ? (
                 <div className="flex items-start gap-3">
@@ -254,14 +257,14 @@ export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel 
                     />
                   </div>
                 </div>
-              ) : (
+              ) : esperaComprobante ? (
                 <p className="leading-relaxed">
                   Todavía no lo subió.
                   {p.venceEn
                     ? ` Si no llega, el pedido se cancela solo el ${fecha(p.venceEn)}.`
                     : ""}
                 </p>
-              )}
+              ) : null}
               {p.acciones.confirmarTransferencia ? (
                 <>
                   <p className="mt-3 rounded-campo bg-acento-claro px-4 py-3 text-sm leading-relaxed">
@@ -364,7 +367,7 @@ export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel 
                   ? "Venció la reserva sin que se acreditara el pago."
                   : "Lo cancelaste desde el panel."}
               </p>
-              {p.motivoCancelacion ? (
+              {p.motivoCancelacion && p.causaCancelacion !== "vencimiento" ? (
                 <p className="mt-2 rounded-campo bg-fondo px-3 py-2 text-sm break-words whitespace-pre-line">
                   “{p.motivoCancelacion}”
                 </p>
