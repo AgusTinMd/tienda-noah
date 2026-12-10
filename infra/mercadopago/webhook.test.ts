@@ -55,6 +55,14 @@ describe("atenderWebhook", () => {
     expect(minusculas.status).toBe(200);
   });
 
+  it("en DEV, el parámetro para pasar la protección de Vercel no afecta la firma", async () => {
+    const { url, headers } = aviso();
+    url.searchParams.set("x-vercel-protection-bypass", "otro-secreto");
+    const r = await atenderWebhook({ url, headers }, SECRETO, procesar);
+    expect(r.status).toBe(200);
+    expect(procesar).toHaveBeenCalledWith(ORDER);
+  });
+
   it("rechaza con 401 una firma hecha con otro secreto, sin procesar nada", async () => {
     const firma = firmar(ORDER.toLowerCase(), "req-1", "1765380000", "otro-secreto");
     const r = await atenderWebhook(aviso({ firma }), SECRETO, procesar);
