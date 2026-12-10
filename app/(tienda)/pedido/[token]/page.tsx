@@ -12,12 +12,13 @@ import { DatoCopiable } from "@/componentes/DatoCopiable";
 import { formatearPrecio } from "@/componentes/formato";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import { IconoDescargar } from "@/componentes/iconos";
-import { PasosPedido, type PasoPedido } from "@/componentes/PasosPedido";
+import { PasosPedido } from "@/componentes/PasosPedido";
 import { ResumenCompra } from "@/componentes/ResumenCompra";
-import { fechaConHora, fechaCorta } from "@/componentes/tiempo";
+import { fechaConHora } from "@/componentes/tiempo";
 import { ConfirmandoPago } from "../../_compra/ConfirmandoPago";
 import { PagarMercadoPago } from "../../_compra/PagarMercadoPago";
 import { SubirComprobante } from "../../_compra/SubirComprobante";
+import { pasosDe } from "./pasos";
 
 export const metadata: Metadata = {
   title: "Tu pedido",
@@ -113,51 +114,6 @@ function cabecera(pedido: VistaPedido, vuelta: VueltaPago): { titulo: string; te
             texto: "El pago no llegó a tiempo. Podés armar el carrito de nuevo.",
           };
   }
-}
-
-function pasosDe(pedido: VistaPedido): PasoPedido[] {
-  const yaPagado = pagado.includes(pedido.estado);
-  const pasos: PasoPedido[] = [
-    { titulo: "Pedido recibido", detalle: fechaCorta(new Date(pedido.creadoEn)), estado: "hecho" },
-    {
-      titulo: "Pago confirmado",
-      detalle: pedido.estado === "en_revision" ? "Revisando tu comprobante" : undefined,
-      estado: yaPagado ? "hecho" : "actual",
-    },
-  ];
-  if (!pedido.direccion) {
-    pasos.push({
-      titulo: "Listo para descargar",
-      // Pagado pero sin archivo cargado todavía: el paso queda en curso.
-      detalle: yaPagado && pedido.descargaPendiente ? "Estamos preparando tu archivo" : undefined,
-      estado: yaPagado ? (pedido.descargaPendiente ? "actual" : "hecho") : "pendiente",
-    });
-  } else {
-    pasos.push(
-      {
-        titulo: "Despachado",
-        detalle: pedido.numeroSeguimiento
-          ? `${pedido.empresaEnvio ?? "Andreani"}, envío ${pedido.numeroSeguimiento}`
-          : "Cuando salga, acá vas a ver el número de seguimiento",
-        estado:
-          pedido.estado === "despachado" || pedido.estado === "entregado"
-            ? "hecho"
-            : pedido.estado === "pagado"
-              ? "actual"
-              : "pendiente",
-      },
-      {
-        titulo: "Entregado",
-        estado:
-          pedido.estado === "entregado"
-            ? "hecho"
-            : pedido.estado === "despachado"
-              ? "actual"
-              : "pendiente",
-      },
-    );
-  }
-  return pasos;
 }
 
 /**

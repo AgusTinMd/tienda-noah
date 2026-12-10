@@ -543,13 +543,13 @@ describe("despacho y entrega", () => {
     const r = await despacharPedido(deps, pedido.id, " AND123 ", NOAH);
     expect(r.ok && r.pedido.estado).toBe("despachado");
     expect(r.ok && r.pedido.numeroSeguimiento).toBe("AND123");
-    expect(r.ok && r.pedido.empresaEnvio).toBeNull();
+    expect(r.ok && r.pedido.empresaEnvio).toBe("Andreani");
     expect(r.ok && r.pedido.despachadoEn).toEqual(ahora);
     expect((await repositorio.historial(pedido.id)).at(-1)).toMatchObject({
       de: "pagado",
       a: "despachado",
       actor: NOAH,
-      detalle: "AND123",
+      detalle: "Andreani: AND123",
     });
   });
 
@@ -562,7 +562,7 @@ describe("despacho y entrega", () => {
     );
     const otro = await pedidoPagado();
     const sinEmpresa = await despacharPedido(deps, otro.id, "AND124", NOAH, "   ");
-    expect(sinEmpresa.ok && sinEmpresa.pedido.empresaEnvio).toBeNull();
+    expect(sinEmpresa.ok && sinEmpresa.pedido.empresaEnvio).toBe("Andreani");
   });
 
   it("despachar avisa al comprador y un pedido mixto conserva sus descargas del pago", async () => {
@@ -868,7 +868,7 @@ describe("historial del pedido (auditoría)", () => {
       { de: null, a: "pendiente_pago", actor: "comprador", detalle: null },
       { de: "pendiente_pago", a: "en_revision", actor: "comprador", detalle: null },
       { de: "en_revision", a: "pagado", actor: "noah@example.com", detalle: null },
-      { de: "pagado", a: "despachado", actor: "noah@example.com", detalle: "AND123" },
+      { de: "pagado", a: "despachado", actor: "noah@example.com", detalle: "Andreani: AND123" },
     ]);
     const eventos = await repositorio.historial(pedido.id);
     expect(eventos[2].en).toEqual(ahora);
