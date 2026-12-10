@@ -12,7 +12,10 @@ const marcas = {
   pendiente: "bg-fondo",
 };
 
-/** Línea de tiempo del pedido: recibido, pagado, despachado, entregado. */
+/**
+ * Línea de tiempo del pedido. El paso en curso lleva aria-current="step"; cada paso dice si está
+ * listo, en curso o pendiente para los lectores de pantalla.
+ */
 export function PasosPedido({ pasos, className }: { pasos: PasoPedido[]; className?: string }) {
   return (
     <ol className={unir("flex flex-col", className)}>
@@ -49,7 +52,7 @@ export function PasosPedido({ pasos, className }: { pasos: PasoPedido[]; classNa
                 {paso.estado === "hecho"
                   ? " (listo)"
                   : paso.estado === "actual"
-                    ? " (ahora)"
+                    ? " (en curso)"
                     : " (pendiente)"}
               </span>
             </p>
