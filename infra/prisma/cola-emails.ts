@@ -1,26 +1,27 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { ColaEmails } from "@/core/emails/puertos";
-import type { TipoEmailPedido } from "@/core/emails/tipos";
+import type { ClaveEmail } from "@/core/emails/tipos";
 
 /**
- * Cola de emails en la tabla emails_pedido. El índice único (pedidoId, tipo) es la marca que
- * evita duplicados; el reclamo es un UPDATE condicional, así dos procesos no mandan el mismo.
+ * Cola de emails en la tabla emails_pedido. El índice único (pedidoId, tipo, ronda) es la marca
+ * que evita duplicados; el reclamo es un UPDATE condicional, así dos procesos no mandan el mismo.
  */
 export class ColaEmailsPrisma implements ColaEmails {
   constructor(private readonly db: PrismaClient) {}
 
-  async encolar(pedidoId: string, tipo: TipoEmailPedido, ahora: Date): Promise<void> {
+  async encolar({ pedidoId, tipo, ronda }: ClaveEmail, ahora: Date): Promise<void> {
     await this.db.emailPedido.createMany({
-      data: [{ pedidoId, tipo, creadoEn: ahora }],
+      data: [{ pedidoId, tipo, ronda, creadoEn: ahora }],
       skipDuplicates: true,
     });
   }
 
-  async reclamar(pedidoId: string, tipo: TipoEmailPedido, ahora: Date, liberarAntesDe: Date) {
+  async reclamar({ pedidoId, tipo, ronda }: ClaveEmail, ahora: Date, liberarAntesDe: Date) {
     const { count } = await this.db.emailPedido.updateMany({
       where: {
         pedidoId,
         tipo,
+        ronda,
         estado: "pendiente",
         OR: [{ reclamadoEn: null }, { reclamadoEn: { lt: liberarAntesDe } }],
       },
@@ -28,9 +29,9 @@ export class ColaEmailsPrisma implements ColaEmails {
     });
     if (count === 0) return null;
     const fila = await this.db.emailPedido.findUniqueOrThrow({
-      where: { pedidoId_tipo: { pedidoId, tipo } },
+      where: { pedidoId_tipo_ronda: { pedidoId, tipo, ronda } },
     });
-    return { id: fila.id, pedidoId, tipo, intentos: fila.intentos };
+    return { id: fila.id, pedidoId, tipo, ronda, intentos: fila.intentos };
   }
 
   async marcarEnviado(id: string, ahora: Date): Promise<void> {
@@ -65,7 +66,7 @@ export class ColaEmailsPrisma implements ColaEmails {
         estado: "pendiente",
         OR: [{ reclamadoEn: null }, { reclamadoEn: { lt: liberarAntesDe } }],
       },
-      select: { pedidoId: true, tipo: true },
+      select: { pedidoId: true, tipo: true, ronda: true },
       orderBy: { creadoEn: "asc" },
       take: limite,
     });

@@ -1,4 +1,11 @@
-import type { EstadoPedido, MovimientoStock, NuevoPedido, Pedido } from "./tipos";
+import type {
+  Actor,
+  EstadoPedido,
+  EventoPedido,
+  MovimientoStock,
+  NuevoPedido,
+  Pedido,
+} from "./tipos";
 
 export type CambiosPedido = Partial<
   Omit<Pedido, "id" | "numero" | "items" | "creadoEn" | "tokenSeguimiento">
@@ -11,21 +18,39 @@ export type ResultadoGuardado =
   /** No alcanzó el stock para reservar; lista los productos que faltaron. */
   | { ok: false; motivo: "sin_stock"; productoIds: string[] };
 
+/** Quién y cuándo, para el evento del historial que acompaña un cambio de estado. */
+export interface Registro {
+  actor: Actor;
+  en: Date;
+  detalle?: string | null;
+  comprobanteRuta?: string | null;
+}
+
 /**
  * Persistencia de pedidos. Cada operación es atómica (una transacción):
  * - Reservar descuenta stock solo si alcanza (`stock >= cantidad`); un stock null es ilimitado.
  * - Devolver suma stock (un stock null queda null).
  * - `actualizar` solo aplica si el pedido sigue en `estadoEsperado` (control de concurrencia
  *   entre el webhook, el cron y el panel).
+ * - Si se pasa `registro`, en la misma transacción se guarda el evento del historial: la creación
+ *   (de null a su estado) o el cambio (de `estadoEsperado` a `cambios.estado`). Un cambio sin
+ *   estado nuevo (por ejemplo, Noah marca un pago revisado) queda con `de` igual a `a`.
  */
 export interface RepositorioPedidos {
-  crear(pedido: NuevoPedido, reservar: MovimientoStock[]): Promise<ResultadoGuardado>;
+  crear(
+    pedido: NuevoPedido,
+    reservar: MovimientoStock[],
+    registro?: Registro,
+  ): Promise<ResultadoGuardado>;
   actualizar(
     id: string,
     estadoEsperado: EstadoPedido,
     cambios: CambiosPedido,
     stock?: { reservar?: MovimientoStock[]; devolver?: MovimientoStock[] },
+    registro?: Registro,
   ): Promise<ResultadoGuardado>;
+  /** Historial de estados del pedido, del más viejo al más nuevo. */
+  historial(pedidoId: string): Promise<EventoPedido[]>;
   obtenerPorId(id: string): Promise<Pedido | null>;
   obtenerPorToken(token: string): Promise<Pedido | null>;
   /** Pedidos en pendiente_pago cuyo vencimiento es anterior a `ahora`. */

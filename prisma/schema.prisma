@@ -36,6 +36,7 @@ model User {
   accounts          Account[]
   sessions          Session[]
   pedidos           Pedido[]
+  eventosPedido     EventoPedido[]
   resenas           Resena[]
   suscripcionesPush SuscripcionPush[]
 
@@ -235,15 +236,29 @@ enum EstadoPedido {
   cancelado
 }
 
+/// Por qué se canceló un pedido (decide el texto del email al comprador).
+enum CausaCancelacion {
+  vencimiento
+  panel
+}
+
+/// Quién hizo un cambio en un pedido (auditoría del historial).
+enum TipoActor {
+  comprador
+  mercadopago
+  sistema
+  admin
+}
+
 enum Formato {
   fisico
   digital
 }
 
 model Pedido {
-  id                     String        @id @default(cuid())
+  id                     String            @id @default(cuid())
   /// Número correlativo; se muestra con el prefijo de cliente/ (por ejemplo NS-0001).
-  numero                 Int           @unique @default(autoincrement())
+  numero                 Int               @unique @default(autoincrement())
   usuarioId              String?
   emailComprador         String
   nombreComprador        String
@@ -254,11 +269,11 @@ model Pedido {
   direccionProvincia     String?
   direccionCodigoPostal  String?
   subtotal               Int
-  costoEnvio             Int           @default(0)
+  costoEnvio             Int               @default(0)
   total                  Int
   zonaEnvioId            String?
   medioPago              MedioPago
-  estado                 EstadoPedido  @default(pendiente_pago)
+  estado                 EstadoPedido      @default(pendiente_pago)
   /// Vencimiento de la reserva de stock (30 min Mercado Pago, 48 h transferencia).
   venceEn                DateTime?
   /// Ruta del comprobante de transferencia en el bucket privado.
@@ -269,21 +284,27 @@ model Pedido {
   mercadoPagoPago        String?
   numeroSeguimiento      String?
   /// Token del link público de seguimiento (/pedido/[token]).
-  tokenSeguimiento       String        @unique
+  tokenSeguimiento       String            @unique
   /// Marca un caso que Noah tiene que resolver a mano (por ejemplo, pago aprobado sin stock).
-  requiereRevision       Boolean       @default(false)
+  requiereRevision       Boolean           @default(false)
   motivoCancelacion      String?
+  causaCancelacion       CausaCancelacion?
+  /// Motivo del último comprobante rechazado (va en el email "No pudimos confirmar tu pago").
+  motivoRechazo          String?
+  /// Comprobantes rechazados: cada uno abre otra ronda de emails de comprobante.
+  rechazosComprobante    Int               @default(0)
   pagadoEn               DateTime?
   despachadoEn           DateTime?
   entregadoEn            DateTime?
   canceladoEn            DateTime?
-  creadoEn               DateTime      @default(now())
-  actualizadoEn          DateTime      @updatedAt
-  usuario                User?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
-  zonaEnvio              ZonaEnvio?    @relation(fields: [zonaEnvioId], references: [id], onDelete: SetNull)
+  creadoEn               DateTime          @default(now())
+  actualizadoEn          DateTime          @updatedAt
+  usuario                User?             @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  zonaEnvio              ZonaEnvio?        @relation(fields: [zonaEnvioId], references: [id], onDelete: SetNull)
   items                  ItemPedido[]
   descargas              Descarga[]
   emails                 EmailPedido[]
+  eventos                EventoPedido[]
   resenas                Resena[]
 
   @@index([estado, venceEn])
@@ -327,6 +348,7 @@ model Descarga {
 enum TipoEmailPedido {
   pedido_recibido
   comprobante_recibido
+  pago_no_confirmado
   recordatorio_transferencia
   pago_confirmado
   pedido_cancelado
@@ -346,6 +368,8 @@ model EmailPedido {
   id          String          @id @default(cuid())
   pedidoId    String
   tipo        TipoEmailPedido
+  /// Los emails de comprobante se repiten una vez por comprobante rechazado; el resto, ronda 0.
+  ronda       Int             @default(0)
   estado      EstadoEmail     @default(pendiente)
   intentos    Int             @default(0)
   /// Quién lo está mandando ahora (para que dos procesos no lo manden a la vez).
@@ -355,7 +379,7 @@ model EmailPedido {
   creadoEn    DateTime        @default(now())
   pedido      Pedido          @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
 
-  @@unique([pedidoId, tipo])
+  @@unique([pedidoId, tipo, ronda])
   @@index([estado, creadoEn])
   @@map("emails_pedido")
 }
@@ -453,7 +477,32 @@ model ConfigTienda {
   diasDespacho       String[] @default([])
   /// Día del mes hasta el cual una compra del mail club entra en la carta de ese mes.
   diaCorteMailClub   Int      @default(20)
+  /// Productos físicos con este stock o menos aparecen como "stock bajo" en el inicio del panel.
+  umbralStockBajo    Int      @default(3)
   actualizadoEn      DateTime @updatedAt
 
   @@map("config_tienda")
+}
+
+/// Historial de estados de un pedido, con quién hizo cada cambio y cuándo (panel de Noah).
+model EventoPedido {
+  id              String        @id @default(cuid())
+  pedidoId        String
+  /// Null en la creación del pedido.
+  de              EstadoPedido?
+  a               EstadoPedido
+  actorTipo       TipoActor
+  /// Solo para admin. Si se borra la cuenta, queda el email.
+  actorUsuarioId  String?
+  actorEmail      String?
+  /// Motivo del rechazo o la cancelación; número de seguimiento al despachar.
+  detalle         String?
+  /// Al rechazar: el comprobante rechazado (ruta en el bucket privado), que queda guardado.
+  comprobanteRuta String?
+  creadoEn        DateTime      @default(now())
+  pedido          Pedido        @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  actorUsuario    User?         @relation(fields: [actorUsuarioId], references: [id], onDelete: SetNull)
+
+  @@index([pedidoId, creadoEn])
+  @@map("eventos_pedido")
 }

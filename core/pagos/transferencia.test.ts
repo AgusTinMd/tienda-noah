@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { productoDePrueba } from "../catalogo/pruebas/fabricas";
 import { RepositorioCatalogoEnMemoria } from "../catalogo/pruebas/repositorio-en-memoria";
-import { crearPedido, type DatosPedido, type DependenciasPedidos } from "../pedidos/casos-de-uso";
+import {
+  crearPedido,
+  rechazarTransferencia,
+  type DatosPedido,
+  type DependenciasPedidos,
+} from "../pedidos/casos-de-uso";
 import { RepositorioPedidosEnMemoria } from "../pedidos/pruebas/repositorio-en-memoria";
 import { COMPROBANTE, PLAZOS } from "../pedidos/reglas";
 import type { Pedido } from "../pedidos/tipos";
@@ -335,6 +340,36 @@ describe("linkComprobante", () => {
     expect(r).toEqual({ ok: true, url: `https://storage.test/leer/${ruta}?token=corto` });
     expect(almacen.lecturas).toEqual([{ ruta, segundos: DURACION_LINK_COMPROBANTE_S }]);
     expect(DURACION_LINK_COMPROBANTE_S).toBeLessThanOrEqual(10 * 60);
+  });
+
+  it("también firma un comprobante rechazado, buscándolo por su evento del historial", async () => {
+    const pedido = await pedidoDeTransferencia();
+    const ruta = await subir(pedido, PDF);
+    await confirmarComprobante(deps(), pedido.tokenSeguimiento, ruta);
+    await rechazarTransferencia(pedidos, pedido.id, "Ilegible", {
+      tipo: "admin",
+      usuarioId: "u1",
+      email: "noah@example.com",
+    });
+    const evento = (await repositorio.historial(pedido.id)).at(-1)!;
+
+    expect(await linkComprobante(deps(), pedido.id)).toEqual({
+      ok: false,
+      error: "sin_comprobante",
+    });
+    expect(await linkComprobante(deps(), pedido.id, evento.id)).toEqual({
+      ok: true,
+      url: `https://storage.test/leer/${ruta}?token=corto`,
+    });
+    const otro = (await repositorio.historial(pedido.id))[0];
+    expect(await linkComprobante(deps(), pedido.id, otro.id)).toEqual({
+      ok: false,
+      error: "sin_comprobante",
+    });
+    expect(await linkComprobante(deps(), "otro", evento.id)).toEqual({
+      ok: false,
+      error: "no_existe",
+    });
   });
 
   it("avisa si el pedido no existe o no tiene comprobante", async () => {

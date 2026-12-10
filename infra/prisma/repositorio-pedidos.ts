@@ -1,9 +1,64 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import type { CambiosPedido, RepositorioPedidos, ResultadoGuardado } from "@/core/pedidos/puertos";
-import type { EstadoPedido, MovimientoStock, NuevoPedido, Pedido } from "@/core/pedidos/tipos";
+import type {
+  CambiosPedido,
+  Registro,
+  RepositorioPedidos,
+  ResultadoGuardado,
+} from "@/core/pedidos/puertos";
+import type {
+  Actor,
+  EstadoPedido,
+  EventoPedido,
+  MovimientoStock,
+  NuevoPedido,
+  Pedido,
+} from "@/core/pedidos/tipos";
 
 type Transaccion = Prisma.TransactionClient;
 type FilaPedido = Prisma.PedidoGetPayload<{ include: { items: true } }>;
+type FilaEvento = Prisma.EventoPedidoGetPayload<object>;
+
+/** Guarda el evento del historial dentro de la transacción del cambio. */
+async function registrar(
+  tx: Transaccion,
+  pedidoId: string,
+  de: EstadoPedido | null,
+  a: EstadoPedido,
+  r: Registro,
+) {
+  await tx.eventoPedido.create({
+    data: {
+      pedidoId,
+      de,
+      a,
+      actorTipo: r.actor.tipo,
+      actorUsuarioId: r.actor.tipo === "admin" ? r.actor.usuarioId : null,
+      actorEmail: r.actor.tipo === "admin" ? r.actor.email : null,
+      detalle: r.detalle ?? null,
+      comprobanteRuta: r.comprobanteRuta ?? null,
+      creadoEn: r.en,
+    },
+  });
+}
+
+function aActor(fila: FilaEvento): Actor {
+  if (fila.actorTipo === "admin") {
+    return { tipo: "admin", usuarioId: fila.actorUsuarioId ?? "", email: fila.actorEmail ?? "" };
+  }
+  return { tipo: fila.actorTipo };
+}
+
+export function aEvento(fila: FilaEvento): EventoPedido {
+  return {
+    id: fila.id,
+    de: fila.de,
+    a: fila.a,
+    actor: aActor(fila),
+    detalle: fila.detalle,
+    comprobanteRuta: fila.comprobanteRuta,
+    en: fila.creadoEn,
+  };
+}
 
 /** Corta la transacción (y la deshace) cuando no alcanza el stock. */
 class SinStock extends Error {
@@ -52,7 +107,7 @@ async function devolver(tx: Transaccion, movimientos: readonly MovimientoStock[]
   }
 }
 
-function aPedido(fila: FilaPedido): Pedido {
+export function aPedido(fila: FilaPedido): Pedido {
   return {
     id: fila.id,
     numero: fila.numero,
@@ -94,6 +149,9 @@ function aPedido(fila: FilaPedido): Pedido {
     numeroSeguimiento: fila.numeroSeguimiento,
     requiereRevision: fila.requiereRevision,
     motivoCancelacion: fila.motivoCancelacion,
+    causaCancelacion: fila.causaCancelacion,
+    motivoRechazo: fila.motivoRechazo,
+    rechazosComprobante: fila.rechazosComprobante,
     pagadoEn: fila.pagadoEn,
     despachadoEn: fila.despachadoEn,
     entregadoEn: fila.entregadoEn,
@@ -142,10 +200,14 @@ async function enTransaccion(
 export class RepositorioPedidosPrisma implements RepositorioPedidos {
   constructor(private readonly db: PrismaClient) {}
 
-  crear(pedido: NuevoPedido, aReservar: MovimientoStock[]): Promise<ResultadoGuardado> {
+  crear(
+    pedido: NuevoPedido,
+    aReservar: MovimientoStock[],
+    registro?: Registro,
+  ): Promise<ResultadoGuardado> {
     return enTransaccion(this.db, async (tx) => {
       await reservar(tx, aReservar);
-      return tx.pedido.create({
+      const fila = await tx.pedido.create({
         data: {
           usuarioId: pedido.usuarioId,
           emailComprador: pedido.comprador.email,
@@ -168,6 +230,8 @@ export class RepositorioPedidosPrisma implements RepositorioPedidos {
         },
         include: { items: true },
       });
+      if (registro) await registrar(tx, fila.id, null, fila.estado, registro);
+      return fila;
     });
   }
 
@@ -176,6 +240,7 @@ export class RepositorioPedidosPrisma implements RepositorioPedidos {
     estadoEsperado: EstadoPedido,
     cambios: CambiosPedido,
     stock: { reservar?: MovimientoStock[]; devolver?: MovimientoStock[] } = {},
+    registro?: Registro,
   ): Promise<ResultadoGuardado> {
     return enTransaccion(this.db, async (tx) => {
       // Primero el pedido: el UPDATE condicional bloquea la fila, así dos procesos no aplican
@@ -187,8 +252,19 @@ export class RepositorioPedidosPrisma implements RepositorioPedidos {
       if (count === 0) throw new Conflicto();
       if (stock.reservar?.length) await reservar(tx, stock.reservar);
       if (stock.devolver?.length) await devolver(tx, stock.devolver);
+      if (registro) {
+        await registrar(tx, id, estadoEsperado, cambios.estado ?? estadoEsperado, registro);
+      }
       return tx.pedido.findUniqueOrThrow({ where: { id }, include: { items: true } });
     });
+  }
+
+  async historial(pedidoId: string): Promise<EventoPedido[]> {
+    const filas = await this.db.eventoPedido.findMany({
+      where: { pedidoId },
+      orderBy: [{ creadoEn: "asc" }, { id: "asc" }],
+    });
+    return filas.map(aEvento);
   }
 
   async obtenerPorId(id: string): Promise<Pedido | null> {

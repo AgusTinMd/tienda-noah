@@ -1,12 +1,14 @@
 import type { Formato } from "../catalogo/tipos";
 import type { Centavos } from "../compartido/dinero";
 import type { DatosBancarios } from "../pagos/puertos";
-import type { MedioPago } from "../pedidos/tipos";
+import type { CausaCancelacion, MedioPago } from "../pedidos/tipos";
 
 /** Emails al comprador sobre su pedido. Cada uno sale como mucho una vez por pedido. */
 export type TipoEmailPedido =
   | "pedido_recibido"
   | "comprobante_recibido"
+  /** Noah rechazó el comprobante: el comprador puede subir otro dentro del plazo. */
+  | "pago_no_confirmado"
   | "recordatorio_transferencia"
   | "pago_confirmado"
   | "pedido_cancelado"
@@ -50,6 +52,13 @@ export interface DatosEmailPedido {
   tieneFisicos: boolean;
   /** Número de seguimiento del envío, cuando se despacha. */
   numeroSeguimiento: string | null;
+  /**
+   * Por qué se canceló, solo en un pedido cancelado. `motivo` es el texto que escribió Noah al
+   * cancelar desde el panel; null si venció la reserva.
+   */
+  cancelacion: { causa: CausaCancelacion; motivo: string | null } | null;
+  /** Por qué Noah rechazó el comprobante: solo en el email "pago_no_confirmado". */
+  motivoRechazo: string | null;
 }
 
 export interface ContenidoEmail {
@@ -66,9 +75,18 @@ export type PlantillasEmailPedido = Record<
 >;
 
 /** Un email de la cola, reclamado para mandarse. */
-export interface EmailEnCola {
-  id: string;
+/**
+ * Qué email es: pedido, tipo y ronda. La ronda separa los emails que se pueden repetir en un
+ * mismo pedido: cada comprobante rechazado abre una ronda nueva de "comprobante recibido" y
+ * "pago no confirmado" (ver `rondaDelEmail`). El resto va siempre en la ronda 0.
+ */
+export interface ClaveEmail {
   pedidoId: string;
   tipo: TipoEmailPedido;
+  ronda: number;
+}
+
+export interface EmailEnCola extends ClaveEmail {
+  id: string;
   intentos: number;
 }

@@ -1,5 +1,14 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { crearPedido, vencerReservas, type DependenciasPedidos } from "@/core/pedidos/casos-de-uso";
+import {
+  confirmarTransferencia,
+  crearPedido,
+  marcarPagoRevisado,
+  rechazarTransferencia,
+  subirComprobante,
+  vencerReservas,
+  type DependenciasPedidos,
+} from "@/core/pedidos/casos-de-uso";
+import { crearDependencias } from "../dependencias";
 import type { NuevoPedido } from "@/core/pedidos/tipos";
 import { clienteDePruebas, vaciarEsquemaDePruebas } from "./pruebas/base-de-pruebas";
 import { ConfiguracionCatalogoPrisma, RepositorioCatalogoPrisma } from "./repositorio-catalogo";
@@ -319,5 +328,187 @@ describe("casos de uso de core sobre Prisma", () => {
     ahora = new Date(ahora.getTime() + 31 * 60 * 1000);
     expect(await vencerReservas(deps)).toEqual({ cancelados: 1 });
     expect(await stockDe(sticker)).toBe(5);
+  });
+});
+
+describe("historial", () => {
+  const EN = new Date("2026-12-10T15:00:00Z");
+  const despues = (min: number) => new Date(EN.getTime() + min * 60_000);
+
+  it("guarda la creación y cada cambio de estado con su autor, en la misma transacción", async () => {
+    const noah = await db.user.create({ data: { email: "noah@example.com", name: "Noah" } });
+    const admin = { tipo: "admin" as const, usuarioId: noah.id, email: "noah@example.com" };
+    const r = await repositorio.crear(nuevoPedido([item(sticker, 1)]), [], {
+      actor: { tipo: "comprador" },
+      en: EN,
+    });
+    if (!r.ok) throw new Error("no se creó");
+    const id = r.pedido.id;
+    await repositorio.actualizar(id, "pendiente_pago", { estado: "cancelado" }, undefined, {
+      actor: admin,
+      en: despues(5),
+      detalle: "Duplicado",
+    });
+    expect(await repositorio.historial(id)).toMatchObject([
+      {
+        de: null,
+        a: "pendiente_pago",
+        actor: { tipo: "comprador" },
+        detalle: null,
+        comprobanteRuta: null,
+        en: EN,
+      },
+      {
+        de: "pendiente_pago",
+        a: "cancelado",
+        actor: admin,
+        detalle: "Duplicado",
+        comprobanteRuta: null,
+        en: despues(5),
+      },
+    ]);
+
+    // Si se borra la cuenta de Noah, el evento queda con su email.
+    await db.user.delete({ where: { id: noah.id } });
+    expect((await repositorio.historial(id))[1].actor).toEqual({
+      tipo: "admin",
+      usuarioId: "",
+      email: "noah@example.com",
+    });
+  });
+
+  it("un conflicto o un cambio deshecho por falta de stock no dejan evento", async () => {
+    const r = await repositorio.crear(nuevoPedido([item(pin, 1)]), [
+      { productoId: pin, cantidad: 1 },
+    ]);
+    if (!r.ok) throw new Error("no se creó");
+    const id = r.pedido.id;
+    const registro = { actor: { tipo: "sistema" as const }, en: EN };
+    await repositorio.actualizar(id, "en_revision", { estado: "pagado" }, undefined, registro);
+    await repositorio.actualizar(
+      id,
+      "pendiente_pago",
+      { estado: "pagado" },
+      { reservar: [{ productoId: pin, cantidad: 5 }] },
+      registro,
+    );
+    expect(await repositorio.historial(id)).toEqual([]);
+    expect((await repositorio.obtenerPorId(id))?.estado).toBe("pendiente_pago");
+  });
+
+  it("guarda y lee la causa de la cancelación", async () => {
+    const r = await repositorio.crear(nuevoPedido([item(sticker, 1)]), []);
+    if (!r.ok) throw new Error("no se creó");
+    const c = await repositorio.actualizar(r.pedido.id, "pendiente_pago", {
+      estado: "cancelado",
+      causaCancelacion: "panel",
+      motivoCancelacion: "No llegó",
+    });
+    expect(c.ok && c.pedido.causaCancelacion).toBe("panel");
+  });
+});
+
+describe("panel: confirmar y rechazar sobre Prisma", () => {
+  const NOAH = { tipo: "admin" as const, usuarioId: "u-noah", email: "noah@example.com" };
+  beforeEach(async () => {
+    await db.user.create({ data: { id: "u-noah", email: "noah@example.com", rol: "admin" } });
+  });
+
+  async function enRevision(deps: DependenciasPedidos) {
+    const r = await crearPedido(deps, {
+      usuarioId: null,
+      comprador: { email: "ana@example.com", nombre: "Ana", telefono: null },
+      direccion: {
+        calle: "San Martín 100",
+        ciudad: "San Miguel de Tucumán",
+        provincia: "Tucumán",
+        codigoPostal: "4000",
+      },
+      items: [
+        { productoId: sticker, formato: "fisico", cantidad: 2 },
+        { productoId: sticker, formato: "digital", cantidad: 1 },
+      ],
+      medioPago: "transferencia",
+    });
+    if (!r.ok) throw new Error(r.error);
+    const c = await subirComprobante(deps, r.pedido.tokenSeguimiento, {
+      ruta: "comprobantes/x.pdf",
+      tipoMime: "application/pdf",
+      tamanioBytes: 100,
+    });
+    if (!c.ok) throw new Error(c.error);
+    return c.pedido;
+  }
+
+  const dependencias = () =>
+    crearDependencias(db, { enviador: { enviar: async () => ({ ok: true }) } }).pedidos;
+
+  it("rechazar vuelve a pendiente con el stock reservado, guarda el comprobante y avisa", async () => {
+    const deps = dependencias();
+    const pedido = await enRevision(deps);
+    expect(await stockDe(sticker)).toBe(3);
+    const r = await rechazarTransferencia(deps, pedido.id, "El monto no coincide", NOAH);
+    expect(r.ok && r.pedido).toMatchObject({
+      estado: "pendiente_pago",
+      comprobanteRuta: null,
+      motivoRechazo: "El monto no coincide",
+      rechazosComprobante: 1,
+    });
+    expect(await stockDe(sticker)).toBe(3);
+    expect((await repositorio.historial(pedido.id)).at(-1)).toMatchObject({
+      de: "en_revision",
+      a: "pendiente_pago",
+      actor: NOAH,
+      detalle: "El monto no coincide",
+      comprobanteRuta: "comprobantes/x.pdf",
+    });
+
+    // Sube otro comprobante: es otra ronda, así que el email de comprobante sale de nuevo.
+    const otro = await subirComprobante(deps, pedido.tokenSeguimiento, {
+      ruta: "comprobantes/y.pdf",
+      tipoMime: "application/pdf",
+      tamanioBytes: 100,
+    });
+    expect(otro.ok && otro.pedido.estado).toBe("en_revision");
+    const emails = await db.emailPedido.findMany({
+      where: { pedidoId: pedido.id },
+      orderBy: [{ tipo: "asc" }, { ronda: "asc" }],
+    });
+    expect(emails.map((e) => [e.tipo, e.ronda])).toEqual([
+      ["pedido_recibido", 0],
+      ["comprobante_recibido", 0],
+      ["comprobante_recibido", 1],
+      ["pago_no_confirmado", 1],
+    ]);
+  });
+
+  it("marcar un pago revisado deja el evento sin cambio de estado y saca la marca", async () => {
+    const deps = dependencias();
+    const pedido = await enRevision(deps);
+    await db.pedido.update({ where: { id: pedido.id }, data: { requiereRevision: true } });
+    const r = await marcarPagoRevisado(deps, pedido.id, "Resuelto por MP", NOAH);
+    expect(r.ok && r.pedido.requiereRevision).toBe(false);
+    expect((await repositorio.historial(pedido.id)).at(-1)).toMatchObject({
+      de: "en_revision",
+      a: "en_revision",
+      actor: NOAH,
+      detalle: "Resuelto por MP",
+    });
+  });
+
+  it("confirmar pasa a pagado, registra las descargas y encola el email de pago", async () => {
+    const deps = dependencias();
+    const pedido = await enRevision(deps);
+    const r = await confirmarTransferencia(deps, pedido.id, NOAH);
+    expect(r.ok && r.pedido.estado).toBe("pagado");
+    expect(await db.descarga.count({ where: { pedidoId: pedido.id } })).toBe(1);
+    expect(
+      await db.emailPedido.count({ where: { pedidoId: pedido.id, tipo: "pago_confirmado" } }),
+    ).toBe(1);
+    expect((await repositorio.historial(pedido.id)).at(-1)).toMatchObject({
+      de: "en_revision",
+      a: "pagado",
+      actor: NOAH,
+    });
   });
 });

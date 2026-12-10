@@ -133,7 +133,7 @@ describe("ejecutarTarea", () => {
 
   it("'emails' reintenta los emails pendientes", async () => {
     const p = await pedido("transferencia");
-    await cola.encolar(p.id, "pedido_recibido", ahora);
+    await cola.encolar({ pedidoId: p.id, tipo: "pedido_recibido", ronda: 0 }, ahora);
     expect(await ejecutarTarea("emails", deps)).toEqual({
       emails: { enviados: 1, fallidos: 0, descartados: 0 },
     });

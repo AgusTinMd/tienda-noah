@@ -1,5 +1,6 @@
 import type { ColaEmails, EnviadorEmails } from "../puertos";
 import type {
+  ClaveEmail,
   EmailSaliente,
   PlantillasEmailPedido,
   ResultadoEnvio,
@@ -12,6 +13,7 @@ export interface RegistroEmail {
   id: string;
   pedidoId: string;
   tipo: TipoEmailPedido;
+  ronda: number;
   estado: EstadoEmail;
   intentos: number;
   reclamadoEn: Date | null;
@@ -19,20 +21,23 @@ export interface RegistroEmail {
   creadoEn: Date;
 }
 
-/** Doble de prueba con las mismas garantías que el puerto (reclamo atómico, un registro por tipo). */
+/** Doble de prueba con las mismas garantías que el puerto (reclamo atómico, un registro por tipo y ronda). */
 export class ColaEmailsEnMemoria implements ColaEmails {
   registros: RegistroEmail[] = [];
 
-  de(pedidoId: string, tipo: TipoEmailPedido) {
-    return this.registros.find((r) => r.pedidoId === pedidoId && r.tipo === tipo);
+  de(pedidoId: string, tipo: TipoEmailPedido, ronda = 0) {
+    return this.registros.find(
+      (r) => r.pedidoId === pedidoId && r.tipo === tipo && r.ronda === ronda,
+    );
   }
 
-  async encolar(pedidoId: string, tipo: TipoEmailPedido, ahora: Date) {
-    if (this.de(pedidoId, tipo)) return;
+  async encolar({ pedidoId, tipo, ronda }: ClaveEmail, ahora: Date) {
+    if (this.de(pedidoId, tipo, ronda)) return;
     this.registros.push({
       id: `e${this.registros.length + 1}`,
       pedidoId,
       tipo,
+      ronda,
       estado: "pendiente",
       intentos: 0,
       reclamadoEn: null,
@@ -41,12 +46,12 @@ export class ColaEmailsEnMemoria implements ColaEmails {
     });
   }
 
-  async reclamar(pedidoId: string, tipo: TipoEmailPedido, ahora: Date, liberarAntesDe: Date) {
-    const r = this.de(pedidoId, tipo);
+  async reclamar({ pedidoId, tipo, ronda }: ClaveEmail, ahora: Date, liberarAntesDe: Date) {
+    const r = this.de(pedidoId, tipo, ronda);
     if (!r || r.estado !== "pendiente") return null;
     if (r.reclamadoEn && r.reclamadoEn >= liberarAntesDe) return null;
     r.reclamadoEn = ahora;
-    return { id: r.id, pedidoId, tipo, intentos: r.intentos };
+    return { id: r.id, pedidoId, tipo, ronda, intentos: r.intentos };
   }
 
   private por(id: string) {
@@ -76,7 +81,7 @@ export class ColaEmailsEnMemoria implements ColaEmails {
       .filter((r) => r.estado === "pendiente" && (!r.reclamadoEn || r.reclamadoEn < liberarAntesDe))
       .sort((a, b) => a.creadoEn.getTime() - b.creadoEn.getTime())
       .slice(0, limite)
-      .map((r) => ({ pedidoId: r.pedidoId, tipo: r.tipo }));
+      .map((r) => ({ pedidoId: r.pedidoId, tipo: r.tipo, ronda: r.ronda }));
   }
 }
 

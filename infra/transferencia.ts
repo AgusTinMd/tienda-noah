@@ -42,5 +42,6 @@ export const transferencia = {
   confirmarComprobante: (token: string, ruta: string) =>
     confirmarComprobante(dependenciasTransferencia(), token, ruta),
   /** Link firmado de 5 minutos para ver el comprobante. Solo para el panel (admin). */
-  linkComprobante: (pedidoId: string) => linkComprobante(dependenciasTransferencia(), pedidoId),
+  linkComprobante: (pedidoId: string, comprobanteId?: string) =>
+    linkComprobante(dependenciasTransferencia(), pedidoId, comprobanteId),
 };

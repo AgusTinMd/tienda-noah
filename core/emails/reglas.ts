@@ -18,6 +18,12 @@ export const EMAILS = {
  */
 export function emailCorresponde(tipo: TipoEmailPedido, pedido: Pedido): boolean {
   switch (tipo) {
+    case "pago_no_confirmado":
+      return (
+        pedido.estado === "pendiente_pago" &&
+        pedido.medioPago === "transferencia" &&
+        pedido.rechazosComprobante > 0
+      );
     case "pedido_recibido":
       return pedido.estado === "pendiente_pago";
     case "recordatorio_transferencia":
@@ -34,4 +40,14 @@ export function emailCorresponde(tipo: TipoEmailPedido, pedido: Pedido): boolean
         pedido.numeroSeguimiento !== null
       );
   }
+}
+
+/**
+ * Ronda del email para el pedido tal como está: los de comprobante se repiten una vez por cada
+ * comprobante rechazado; el resto sale una sola vez (ronda 0).
+ */
+export function rondaDelEmail(tipo: TipoEmailPedido, pedido: Pedido): number {
+  return tipo === "comprobante_recibido" || tipo === "pago_no_confirmado"
+    ? pedido.rechazosComprobante
+    : 0;
 }

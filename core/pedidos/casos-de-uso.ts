@@ -10,16 +10,21 @@ import type { CotizadorEnvio } from "../envios/puertos";
 import type { TipoEmailPedido } from "../emails/tipos";
 import type { Reloj } from "../puertos/reloj";
 import { estaPago, puedeTransicionar } from "./estados";
-import type { CambiosPedido, GeneradorTokens, RepositorioPedidos } from "./puertos";
+import type { CambiosPedido, GeneradorTokens, Registro, RepositorioPedidos } from "./puertos";
 import { COMPROBANTE, PLAZOS } from "./reglas";
-import type {
-  Comprador,
-  Direccion,
-  EstadoPedido,
-  MedioPago,
-  MovimientoStock,
-  NuevoPedido,
-  Pedido,
+import {
+  COMPRADOR,
+  MERCADO_PAGO,
+  SISTEMA,
+  type Actor,
+  type CausaCancelacion,
+  type Comprador,
+  type Direccion,
+  type EstadoPedido,
+  type MedioPago,
+  type MovimientoStock,
+  type NuevoPedido,
+  type Pedido,
 } from "./tipos";
 
 export interface DependenciasPedidos {
@@ -46,7 +51,9 @@ export type ErrorPedido =
   | "conflicto"
   | "vencido"
   | "comprobante_invalido"
-  | "falta_seguimiento";
+  | "falta_seguimiento"
+  /** Rechazar o cancelar desde el panel pide un motivo. */
+  | "falta_motivo";
 
 export type ResultadoPedido =
   { ok: true; pedido: Pedido; sinCambios?: boolean } | { ok: false; error: ErrorPedido };
@@ -99,15 +106,23 @@ async function despuesDePagar(
   return r;
 }
 
+/** Evento del historial: quién hizo el cambio, cuándo y con qué detalle. */
+const registro = (
+  deps: DependenciasPedidos,
+  actor: Actor,
+  detalle: string | null = null,
+): Registro => ({ actor, en: deps.reloj.ahora(), detalle });
+
 async function transicionar(
   deps: DependenciasPedidos,
   pedido: Pedido,
   hacia: EstadoPedido,
   cambios: CambiosPedido,
+  quien: Registro,
   stock?: { reservar?: MovimientoStock[]; devolver?: MovimientoStock[] },
 ): Promise<ResultadoPedido> {
   if (!puedeTransicionar(pedido.estado, hacia)) return { ok: false, error: "transicion_invalida" };
-  const r = await deps.repositorio.actualizar(pedido.id, pedido.estado, cambios, stock);
+  const r = await deps.repositorio.actualizar(pedido.id, pedido.estado, cambios, stock, quien);
   return r.ok ? { ok: true, pedido: r.pedido } : { ok: false, error: "conflicto" };
 }
 
@@ -120,9 +135,15 @@ async function conPedido(
   return pedido ? accion(pedido) : { ok: false, error: "no_existe" };
 }
 
-function cancelacion(pedido: Pedido, ahora: Date, motivo: string) {
+function cancelacion(pedido: Pedido, ahora: Date, causa: CausaCancelacion, motivo: string) {
   return {
-    cambios: { estado: "cancelado", canceladoEn: ahora, motivoCancelacion: motivo, venceEn: null },
+    cambios: {
+      estado: "cancelado",
+      canceladoEn: ahora,
+      motivoCancelacion: motivo,
+      causaCancelacion: causa,
+      venceEn: null,
+    },
     stock: { devolver: stockFisico(pedido) },
   } as const;
 }
@@ -217,7 +238,7 @@ export async function crearPedido(
     creadoEn: ahora,
   };
 
-  const r = await deps.repositorio.crear(nuevo, stockFisico(nuevo));
+  const r = await deps.repositorio.crear(nuevo, stockFisico(nuevo), registro(deps, COMPRADOR));
   if (r.ok) {
     await avisar(deps, r.pedido, "pedido_recibido");
     return { ok: true, pedido: r.pedido };
@@ -242,20 +263,26 @@ export async function registrarPagoAprobado(
   const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.medioPago !== "mercadopago") return { ok: false, error: "transicion_invalida" };
     if (estaPago(pedido.estado)) return { ok: true, pedido, sinCambios: true };
-    if (pedido.estado === "cancelado" && pedido.requiereRevision) {
+    // Pago tardío sin stock: ya se marcó (o Noah ya lo revisó). El mismo pago repetido no cambia nada.
+    if (
+      pedido.estado === "cancelado" &&
+      (pedido.requiereRevision || pedido.mercadoPagoPago === pagoId)
+    ) {
       return { ok: true, pedido, sinCambios: true };
     }
 
     const ahora = deps.reloj.ahora();
     const cambios: CambiosPedido = { ...cambiosAlPagar(pedido, ahora), mercadoPagoPago: pagoId };
 
-    if (pedido.estado !== "cancelado") return transicionar(deps, pedido, "pagado", cambios);
+    const quien = registro(deps, MERCADO_PAGO);
+    if (pedido.estado !== "cancelado") return transicionar(deps, pedido, "pagado", cambios, quien);
 
     const reactivado = await deps.repositorio.actualizar(
       pedido.id,
       "cancelado",
-      { ...cambios, canceladoEn: null, motivoCancelacion: null },
+      { ...cambios, canceladoEn: null, motivoCancelacion: null, causaCancelacion: null },
       { reservar: stockFisico(pedido) },
+      quien,
     );
     if (reactivado.ok) return { ok: true, pedido: reactivado.pedido };
     if (reactivado.motivo === "conflicto") return { ok: false, error: "conflicto" };
@@ -301,50 +328,106 @@ export async function subirComprobante(
   if (!comprobanteValido(comprobante)) return { ok: false, error: "comprobante_invalido" };
   const ahora = deps.reloj.ahora();
   if (pedido.venceEn && pedido.venceEn < ahora) return { ok: false, error: "vencido" };
-  const r = await transicionar(deps, pedido, "en_revision", {
-    estado: "en_revision",
-    comprobanteRuta: comprobante.ruta,
-    comprobanteSubidoEn: ahora,
-    venceEn: null,
-  });
+  const r = await transicionar(
+    deps,
+    pedido,
+    "en_revision",
+    {
+      estado: "en_revision",
+      comprobanteRuta: comprobante.ruta,
+      comprobanteSubidoEn: ahora,
+      venceEn: null,
+    },
+    registro(deps, COMPRADOR),
+  );
   return avisarSiCambio(deps, r, "comprobante_recibido");
 }
 
+/** Noah confirma que llegó la transferencia: pasa a pagado, como un pago de Mercado Pago. */
 export async function confirmarTransferencia(
   deps: DependenciasPedidos,
   pedidoId: string,
+  actor: Actor,
 ): Promise<ResultadoPedido> {
   const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.estado !== "en_revision") return { ok: false, error: "transicion_invalida" };
-    return transicionar(deps, pedido, "pagado", cambiosAlPagar(pedido, deps.reloj.ahora()));
+    const cambios = cambiosAlPagar(pedido, deps.reloj.ahora());
+    return transicionar(deps, pedido, "pagado", cambios, registro(deps, actor));
   });
   return despuesDePagar(deps, r);
 }
 
+/** Cancela con un motivo, devuelve el stock físico y avisa al comprador. */
+async function cancelarConMotivo(
+  deps: DependenciasPedidos,
+  pedido: Pedido,
+  causa: CausaCancelacion,
+  motivo: string,
+  actor: Actor,
+): Promise<ResultadoPedido> {
+  const texto = motivo.trim();
+  if (!texto) return { ok: false, error: "falta_motivo" };
+  const { cambios, stock } = cancelacion(pedido, deps.reloj.ahora(), causa, texto);
+  const r = await transicionar(
+    deps,
+    pedido,
+    "cancelado",
+    cambios,
+    registro(deps, actor, texto),
+    stock,
+  );
+  return avisarSiCambio(deps, r, "pedido_cancelado");
+}
+
+/**
+ * Noah rechaza el comprobante (con un motivo, que le llega al comprador por email). El pedido
+ * vuelve a pendiente de pago con el vencimiento original de 48 h desde la compra, sin
+ * extenderlo: el stock sigue reservado y el comprador puede subir otro comprobante. Si no
+ * paga a tiempo, el cron lo cancela como a cualquier reserva vencida. El comprobante rechazado
+ * queda guardado en el historial.
+ */
 export async function rechazarTransferencia(
   deps: DependenciasPedidos,
   pedidoId: string,
   motivo: string,
+  actor: Actor,
 ): Promise<ResultadoPedido> {
-  return conPedido(deps, pedidoId, async (pedido) => {
+  const texto = motivo.trim();
+  if (!texto) return { ok: false, error: "falta_motivo" };
+  const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.estado !== "en_revision") return { ok: false, error: "transicion_invalida" };
-    const { cambios, stock } = cancelacion(pedido, deps.reloj.ahora(), motivo);
-    return transicionar(deps, pedido, "cancelado", cambios, stock);
+    return transicionar(
+      deps,
+      pedido,
+      "pendiente_pago",
+      {
+        estado: "pendiente_pago",
+        venceEn: new Date(pedido.creadoEn.getTime() + PLAZOS.reservaTransferenciaMs),
+        comprobanteRuta: null,
+        comprobanteSubidoEn: null,
+        motivoRechazo: texto,
+        rechazosComprobante: pedido.rechazosComprobante + 1,
+      },
+      { ...registro(deps, actor, texto), comprobanteRuta: pedido.comprobanteRuta },
+    );
   });
+  return avisarSiCambio(deps, r, "pago_no_confirmado");
 }
 
 // ─────────────────────────────── Panel ───────────────────────────────
 
-/** Cancelación a mano de un pedido que todavía no se pagó. Devuelve el stock. */
+/** Cancelación a mano de un pedido que todavía no se pagó. Devuelve el stock y avisa. */
 export async function cancelarPedido(
   deps: DependenciasPedidos,
   pedidoId: string,
   motivo: string,
+  actor: Actor,
 ): Promise<ResultadoPedido> {
   return conPedido(deps, pedidoId, async (pedido) => {
-    if (pedido.estado === "cancelado") return { ok: false, error: "transicion_invalida" };
-    const { cambios, stock } = cancelacion(pedido, deps.reloj.ahora(), motivo);
-    return transicionar(deps, pedido, "cancelado", cambios, stock);
+    if (!puedeTransicionar(pedido.estado, "cancelado")) {
+      return { ok: false, error: "transicion_invalida" };
+    }
+    return cancelarConMotivo(deps, pedido, "panel", motivo, actor);
   });
 }
 
@@ -352,15 +435,18 @@ export async function despacharPedido(
   deps: DependenciasPedidos,
   pedidoId: string,
   numeroSeguimiento: string,
+  actor: Actor,
 ): Promise<ResultadoPedido> {
   const seguimiento = numeroSeguimiento.trim();
   if (!seguimiento) return { ok: false, error: "falta_seguimiento" };
   const r = await conPedido(deps, pedidoId, async (pedido) =>
-    transicionar(deps, pedido, "despachado", {
-      estado: "despachado",
-      numeroSeguimiento: seguimiento,
-      despachadoEn: deps.reloj.ahora(),
-    }),
+    transicionar(
+      deps,
+      pedido,
+      "despachado",
+      { estado: "despachado", numeroSeguimiento: seguimiento, despachadoEn: deps.reloj.ahora() },
+      registro(deps, actor, seguimiento),
+    ),
   );
   return avisarSiCambio(deps, r, "pedido_despachado");
 }
@@ -368,13 +454,42 @@ export async function despacharPedido(
 export async function marcarEntregado(
   deps: DependenciasPedidos,
   pedidoId: string,
+  actor: Actor,
 ): Promise<ResultadoPedido> {
   return conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.estado !== "despachado") return { ok: false, error: "transicion_invalida" };
-    return transicionar(deps, pedido, "entregado", {
-      estado: "entregado",
-      entregadoEn: deps.reloj.ahora(),
-    });
+    return transicionar(
+      deps,
+      pedido,
+      "entregado",
+      { estado: "entregado", entregadoEn: deps.reloj.ahora() },
+      registro(deps, actor),
+    );
+  });
+}
+
+/**
+ * Noah ya resolvió un pago de Mercado Pago marcado para revisar (monto distinto, o pago tardío
+ * sobre un pedido cancelado sin stock): le saca la marca. No cambia el estado; queda un evento
+ * en el historial con la nota (opcional). Si el mismo pago vuelve a notificarse, no se marca de
+ * nuevo (ver `registrarPagoAprobado` y `procesarNotificacionPago`).
+ */
+export async function marcarPagoRevisado(
+  deps: DependenciasPedidos,
+  pedidoId: string,
+  nota: string,
+  actor: Actor,
+): Promise<ResultadoPedido> {
+  return conPedido(deps, pedidoId, async (pedido) => {
+    if (!pedido.requiereRevision) return { ok: false, error: "transicion_invalida" };
+    const r = await deps.repositorio.actualizar(
+      pedido.id,
+      pedido.estado,
+      { requiereRevision: false },
+      {},
+      registro(deps, actor, nota.trim() || null),
+    );
+    return r.ok ? { ok: true, pedido: r.pedido } : { ok: false, error: "conflicto" };
   });
 }
 
@@ -385,8 +500,14 @@ export async function vencerReservas(deps: DependenciasPedidos): Promise<{ cance
   const ahora = deps.reloj.ahora();
   let cancelados = 0;
   for (const pedido of await deps.repositorio.listarVencidos(ahora)) {
-    const { cambios, stock } = cancelacion(pedido, ahora, "vencido");
-    const r = await deps.repositorio.actualizar(pedido.id, "pendiente_pago", cambios, stock);
+    const { cambios, stock } = cancelacion(pedido, ahora, "vencimiento", "vencido");
+    const r = await deps.repositorio.actualizar(
+      pedido.id,
+      "pendiente_pago",
+      cambios,
+      stock,
+      registro(deps, SISTEMA, "vencido"),
+    );
     if (r.ok) {
       cancelados += 1;
       await avisar(deps, r.pedido, "pedido_cancelado");
@@ -427,10 +548,13 @@ export async function entregarDespachadosAntiguos(
   const limite = new Date(ahora.getTime() - PLAZOS.entregaAutomaticaMs);
   let entregados = 0;
   for (const pedido of await deps.repositorio.listarDespachadosAntesDe(limite)) {
-    const r = await deps.repositorio.actualizar(pedido.id, "despachado", {
-      estado: "entregado",
-      entregadoEn: ahora,
-    });
+    const r = await deps.repositorio.actualizar(
+      pedido.id,
+      "despachado",
+      { estado: "entregado", entregadoEn: ahora },
+      undefined,
+      registro(deps, SISTEMA),
+    );
     if (r.ok) entregados += 1;
   }
   return { entregados };
