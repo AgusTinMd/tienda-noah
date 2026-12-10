@@ -53,6 +53,7 @@ async function datosDelEmail(
     tieneDigitales: pedido.items.some((i) => i.formato === "digital"),
     tieneFisicos: pedido.items.some((i) => i.formato === "fisico"),
     numeroSeguimiento: pedido.numeroSeguimiento,
+    empresaEnvio: pedido.empresaEnvio,
     cancelacion:
       pedido.estado === "cancelado" && pedido.causaCancelacion
         ? {

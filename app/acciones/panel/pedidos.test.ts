@@ -11,6 +11,7 @@ const panel = vi.hoisted(() => ({
   cancelarPedido: vi.fn(),
   marcarEntregado: vi.fn(),
   marcarPagoRevisado: vi.fn(),
+  despacharPedido: vi.fn(),
 }));
 vi.mock("@/infra/sesion", () => sesion);
 vi.mock("@/infra/panel", () => ({ panelPedidos: panel }));
@@ -18,6 +19,7 @@ vi.mock("@/infra/panel", () => ({ panelPedidos: panel }));
 import {
   cancelarPedido,
   confirmarTransferencia,
+  despacharPedido,
   linkComprobante,
   listarPedidos,
   marcarEntregado,
@@ -50,6 +52,7 @@ describe("acciones del panel de pedidos", () => {
       cancelarPedido("p1", "motivo"),
       marcarEntregado("p1"),
       marcarPagoRevisado("p1", "nota"),
+      despacharPedido("p1", "AND123"),
     ]);
     for (const r of resultados) expect(r).toMatchObject({ ok: false, error: "no_autorizado" });
     for (const f of Object.values(panel)) expect(f).not.toHaveBeenCalled();
@@ -75,6 +78,28 @@ describe("acciones del panel de pedidos", () => {
     panel.linkComprobante.mockResolvedValue({ ok: true, url: "https://firmado" });
     expect(await linkComprobante("p1", "ev3")).toMatchObject({ ok: true, url: "https://firmado" });
     expect(panel.linkComprobante).toHaveBeenCalledWith("p1", "ev3");
+  });
+
+  it("despachar pasa el número y la empresa, recortados", async () => {
+    panel.despacharPedido.mockResolvedValue({ ok: true, pedido: { id: "p1" } });
+    expect(await despacharPedido(" p1 ", "  360002123456789 ")).toEqual({
+      ok: true,
+      pedido: DETALLE,
+    });
+    expect(panel.despacharPedido).toHaveBeenCalledWith("p1", "360002123456789", "", ACTOR);
+    await despacharPedido("p1", "X".repeat(100), " Correo Argentino ");
+    expect(panel.despacharPedido).toHaveBeenLastCalledWith(
+      "p1",
+      "X".repeat(60),
+      "Correo Argentino",
+      ACTOR,
+    );
+    panel.despacharPedido.mockResolvedValue({ ok: false, error: "falta_seguimiento" });
+    expect(await despacharPedido("p1", "")).toMatchObject({
+      ok: false,
+      error: "falta_seguimiento",
+      mensaje: expect.stringContaining("seguimiento"),
+    });
   });
 
   it("traduce los errores de core a códigos del contrato", async () => {

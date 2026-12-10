@@ -92,6 +92,8 @@ export interface DetallePedidoPanel extends FilaPedidoPanel {
   /** Token del link público de seguimiento: /pedido/<token>. */
   token: string;
   numeroSeguimiento: string | null;
+  /** Empresa del envío si se indicó al despachar; null: Andreani. */
+  empresaEnvio: string | null;
   /** Id del pago de Mercado Pago, para buscarlo en su panel. */
   mercadoPagoPago: string | null;
   causaCancelacion: CausaCancelacion | null;
@@ -181,7 +183,7 @@ function acciones(pedido: Pedido): AccionesPedidoPanel {
     confirmarTransferencia: enRevision,
     rechazarTransferencia: enRevision,
     cancelar: puedeTransicionar(pedido.estado, "cancelado"),
-    despachar: pedido.estado === "pagado",
+    despachar: pedido.estado === "pagado" && pedido.items.some((i) => i.formato === "fisico"),
     marcarEntregado: pedido.estado === "despachado",
     marcarPagoRevisado: pedido.requiereRevision,
   };
@@ -211,6 +213,7 @@ export function detalleDelPedidoPanel(
     costoEnvio: pedido.costoEnvio,
     token: pedido.tokenSeguimiento,
     numeroSeguimiento: pedido.numeroSeguimiento,
+    empresaEnvio: pedido.empresaEnvio,
     mercadoPagoPago: pedido.mercadoPagoPago,
     causaCancelacion: pedido.causaCancelacion,
     motivoCancelacion: pedido.motivoCancelacion,

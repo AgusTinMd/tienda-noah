@@ -21,6 +21,7 @@ function datos(cambios: Partial<DatosEmailPedido> = {}): DatosEmailPedido {
     tieneDigitales: true,
     tieneFisicos: true,
     numeroSeguimiento: null,
+    empresaEnvio: null,
     cancelacion: null,
     motivoRechazo: null,
     ...cambios,

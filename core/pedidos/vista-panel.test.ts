@@ -150,6 +150,21 @@ describe("detalleDelPedidoPanel", () => {
       marcarPagoRevisado: false,
     });
     expect(acciones({ estado: "pagado" })).toMatchObject({ cancelar: false, despachar: true });
+    const soloDigital = pedidoDePrueba({
+      estado: "pagado",
+      items: [
+        {
+          productoId: "p",
+          nombreProducto: "Print",
+          formato: "digital",
+          cantidad: 1,
+          precioUnitario: 100,
+        },
+      ],
+    });
+    expect(detalleDelPedidoPanel(soloDigital, [], "NS", AHORA, null).acciones.despachar).toBe(
+      false,
+    );
     expect(acciones({ estado: "despachado" })).toMatchObject({ marcarEntregado: true });
     expect(Object.values(acciones({ estado: "cancelado" })).some(Boolean)).toBe(false);
   });

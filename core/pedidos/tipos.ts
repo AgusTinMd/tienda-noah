@@ -55,6 +55,8 @@ export interface Pedido extends NuevoPedido {
   recordatorioEnviadoEn: Date | null;
   mercadoPagoPago: string | null;
   numeroSeguimiento: string | null;
+  /** Empresa del envío, si Noah la indicó al despachar (null: la de siempre, Andreani). */
+  empresaEnvio: string | null;
   requiereRevision: boolean;
   motivoCancelacion: string | null;
   /** Por qué se canceló: decide el texto del email al comprador. */
