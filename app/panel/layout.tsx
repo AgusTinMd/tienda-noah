@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { cliente } from "@/cliente";
 import { requerirAdmin } from "@/infra/sesion";
 import { BotonSalir } from "../(tienda)/_cuenta/BotonSalir";
-import { MarcoPanel } from "./_piezas/MarcoPanel";
-import { pendientesDe, resumenDePrueba } from "./_prueba/datos";
+import { Contador, MarcoPanel } from "./_piezas/MarcoPanel";
+import { pendientesDe } from "./_piezas/ResumenInicio";
+import { leerResumen } from "./datos";
 import { hrefPanel } from "./navegacion";
 
 export const metadata: Metadata = {
@@ -14,8 +16,14 @@ export const metadata: Metadata = {
 
 /** Sin sesión manda a ingresar; con una cuenta que no es admin responde 404. */
 async function SoloAdmin({ children }: { children: ReactNode }) {
+  await connection();
   await requerirAdmin(hrefPanel);
   return children;
+}
+
+async function Pendientes({ className }: { className: string }) {
+  const resumen = await leerResumen();
+  return resumen ? <Contador cantidad={pendientesDe(resumen)} className={className} /> : null;
 }
 
 function Cargando() {
@@ -26,7 +34,11 @@ export default function LayoutPanel({ children }: LayoutProps<"/panel">) {
   return (
     <MarcoPanel
       nombreTienda={cliente.nombre}
-      pendientes={pendientesDe(resumenDePrueba)}
+      contador={(className) => (
+        <Suspense fallback={null}>
+          <Pendientes className={className} />
+        </Suspense>
+      )}
       salir={<BotonSalir estilo="enlace" />}
     >
       <Suspense fallback={<Cargando />}>

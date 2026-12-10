@@ -10,32 +10,23 @@ import {
 } from "@/componentes/iconos";
 import { Insignia } from "@/componentes/Insignia";
 import { Tarjeta, type TonoTarjeta } from "@/componentes/Tarjeta";
+import type { ResumenPanel } from "@/app/acciones/tipos";
 import { secciones } from "../navegacion";
+import { hrefPedidos } from "../pedidos/filtros";
 
-/** Lo que el inicio del panel necesita saber. Todo viene ya resuelto: acá solo se muestra. */
-export interface ResumenPanel {
-  comprobantesPorRevisar: number;
-  /** Pagos de Mercado Pago que no se dieron por pagados (otro monto, pedido cancelado…). */
-  pagosParaRevisar: Array<{ numero: string; motivo: string; href: string }>;
-  paraDespachar: number;
-  /** Desde cuándo espera el pedido pagado más viejo, en palabras ("el lunes"). */
-  despachoMasViejo: string | null;
-  /** Productos con pocas unidades. `quedan` 0 es agotado. */
-  stockBajo: Array<{ nombre: string; quedan: number; href: string }>;
-  /** Con cuántas unidades o menos un producto cuenta como stock bajo (Configuración). */
-  umbralStockBajo: number;
-  /** Transferencias sin comprobante que vencen pronto. */
-  porVencer: Array<{ numero: string; vence: string; href: string }>;
-}
+export type { ResumenPanel };
 
 export const hayPendientes = (r: ResumenPanel) =>
   r.comprobantesPorRevisar > 0 ||
-  r.pagosParaRevisar.length > 0 ||
+  r.pagosParaRevisar > 0 ||
   r.paraDespachar > 0 ||
-  r.stockBajo.length > 0 ||
-  r.porVencer.length > 0;
+  r.transferenciasPorVencer > 0 ||
+  r.stockBajo.length > 0;
 
-const enPedidos = (filtro: string) => `${secciones.pedidos.href}?estado=${filtro}`;
+/** El número rojo junto a "Pedidos": lo que Noah tiene que revisar. */
+export const pendientesDe = (r: ResumenPanel) => r.comprobantesPorRevisar + r.pagosParaRevisar;
+
+const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
 
 function Aviso({
   icono,
@@ -126,23 +117,31 @@ export function ResumenInicio({
                 titulo="Comprobantes por revisar"
                 cantidad={r.comprobantesPorRevisar}
                 tono="acento-claro"
-                accion={{ texto: "Revisar comprobantes", href: enPedidos("por-revisar") }}
+                accion={{
+                  texto: "Revisar comprobantes",
+                  href: hrefPedidos({ ver: "por-revisar" }),
+                }}
               >
                 Fijate que la plata haya entrado y confirmá el pago.
               </Aviso>
             ) : null}
-            {r.pagosParaRevisar.length > 0 ? (
+            {r.pagosParaRevisar > 0 ? (
               <Aviso
                 icono={<IconoAlerta />}
                 titulo="Mercado Pago para revisar"
-                cantidad={r.pagosParaRevisar.length}
+                cantidad={r.pagosParaRevisar}
                 tono="acento-claro"
-                accion={{ texto: "Ver el pedido", href: r.pagosParaRevisar[0].href }}
+                accion={{
+                  texto: plural(r.pagosParaRevisar, "Ver el pedido", "Ver los pedidos"),
+                  href: hrefPedidos({ ver: "mercado-pago" }),
+                }}
               >
-                {r.pagosParaRevisar[0].numero}: {r.pagosParaRevisar[0].motivo}
-                {r.pagosParaRevisar.length > 1
-                  ? ` Y ${r.pagosParaRevisar.length - 1} más en Pedidos.`
-                  : ""}
+                {plural(
+                  r.pagosParaRevisar,
+                  "Mercado Pago aprobó un pago que no coincide con su pedido.",
+                  "Mercado Pago aprobó pagos que no coinciden con sus pedidos.",
+                )}{" "}
+                No los di por pagados: revisalos.
               </Aviso>
             ) : null}
             {r.paraDespachar > 0 ? (
@@ -151,22 +150,28 @@ export function ResumenInicio({
                 titulo="Pedidos para despachar"
                 cantidad={r.paraDespachar}
                 tono="banda"
-                accion={{ texto: "Ver pedidos", href: enPedidos("para-despachar") }}
+                accion={{ texto: "Ver pedidos", href: hrefPedidos({ ver: "para-despachar" }) }}
               >
-                {r.despachoMasViejo
-                  ? `El más viejo está pagado desde ${r.despachoMasViejo}.`
-                  : "Están pagados y esperan el envío."}
+                {plural(
+                  r.paraDespachar,
+                  "Está pagado y espera el envío.",
+                  "Están pagados y esperan el envío.",
+                )}
               </Aviso>
             ) : null}
-            {r.porVencer.length > 0 ? (
+            {r.transferenciasPorVencer > 0 ? (
               <Aviso
                 icono={<IconoReloj />}
                 titulo="Transferencias por vencer"
-                cantidad={r.porVencer.length}
-                accion={{ texto: "Ver pedido", href: r.porVencer[0].href }}
+                cantidad={r.transferenciasPorVencer}
+                accion={{ texto: "Ver pedidos", href: hrefPedidos({ ver: "esperando-pago" }) }}
               >
-                {r.porVencer[0].numero} vence {r.porVencer[0].vence} y todavía no mandó el
-                comprobante. Si no llega, se cancela solo.
+                {plural(
+                  r.transferenciasPorVencer,
+                  "Vence en las próximas 24 horas y todavía no mandó el comprobante.",
+                  "Vencen en las próximas 24 horas y todavía no mandaron el comprobante.",
+                )}{" "}
+                Si no llega, se cancela solo.
               </Aviso>
             ) : null}
           </ul>
@@ -183,17 +188,15 @@ export function ResumenInicio({
               <ul>
                 {r.stockBajo.map((p) => (
                   <li
-                    key={p.href}
+                    key={p.productoId}
                     className="flex items-center gap-3 border-t-2 border-banda py-2.5"
                   >
-                    <a href={p.href} className="flex-1 font-extrabold no-underline">
-                      {p.nombre}
-                    </a>
-                    {p.quedan === 0 ? (
+                    <span className="flex-1 font-extrabold">{p.nombre}</span>
+                    {p.stock === 0 ? (
                       <Insignia tono="agotado">Agotado</Insignia>
                     ) : (
                       <Insignia tono="acento">
-                        {p.quedan === 1 ? "Queda 1" : `Quedan ${p.quedan}`}
+                        {p.stock === 1 ? "Queda 1" : `Quedan ${p.stock}`}
                       </Insignia>
                     )}
                   </li>

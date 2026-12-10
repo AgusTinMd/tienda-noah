@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import { unir } from "./clases";
 
-export type TonoInsignia = "agotado" | "acento" | "exito" | "neutro";
+export type TonoInsignia = "agotado" | "acento" | "exito" | "neutro" | "banda" | "apagado";
 
 const tonos: Record<TonoInsignia, string> = {
   agotado: "bg-oscuro text-sobre-oscuro",
   acento: "bg-acento text-texto",
   exito: "bg-exito text-texto",
   neutro: "bg-fondo text-texto",
+  banda: "bg-banda text-texto",
+  apagado: "bg-deshabilitado text-sobre-deshabilitado",
 };
 
 /** Etiqueta corta de estado: "Agotado", "Nuevo", "En camino", "También en PNG". */

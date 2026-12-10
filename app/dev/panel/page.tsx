@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { cliente } from "@/cliente";
-import { MarcoPanel } from "@/app/panel/_piezas/MarcoPanel";
-import { ResumenInicio } from "@/app/panel/_piezas/ResumenInicio";
-import { pendientesDe, resumenDePrueba, resumenVacio } from "@/app/panel/_prueba/datos";
+import { Contador, MarcoPanel } from "@/app/panel/_piezas/MarcoPanel";
+import { pendientesDe, ResumenInicio } from "@/app/panel/_piezas/ResumenInicio";
+import { DetallePedido } from "@/app/panel/pedidos/[id]/DetallePedido";
+import { leerVista } from "@/app/panel/pedidos/filtros";
+import { ListaPedidos } from "@/app/panel/pedidos/ListaPedidos";
+import {
+  detallesDePrueba,
+  listaDePrueba,
+  listaVacia,
+  resumenDePrueba,
+  resumenVacio,
+} from "./datos";
 
 // Vista previa del panel con datos de prueba, sin sesión. No está enlazada y no se indexa.
 export const metadata: Metadata = {
@@ -11,22 +20,48 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-async function Vista({ searchParams }: { searchParams: PageProps<"/dev/panel">["searchParams"] }) {
-  const { vacio } = await searchParams;
-  const resumen = vacio !== undefined ? resumenVacio : resumenDePrueba;
+type Parametros = Awaited<PageProps<"/dev/panel">["searchParams"]>;
+
+function Pantalla({ p }: { p: Parametros }) {
+  const pantalla = typeof p.pantalla === "string" ? p.pantalla : "inicio";
+  if (pantalla === "pedidos") {
+    const vista = leerVista(p);
+    return (
+      <ListaPedidos lista={p.vacia !== undefined ? listaVacia : listaDePrueba} vista={vista} />
+    );
+  }
+  const detalle = detallesDePrueba[pantalla];
+  if (detalle) return <DetallePedido pedido={detalle} />;
+  return (
+    <ResumenInicio
+      resumen={p.vacio !== undefined ? resumenVacio : resumenDePrueba}
+      nombre="Noah"
+      fecha="Miércoles 9 de diciembre"
+    />
+  );
+}
+
+async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchParams">) {
+  const p = await searchParams;
+  const pantalla = typeof p.pantalla === "string" ? p.pantalla : "inicio";
   return (
     <MarcoPanel
       nombreTienda={cliente.nombre}
-      pendientes={pendientesDe(resumen)}
+      contador={(className) => (
+        <Contador cantidad={pendientesDe(resumenDePrueba)} className={className} />
+      )}
       salir={<span className="font-extrabold text-texto-suave">Salir</span>}
-      ruta="/panel"
+      ruta={pantalla === "inicio" ? "/panel" : "/panel/pedidos"}
     >
-      <ResumenInicio resumen={resumen} nombre="Noah" fecha="Miércoles 9 de diciembre" />
+      <Pantalla p={p} />
     </MarcoPanel>
   );
 }
 
-/** `?vacio` muestra el inicio sin pendientes. */
+/**
+ * ?pantalla=inicio (con ?vacio), pedidos (con ?vacia, ?ver=, ?q=), revision, camino o
+ * mercado-pago. Las acciones llaman al servidor de verdad: sin sesión de admin muestran el error.
+ */
 export default function VistaPanel({ searchParams }: PageProps<"/dev/panel">) {
   return (
     <Suspense>

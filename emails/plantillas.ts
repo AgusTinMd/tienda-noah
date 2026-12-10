@@ -190,20 +190,34 @@ export const plantillasPedido: PlantillasEmailPedido = {
     });
   },
 
-  // Plantilla simple (sin diseño propio todavía): el comprobante se rechazó y puede subir otro.
+  // El comprobante se rechazó: el motivo que escribió Noah va destacado y el pedido sigue reservado.
   pago_no_confirmado(d) {
     const banco = datosBancarios(d);
+    const motivo = d.motivoRechazo?.trim() || null;
+    const cajaMotivo = motivo
+      ? caja(
+          subtitulo("Lo que nos dijo Noah") +
+            `<p style="margin:0;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.55;color:${COLORES.trazo};white-space:pre-line;overflow-wrap:anywhere">${esc(motivo)}</p>`,
+        )
+      : "";
     return armar(d, `No pudimos confirmar tu pago: pedido ${d.numero}`, {
       titulo: "No pudimos confirmar tu pago",
       resumen: "Revisá el motivo y subí otro comprobante antes de que venza la reserva.",
-      gato: "gris",
-      parrafos: [
-        `Revisamos el comprobante del pedido ${d.numero} y no pudimos confirmar el pago.`,
-        ...(d.motivoRechazo ? [`Motivo: ${d.motivoRechazo}`] : []),
-        `Tu pedido sigue reservado: podés subir otro comprobante desde el link del pedido. Si no llega a tiempo, la reserva se cancela. Si tenés dudas, respondé este email.`,
-      ],
-      extra: banco.html,
-      extraTexto: banco.texto,
+      gato: "negro",
+      parrafos: [`Revisamos el comprobante del pedido ${d.numero} y no pudimos confirmar el pago.`],
+      extra:
+        cajaMotivo +
+        parrafo(
+          "Tu pedido sigue reservado: podés subir otro comprobante desde el link del pedido. Si no llega a tiempo, la reserva se cancela. Si tenés dudas, respondé este email.",
+        ) +
+        banco.html,
+      extraTexto: [
+        motivo ? `Motivo: ${motivo}` : "",
+        "Tu pedido sigue reservado: podés subir otro comprobante desde el link del pedido. Si no llega a tiempo, la reserva se cancela. Si tenés dudas, respondé este email.",
+        banco.texto,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       boton: "Subir otro comprobante",
     });
   },

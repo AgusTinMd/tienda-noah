@@ -30,7 +30,8 @@ const iconos: Record<ClaveSeccion, (p: { tamano?: number }) => ReactNode> = {
   mas: IconoMas,
 };
 
-function Contador({ cantidad, className }: { cantidad: number; className: string }) {
+/** El número rojo de pendientes. */
+export function Contador({ cantidad, className }: { cantidad: number; className: string }) {
   if (cantidad <= 0) return null;
   return (
     <span
@@ -44,8 +45,11 @@ function Contador({ cantidad, className }: { cantidad: number; className: string
 
 interface Props {
   nombreTienda: string;
-  /** Comprobantes y pagos por revisar: el número rojo junto a "Pedidos". */
-  pendientes: number;
+  /**
+   * El número rojo junto a "Pedidos" (comprobantes y pagos por revisar). Es una función porque va
+   * en dos lugares con distinta posición; quien usa el marco decide si lo carga con Suspense.
+   */
+  contador: (className: string) => ReactNode;
   /** El botón de salir (necesita la sesión, así que lo arma quien usa el marco). */
   salir: ReactNode;
   /** Ruta fija, para la vista previa. */
@@ -57,8 +61,9 @@ interface Props {
  * Estructura del panel: menú lateral en la compu y barra de abajo en el celular.
  * Más sobrio que la tienda: sin gatos ni pie, con la misma letra y los mismos colores.
  */
-export function MarcoPanel({ nombreTienda, pendientes, salir, ruta, children }: Props) {
-  const contadorDe = (s: SeccionPanel) => (s.clave === "pedidos" ? pendientes : 0);
+export function MarcoPanel({ nombreTienda, contador, salir, ruta, children }: Props) {
+  const contadorDe = (s: SeccionPanel, className: string) =>
+    s.clave === "pedidos" ? contador(className) : null;
 
   return (
     <div className="flex min-h-screen flex-1">
@@ -88,7 +93,7 @@ export function MarcoPanel({ nombreTienda, pendientes, salir, ruta, children }: 
             >
               <Icono />
               {s.texto}
-              <Contador cantidad={contadorDe(s)} className="ml-auto" />
+              {contadorDe(s, "ml-auto")}
             </EnlacePanel>
           );
         })}
@@ -123,7 +128,7 @@ export function MarcoPanel({ nombreTienda, pendientes, salir, ruta, children }: 
             >
               <Icono />
               {s.texto}
-              <Contador cantidad={contadorDe(s)} className="absolute top-0.5 right-3" />
+              {contadorDe(s, "absolute top-0.5 right-3")}
             </EnlacePanel>
           );
         })}
