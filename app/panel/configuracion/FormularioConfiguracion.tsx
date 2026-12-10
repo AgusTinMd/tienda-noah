@@ -12,12 +12,7 @@ import {
   type ErroresConfiguracion,
   type TextosNumeros,
 } from "./revisar";
-import {
-  CAMPO_DEL_ERROR,
-  type AdminPanel,
-  type Configuracion,
-  type GuardarConfiguracion,
-} from "./tipos";
+import type { AdminPanel, Configuracion, GuardarConfiguracion } from "./tipos";
 
 function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   const id = useId();
@@ -74,10 +69,6 @@ export function FormularioConfiguracion({
     inputMode: "numeric" as const,
     maxLength: 3,
   });
-  const interruptor = (campo: "avisosEmail" | "avisosWhatsapp") => ({
-    activo: c[campo],
-    cambiar: (v: boolean) => setC((x) => ({ ...x, [campo]: v })),
-  });
 
   /** Lleva el foco al primer campo marcado, cuando React ya lo pintó. */
   const enfocarError = () =>
@@ -100,7 +91,7 @@ export function FormularioConfiguracion({
       const r = await guardar(datos).catch(() => null);
       if (!r) return setError("Algo falló de nuestro lado. Probá de nuevo en un rato.");
       if (!r.ok) {
-        const campo = CAMPO_DEL_ERROR[r.error];
+        const campo = "campo" in r && r.campo !== "avisosWhatsapp" ? r.campo : undefined;
         setErrores(campo ? { [campo]: r.mensaje } : {});
         setError(campo ? "Revisá los campos marcados." : r.mensaje);
         enfocarError();
@@ -199,17 +190,18 @@ export function FormularioConfiguracion({
             <p className="text-sm leading-relaxed text-texto-suave">
               Te avisamos cuando entra un pedido o un comprobante.
             </p>
-            <Interruptor etiqueta="Avisos por email" {...interruptor("avisosEmail")} />
-            {c.avisosEmail || c.emailAvisos ? (
-              <Campo
-                etiqueta="Email para avisos"
-                type="email"
-                {...texto("emailAvisos")}
-                autoComplete="email"
-                required={c.avisosEmail}
-              />
-            ) : null}
-            <Interruptor etiqueta="Avisos por WhatsApp" {...interruptor("avisosWhatsapp")} />
+            <Campo
+              etiqueta="Email para avisos"
+              ayuda="Opcional. Si lo cargás, te llega un email con cada pedido."
+              type="email"
+              {...texto("emailAvisos")}
+              autoComplete="email"
+            />
+            <Interruptor
+              etiqueta="Avisos por WhatsApp"
+              activo={c.avisosWhatsapp}
+              cambiar={(v) => setC((x) => ({ ...x, avisosWhatsapp: v }))}
+            />
             {c.avisosWhatsapp || c.telefonoAvisos ? (
               <>
                 <Campo

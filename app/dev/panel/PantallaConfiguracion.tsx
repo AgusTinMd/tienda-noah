@@ -13,7 +13,6 @@ const configuracion: Configuracion = {
   umbralStockBajo: 3,
   diaCorteMailClub: 20,
   emailAvisos: "noah@ejemplo.com",
-  avisosEmail: true,
   telefonoAvisos: "3815550100",
   avisosWhatsapp: false,
 };
@@ -32,6 +31,7 @@ export function ConfiguracionDePrueba() {
           ? {
               ok: false,
               error: "cbu_invalido",
+              campo: "cbu",
               mensaje: "Revisá el CBU o CVU: tiene que tener 22 números y alguno no coincide.",
             }
           : { ok: true, configuracion: { ...configuracion, ...datos } };

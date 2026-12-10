@@ -13,7 +13,6 @@ const base: Configuracion = {
   umbralStockBajo: 3,
   diaCorteMailClub: 20,
   emailAvisos: "noah@ejemplo.com",
-  avisosEmail: true,
   telefonoAvisos: "3815550100",
   avisosWhatsapp: true,
 };
@@ -55,14 +54,15 @@ describe("revisarConfiguracion", () => {
     expect(revisarConfiguracion({ ...base, cbu: "123" }, textos).cbu).toContain("escribiste 3");
   });
 
-  it("un aviso encendido necesita su dato", () => {
+  it("WhatsApp encendido necesita el teléfono; el email es opcional", () => {
     const sinDatos = { ...base, emailAvisos: "", telefonoAvisos: "" };
-    const e = revisarConfiguracion(sinDatos, textos);
-    expect(e.emailAvisos).toBeDefined();
-    expect(e.telefonoAvisos).toBeDefined();
+    expect(revisarConfiguracion(sinDatos, textos)).toEqual({
+      telefonoAvisos: "Escribí tu número para activar los avisos por WhatsApp.",
+    });
+    expect(revisarConfiguracion({ ...sinDatos, avisosWhatsapp: false }, textos)).toEqual({});
     expect(
-      revisarConfiguracion({ ...sinDatos, avisosEmail: false, avisosWhatsapp: false }, textos),
-    ).toEqual({});
+      revisarConfiguracion({ ...base, emailAvisos: "noah@" }, textos).emailAvisos,
+    ).toBeDefined();
   });
 
   it("pide números enteros en su rango", () => {

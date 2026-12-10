@@ -1,8 +1,8 @@
 import { CONFIGURACION } from "@/app/acciones/tipos";
 import { cbuValido } from "@/core/configuracion/reglas";
-import type { CampoConfiguracion, Configuracion } from "./tipos";
+import type { CampoConError, Configuracion } from "./tipos";
 
-export type ErroresConfiguracion = Partial<Record<CampoConfiguracion, string>>;
+export type ErroresConfiguracion = Partial<Record<CampoConError, string>>;
 
 /** Los números se editan como texto: así se puede borrar el campo y escribir de nuevo. */
 export interface TextosNumeros {
@@ -55,8 +55,6 @@ export function revisarConfiguracion(
     e.banco = `El banco puede tener hasta ${CONFIGURACION.maxBanco} letras.`;
   if (c.emailAvisos && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.emailAvisos))
     e.emailAvisos = "Revisá el email: tiene que ser como nombre@ejemplo.com.";
-  else if (c.avisosEmail && !c.emailAvisos)
-    e.emailAvisos = "Escribí el email para activar los avisos por email.";
   if (c.telefonoAvisos && !/^\+?\d{8,15}$/.test(c.telefonoAvisos))
     e.telefonoAvisos = "Escribí tu número con código de área, por ejemplo 381 555-0100.";
   else if (c.avisosWhatsapp && !c.telefonoAvisos)
