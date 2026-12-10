@@ -8,6 +8,9 @@ import { leerVista } from "@/app/panel/pedidos/filtros";
 import { ListaPedidos } from "@/app/panel/pedidos/ListaPedidos";
 import { ListaProductos } from "@/app/panel/productos/ListaProductos";
 import { filtrarProductos, leerVistaProductos } from "@/app/panel/productos/vista";
+import { ListaEdiciones } from "@/app/panel/mail-club/ListaEdiciones";
+import { ahoraDePrueba, diaCorteDePrueba, edicionesDePrueba } from "./mail-club";
+import { EdicionDePrueba } from "./PantallasMailClub";
 import { CategoriasDePrueba, FormularioDePrueba, OrdenDePrueba } from "./PantallasProductos";
 import { categoriasDePrueba, productoDePrueba, productosDePrueba } from "./productos";
 import {
@@ -54,6 +57,24 @@ function Pantalla({ p }: { p: Parametros }) {
       />
     );
   }
+  if (pantalla === "mail-club") {
+    return (
+      <ListaEdiciones
+        ediciones={p.vacia !== undefined ? [] : edicionesDePrueba}
+        ahora={ahoraDePrueba}
+        diaCorte={diaCorteDePrueba}
+      />
+    );
+  }
+  if (pantalla === "edicion" || pantalla === "edicion-nueva") {
+    return (
+      <EdicionDePrueba
+        edicion={pantalla === "edicion" ? edicionesDePrueba[2] : null}
+        ahora={ahoraDePrueba}
+        diaCorte={diaCorteDePrueba}
+      />
+    );
+  }
   if (pantalla === "orden") return <OrdenDePrueba productos={productosDePrueba} />;
   if (pantalla === "categorias") return <CategoriasDePrueba categorias={categoriasDePrueba} />;
   const detalle = detallesDePrueba[pantalla];
@@ -82,9 +103,11 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
           ? "/panel"
           : pantalla === "categorias"
             ? "/panel/categorias"
-            : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
-              ? "/panel/productos"
-              : "/panel/pedidos"
+            : pantalla === "mail-club" || pantalla.startsWith("edicion")
+              ? "/panel/mail-club"
+              : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
+                ? "/panel/productos"
+                : "/panel/pedidos"
       }
     >
       <Pantalla p={p} />
