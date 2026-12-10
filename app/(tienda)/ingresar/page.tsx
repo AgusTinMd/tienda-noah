@@ -6,6 +6,7 @@ import { ingresoConGoogleDisponible } from "@/app/acciones/cuenta";
 import { mensajeErrorIngreso } from "@/app/acciones/mensajes";
 import { BotonGoogle, SeparadorEmail } from "../_cuenta/BotonGoogle";
 import { FormCrearCuenta, FormIngresar } from "../_cuenta/FormCuenta";
+import { destinoSeguro } from "@/componentes/navegacion";
 import { leerSesion } from "../datos";
 import { hrefCuenta } from "../navegacion";
 
@@ -26,7 +27,8 @@ async function Formularios({
     ingresoConGoogleDisponible(),
     searchParams,
   ]);
-  if (usuario) redirect(hrefCuenta);
+  const destino = destinoSeguro(parametros.volver, hrefCuenta);
+  if (usuario) redirect(destino);
   const errorGoogle = mensajeErrorIngreso(
     typeof parametros.error === "string" ? parametros.error : null,
   );
@@ -49,11 +51,11 @@ async function Formularios({
           <p className="mt-1 mb-5">Si ya tenés cuenta en la tienda.</p>
           {google ? (
             <>
-              <BotonGoogle texto="Continuar con Google" destino={hrefCuenta} />
+              <BotonGoogle texto="Continuar con Google" destino={destino} />
               <SeparadorEmail />
             </>
           ) : null}
-          <FormIngresar destino={hrefCuenta} />
+          <FormIngresar destino={destino} />
         </section>
         <section aria-labelledby="titulo-crear" className={`${tarjeta} bg-banda`}>
           <h2 id="titulo-crear" className="text-[1.75rem] md:text-4xl">
@@ -62,11 +64,11 @@ async function Formularios({
           <p className="mt-1 mb-5">Te lleva un minuto.</p>
           {google ? (
             <>
-              <BotonGoogle texto="Crear con Google" destino={hrefCuenta} />
+              <BotonGoogle texto="Crear con Google" destino={destino} />
               <SeparadorEmail />
             </>
           ) : null}
-          <FormCrearCuenta destino={hrefCuenta} />
+          <FormCrearCuenta destino={destino} />
         </section>
       </div>
     </>

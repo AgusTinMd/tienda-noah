@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esRutaActiva } from "./navegacion";
+import { destinoSeguro, esRutaActiva } from "./navegacion";
 
 describe("esRutaActiva", () => {
   it("marca la sección y sus páginas hijas", () => {
@@ -18,5 +18,22 @@ describe("esRutaActiva", () => {
 
   it("ignora la búsqueda y la barra final del enlace", () => {
     expect(esRutaActiva("/tienda", "/tienda/?categoria=prints")).toBe(true);
+  });
+});
+
+describe("destinoSeguro", () => {
+  it("acepta rutas de la tienda", () => {
+    expect(destinoSeguro("/panel", "/cuenta")).toBe("/panel");
+    expect(destinoSeguro("/panel/pedidos?estado=por-revisar", "/cuenta")).toBe(
+      "/panel/pedidos?estado=por-revisar",
+    );
+  });
+
+  it("rechaza otros sitios y valores raros", () => {
+    expect(destinoSeguro("https://otro.com", "/cuenta")).toBe("/cuenta");
+    expect(destinoSeguro("//otro.com", "/cuenta")).toBe("/cuenta");
+    expect(destinoSeguro("/\\otro.com", "/cuenta")).toBe("/cuenta");
+    expect(destinoSeguro(["/panel"], "/cuenta")).toBe("/cuenta");
+    expect(destinoSeguro(undefined, "/cuenta")).toBe("/cuenta");
   });
 });
