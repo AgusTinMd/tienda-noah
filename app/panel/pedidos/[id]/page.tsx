@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { verPedidoPanel } from "@/app/acciones/panel/pedidos";
 import { requerirAdmin } from "@/infra/sesion";
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Pedido" };
 
 async function Detalle({ params }: Pick<PageProps<"/panel/pedidos/[id]">, "params">) {
   const { id } = await params;
+  await connection();
   await requerirAdmin(hrefPedido(id));
   const r = await verPedidoPanel(id);
   if (!r.ok) {

@@ -9,8 +9,8 @@ import { hrefPanel } from "./navegacion";
 const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] || nombre;
 
 async function Inicio() {
-  const admin = await requerirAdmin(hrefPanel);
   await connection();
+  const admin = await requerirAdmin(hrefPanel);
   const resumen = await leerResumen();
   if (!resumen) {
     return (

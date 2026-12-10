@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { cliente } from "@/cliente";
 import { requerirAdmin } from "@/infra/sesion";
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
 
 /** Sin sesión manda a ingresar; con una cuenta que no es admin responde 404. */
 async function SoloAdmin({ children }: { children: ReactNode }) {
+  await connection();
   await requerirAdmin(hrefPanel);
   return children;
 }

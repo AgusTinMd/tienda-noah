@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { listarPedidos } from "@/app/acciones/panel/pedidos";
 import { requerirAdmin } from "@/infra/sesion";
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: "Pedidos" };
 
 async function Lista({ searchParams }: Pick<PageProps<"/panel/pedidos">, "searchParams">) {
   const vista = leerVista(await searchParams);
+  await connection();
   await requerirAdmin(hrefPedidos(vista));
   const r = await listarPedidos(filtroDe(vista));
   if (!r.ok) {
