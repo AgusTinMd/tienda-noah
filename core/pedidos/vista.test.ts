@@ -47,6 +47,7 @@ function pedido(cambios: Partial<Pedido> = {}): Pedido {
     recordatorioEnviadoEn: null,
     mercadoPagoPago: null,
     numeroSeguimiento: null,
+    empresaEnvio: null,
     requiereRevision: false,
     motivoCancelacion: null,
     causaCancelacion: null,
@@ -84,6 +85,7 @@ describe("vistaDelPedido", () => {
         codigoPostal: "4000",
       },
       numeroSeguimiento: null,
+      empresaEnvio: null,
       puedePagarConMercadoPago: true,
       puedeSubirComprobante: false,
       comprobanteSubido: false,
@@ -176,5 +178,20 @@ describe("vistaDelPedido", () => {
       AHORA,
     );
     expect(pago.comprobanteRechazado).toBeNull();
+  });
+});
+
+describe("seguimiento del envío", () => {
+  it("muestra el número y la empresa cuando el pedido está en camino", () => {
+    const v = vistaDelPedido(
+      pedido({ estado: "despachado", numeroSeguimiento: "AND123", empresaEnvio: "Andreani" }),
+      "NS",
+      AHORA,
+    );
+    expect(v).toMatchObject({
+      estadoTexto: "En camino",
+      numeroSeguimiento: "AND123",
+      empresaEnvio: "Andreani",
+    });
   });
 });

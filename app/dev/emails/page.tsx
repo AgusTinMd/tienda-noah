@@ -36,6 +36,7 @@ function datosDePrueba(origen: string, cambios: Partial<DatosEmailPedido> = {}):
     tieneDigitales: true,
     tieneFisicos: true,
     numeroSeguimiento: null,
+    empresaEnvio: null,
     cancelacion: null,
     motivoRechazo: null,
     ...cambios,

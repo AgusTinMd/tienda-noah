@@ -85,6 +85,7 @@ async function resultado(r: ResultadoPedido): Promise<ResultadoAccionPanel> {
     if (r.error === "no_existe") return fallo("no_existe", "pedido_no_existe");
     if (r.error === "falta_motivo") return fallo("falta_motivo");
     if (r.error === "conflicto") return fallo("conflicto");
+    if (r.error === "falta_seguimiento") return fallo("falta_seguimiento");
     return fallo("no_corresponde");
   }
   const pedido = await panelPedidos.detalle(r.pedido.id);
@@ -124,4 +125,21 @@ export async function marcarPagoRevisado(id: string, nota = ""): Promise<Resulta
   const actor = await adminActual();
   if (!actor) return fallo("no_autorizado");
   return resultado(await panelPedidos.marcarPagoRevisado(texto(id, 100), texto(nota, 500), actor));
+}
+
+export async function despacharPedido(
+  id: string,
+  numeroSeguimiento: string,
+  empresa = "",
+): Promise<ResultadoAccionPanel> {
+  const actor = await adminActual();
+  if (!actor) return fallo("no_autorizado");
+  return resultado(
+    await panelPedidos.despacharPedido(
+      texto(id, 100),
+      texto(numeroSeguimiento, 60),
+      texto(empresa, 40),
+      actor,
+    ),
+  );
 }

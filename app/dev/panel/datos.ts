@@ -153,6 +153,7 @@ function detalle(base: FilaPedidoPanel, cambios: Partial<DetallePedidoPanel>): D
     costoEnvio: $(2700),
     token: "token-de-prueba",
     numeroSeguimiento: null,
+    empresaEnvio: null,
     mercadoPagoPago: null,
     causaCancelacion: null,
     motivoCancelacion: null,

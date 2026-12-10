@@ -543,7 +543,84 @@ describe("despacho y entrega", () => {
     const r = await despacharPedido(deps, pedido.id, " AND123 ", NOAH);
     expect(r.ok && r.pedido.estado).toBe("despachado");
     expect(r.ok && r.pedido.numeroSeguimiento).toBe("AND123");
+    expect(r.ok && r.pedido.empresaEnvio).toBeNull();
     expect(r.ok && r.pedido.despachadoEn).toEqual(ahora);
+    expect((await repositorio.historial(pedido.id)).at(-1)).toMatchObject({
+      de: "pagado",
+      a: "despachado",
+      actor: NOAH,
+      detalle: "AND123",
+    });
+  });
+
+  it("despachar guarda la empresa de envío si se indica", async () => {
+    const pedido = await pedidoPagado();
+    const r = await despacharPedido(deps, pedido.id, "AND123", NOAH, "  Correo Argentino ");
+    expect(r.ok && r.pedido.empresaEnvio).toBe("Correo Argentino");
+    expect((await repositorio.historial(pedido.id)).at(-1)?.detalle).toBe(
+      "Correo Argentino: AND123",
+    );
+    const otro = await pedidoPagado();
+    const sinEmpresa = await despacharPedido(deps, otro.id, "AND124", NOAH, "   ");
+    expect(sinEmpresa.ok && sinEmpresa.pedido.empresaEnvio).toBeNull();
+  });
+
+  it("despachar avisa al comprador y un pedido mixto conserva sus descargas del pago", async () => {
+    const pagos: string[] = [];
+    const avisos: string[] = [];
+    deps.alPagar = async (p) => void pagos.push(p.id);
+    deps.avisar = async (p, tipo) => void avisos.push(`${tipo}:${p.numeroSeguimiento ?? ""}`);
+    const pedido = await pedidoCreado({
+      items: [
+        { productoId: "sticker", formato: "fisico", cantidad: 1 },
+        { productoId: "sticker", formato: "digital", cantidad: 1 },
+      ],
+    });
+    const pagado = await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(pagado.ok && pagado.pedido.estado).toBe("pagado");
+    expect(pagos).toEqual([pedido.id]);
+
+    await despacharPedido(deps, pedido.id, "AND123", NOAH);
+    expect(pagos).toEqual([pedido.id]);
+    expect(avisos.at(-1)).toBe("pedido_despachado:AND123");
+    // Despachar dos veces no cambia nada ni repite el email.
+    expect(await despacharPedido(deps, pedido.id, "AND999", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
+    expect(avisos.filter((a) => a.startsWith("pedido_despachado"))).toHaveLength(1);
+  });
+
+  it("un pedido solo digital no se despacha: queda entregado al pagarse", async () => {
+    const pedido = await pedidoCreado({
+      direccion: null,
+      items: [{ productoId: "sticker", formato: "digital", cantidad: 1 }],
+    });
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(await despacharPedido(deps, pedido.id, "AND123", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
+  });
+
+  it("no despacha un pedido pagado sin productos físicos", async () => {
+    const pedido = await pedidoPagado();
+    repositorio.pedidos.set(pedido.id, {
+      ...(await repositorio.obtenerPorId(pedido.id))!,
+      items: [
+        {
+          productoId: "sticker",
+          nombreProducto: "Sticker",
+          formato: "digital",
+          cantidad: 1,
+          precioUnitario: 400,
+        },
+      ],
+    });
+    expect(await despacharPedido(deps, pedido.id, "AND123", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
   });
 
   it("no despacha un pedido sin pagar", async () => {
@@ -565,7 +642,17 @@ describe("despacho y entrega", () => {
     expect(r.ok && r.pedido.estado).toBe("entregado");
   });
 
-  it("los despachados hace más de 15 días se marcan entregados solos", async () => {
+  it("el entregado automático cuenta desde el despacho, no desde el pago", async () => {
+    const pedido = await pedidoPagado();
+    avanzar(20 * DIA);
+    await despacharPedido(deps, pedido.id, "AND1", NOAH);
+    avanzar(14 * DIA);
+    expect(await entregarDespachadosAntiguos(deps)).toEqual({ entregados: 0 });
+    avanzar(DIA + MINUTO);
+    expect(await entregarDespachadosAntiguos(deps)).toEqual({ entregados: 1 });
+  });
+
+  it("los despachados hace más de 15 días se marcan entregados solos (cuenta desde el despacho)", async () => {
     const viejo = await pedidoPagado();
     await despacharPedido(deps, viejo.id, "AND1", NOAH);
     avanzar(10 * DIA);

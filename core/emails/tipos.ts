@@ -52,6 +52,8 @@ export interface DatosEmailPedido {
   tieneFisicos: boolean;
   /** Número de seguimiento del envío, cuando se despacha. */
   numeroSeguimiento: string | null;
+  /** Empresa del envío si Noah la indicó al despachar; null: Andreani. */
+  empresaEnvio: string | null;
   /**
    * Por qué se canceló, solo en un pedido cancelado. `motivo` es el texto que escribió Noah al
    * cancelar desde el panel; null si venció la reserva.
