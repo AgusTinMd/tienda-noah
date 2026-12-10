@@ -6,19 +6,13 @@ import { useState, useTransition } from "react";
 import { Boton } from "@/componentes/Boton";
 import { IconoProductos } from "@/componentes/iconos";
 import { ListaOrdenable } from "../_piezas/ListaOrdenable";
-import type { FilaProductoPanel, ResultadoPanel } from "./tipos";
+import type { FilaProductoPanel, Ordenar } from "./tipos";
 import { hrefProductos } from "./vista";
 
-type Item = Pick<FilaProductoPanel, "id" | "nombre" | "portada" | "visible">;
+type Item = Pick<FilaProductoPanel, "id" | "nombre" | "portada" | "estado">;
 
 /** Pantalla para elegir en qué orden se ven los productos en la tienda. */
-export function OrdenProductos({
-  productos,
-  guardar,
-}: {
-  productos: Item[];
-  guardar: (ids: string[]) => Promise<ResultadoPanel>;
-}) {
+export function OrdenProductos({ productos, guardar }: { productos: Item[]; guardar: Ordenar }) {
   const router = useRouter();
   const [lista, setLista] = useState(productos);
   const [enCurso, iniciar] = useTransition();
@@ -90,7 +84,9 @@ export function OrdenProductos({
               </span>
             )}
             <span className="min-w-0 flex-1 truncate font-extrabold">{p.nombre}</span>
-            {!p.visible ? <span className="text-sm text-texto-suave">Oculto</span> : null}
+            {p.estado === "oculto" ? (
+              <span className="text-sm text-texto-suave">Oculto</span>
+            ) : null}
             <span className="w-6 text-right text-sm text-texto-suave" aria-hidden="true">
               {i + 1}
             </span>

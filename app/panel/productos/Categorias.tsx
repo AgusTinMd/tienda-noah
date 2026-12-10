@@ -8,16 +8,9 @@ import { IconoSumar } from "@/componentes/iconos";
 import { Dialogo } from "../_piezas/Dialogo";
 import { Interruptor } from "../_piezas/Interruptor";
 import { ListaOrdenable } from "../_piezas/ListaOrdenable";
-import type { CategoriaPanel, ResultadoPanel } from "./tipos";
+import type { AccionesCategorias, CategoriaPanel } from "./tipos";
 
-export interface AccionesCategorias {
-  crear: (nombre: string) => Promise<ResultadoPanel<{ categoria: CategoriaPanel }>>;
-  renombrar: (id: string, nombre: string) => Promise<ResultadoPanel>;
-  cambiarVisible: (id: string, visible: boolean) => Promise<ResultadoPanel>;
-  ordenar: (ids: string[]) => Promise<ResultadoPanel>;
-  /** Solo para categorías sin productos. */
-  borrar: (id: string) => Promise<ResultadoPanel>;
-}
+type Resultado = { ok: true } | { ok: false; mensaje: string };
 
 type Edicion = { tipo: "nueva" } | { tipo: "renombrar" | "borrar"; categoria: CategoriaPanel };
 
@@ -44,7 +37,7 @@ export function Categorias({
   const [errorNombre, setErrorNombre] = useState<string | undefined>();
 
   /** Aplica el cambio en pantalla y lo guarda; si falla, vuelve atrás. */
-  function guardar(nueva: CategoriaPanel[], accion: () => Promise<ResultadoPanel>) {
+  function guardar(nueva: CategoriaPanel[], accion: () => Promise<Resultado>) {
     const antes = lista;
     setError(null);
     setLista(nueva);
@@ -72,12 +65,12 @@ export function Categorias({
     if (!edicion || edicion.tipo === "borrar") return;
     iniciar(async () => {
       if (edicion.tipo === "nueva") {
-        const r = await acciones.crear(limpio).catch(() => null);
+        const r = await acciones.crear({ nombre: limpio }).catch(() => null);
         if (!r || !r.ok) return setErrorNombre(r?.mensaje ?? "No pudimos crearla. Probá de nuevo.");
         setLista((l) => [...l, r.categoria]);
       } else {
         const id = edicion.categoria.id;
-        const r = await acciones.renombrar(id, limpio).catch(() => null);
+        const r = await acciones.editar(id, { nombre: limpio }).catch(() => null);
         if (!r || !r.ok)
           return setErrorNombre(r?.mensaje ?? "No pudimos cambiarla. Probá de nuevo.");
         setLista((l) => l.map((c) => (c.id === id ? { ...c, nombre: limpio } : c)));
@@ -163,7 +156,7 @@ export function Categorias({
                 cambiar={(v) =>
                   guardar(
                     lista.map((x) => (x.id === c.id ? { ...x, visible: v } : x)),
-                    () => acciones.cambiarVisible(c.id, v),
+                    () => acciones.editar(c.id, { visible: v }),
                   )
                 }
               />

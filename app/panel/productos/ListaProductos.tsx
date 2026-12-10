@@ -34,34 +34,31 @@ function Portada({ url, tamano }: { url: string | null; tamano: "chica" | "grand
 }
 
 /** Etiquetas de stock y formatos, como en las maquetas. */
-function Etiquetas({ p, umbral }: { p: FilaProductoPanel; umbral: number }) {
+function Etiquetas({ p }: { p: FilaProductoPanel }) {
   return (
     <>
-      {p.fisico ? (
-        p.fisico.stock === 0 ? (
-          <Insignia tono="agotado">Agotado</Insignia>
-        ) : p.fisico.stock <= umbral ? (
-          <Insignia tono="acento">
-            {p.fisico.stock === 1 ? "Queda 1" : `Quedan ${p.fisico.stock}`}
-          </Insignia>
-        ) : (
-          <Insignia tono="exito">Stock {p.fisico.stock}</Insignia>
-        )
+      {p.stock === null ? null : p.stock === 0 ? (
+        <Insignia tono="agotado">Agotado</Insignia>
+      ) : p.stockBajo ? (
+        <Insignia tono="acento">{p.stock === 1 ? "Queda 1" : `Quedan ${p.stock}`}</Insignia>
+      ) : (
+        <Insignia tono="exito">Stock {p.stock}</Insignia>
+      )}
+      {p.precioDigital !== null ? (
+        <Insignia tono="neutro">{p.digitalSinArchivos ? "PNG sin archivo" : "PNG"}</Insignia>
       ) : null}
-      {p.digital ? (
-        <Insignia tono="neutro">{p.digital.archivos > 0 ? "PNG" : "PNG sin archivo"}</Insignia>
-      ) : null}
-      {!p.visible ? <Insignia tono="apagado">Oculto</Insignia> : null}
+      {p.estado === "oculto" ? <Insignia tono="apagado">Oculto</Insignia> : null}
+      {p.estado === "archivado" ? <Insignia tono="apagado">Archivado</Insignia> : null}
       {p.destacado ? <Insignia tono="banda">Destacado</Insignia> : null}
     </>
   );
 }
 
 const precioPrincipal = (p: FilaProductoPanel) =>
-  p.fisico
-    ? formatearPrecio(p.fisico.precio)
-    : p.digital
-      ? `${formatearPrecio(p.digital.precio)} (PNG)`
+  p.precioFisico !== null
+    ? formatearPrecio(p.precioFisico)
+    : p.precioDigital !== null
+      ? `${formatearPrecio(p.precioDigital)} (PNG)`
       : "Sin precio";
 
 function SinProductos() {
@@ -85,14 +82,12 @@ export function ListaProductos({
   categorias,
   vista,
   hayProductos,
-  umbralStockBajo,
 }: {
   productos: FilaProductoPanel[];
   categorias: CategoriaPanel[];
   vista: VistaProductos;
   /** Si la tienda tiene algún producto, aunque el filtro no muestre ninguno. */
   hayProductos: boolean;
-  umbralStockBajo: number;
 }) {
   const chips = [
     { clave: "", texto: "Todos" },
@@ -128,6 +123,7 @@ export function ListaProductos({
               {vista.categoria ? (
                 <input type="hidden" name="categoria" value={vista.categoria} />
               ) : null}
+              {vista.archivados ? <input type="hidden" name="ver" value="archivados" /> : null}
               <label htmlFor="buscar-producto" className="sr-only">
                 Buscar producto
               </label>
@@ -151,7 +147,7 @@ export function ListaProductos({
                 {chips.map((c) => (
                   <li key={c.clave || "todos"} className="shrink-0">
                     <Link
-                      href={hrefProductos({ busqueda: vista.busqueda, categoria: c.clave })}
+                      href={hrefProductos({ ...vista, categoria: c.clave })}
                       aria-current={c.clave === vista.categoria ? "page" : undefined}
                       className="flex min-h-10 items-center rounded-full px-4 text-sm font-extrabold whitespace-nowrap no-underline contorno-interno hover:bg-banda aria-[current=page]:bg-oscuro aria-[current=page]:text-sobre-oscuro"
                     >
@@ -162,6 +158,24 @@ export function ListaProductos({
               </ul>
             </nav>
           </div>
+
+          <p className="mt-3 text-sm">
+            {vista.archivados ? (
+              <>
+                Estás viendo los archivados: no se ven en la tienda.{" "}
+                <Link
+                  href={hrefProductos({ ...vista, archivados: false })}
+                  className="font-extrabold"
+                >
+                  Volver a la lista
+                </Link>
+              </>
+            ) : (
+              <Link href={hrefProductos({ ...vista, archivados: true })} className="font-extrabold">
+                Ver archivados
+              </Link>
+            )}
+          </p>
 
           <div className="mt-3 md:hidden">
             <Boton href={hrefOrdenProductos} variante="contorno" tamano="chico">
@@ -174,7 +188,9 @@ export function ListaProductos({
               <h2 className="text-xl">
                 {vista.busqueda
                   ? `No hay productos con “${vista.busqueda}”`
-                  : "No hay productos en esta categoría"}
+                  : vista.archivados
+                    ? "No hay productos archivados"
+                    : "No hay productos en esta categoría"}
               </h2>
               <Boton href={hrefProductos()} variante="contorno" tamano="chico" className="mt-3">
                 Ver todos los productos
@@ -200,7 +216,7 @@ export function ListaProductos({
                           {p.categoria?.nombre ?? "Sin categoría"} · {precioPrincipal(p)}
                         </span>
                         <span className="mt-1.5 flex flex-wrap gap-1.5">
-                          <Etiquetas p={p} umbral={umbralStockBajo} />
+                          <Etiquetas p={p} />
                         </span>
                       </span>
                       <IconoFlecha />
@@ -248,14 +264,14 @@ export function ListaProductos({
                       </td>
                       <td className="px-3 py-2">{p.categoria?.nombre ?? "—"}</td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">
-                        {p.fisico ? formatearPrecio(p.fisico.precio) : "—"}
+                        {p.precioFisico !== null ? formatearPrecio(p.precioFisico) : "—"}
                       </td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">
-                        {p.digital ? formatearPrecio(p.digital.precio) : "—"}
+                        {p.precioDigital !== null ? formatearPrecio(p.precioDigital) : "—"}
                       </td>
                       <td className="rounded-r-tarjeta px-3 py-2">
                         <span className="flex flex-wrap gap-1.5">
-                          <Etiquetas p={p} umbral={umbralStockBajo} />
+                          <Etiquetas p={p} />
                         </span>
                       </td>
                     </tr>

@@ -1,68 +1,56 @@
-import type { Centavos } from "@/core/compartido/dinero";
+import type {
+  DatosProductoPanelEntrada,
+  CambiosProductoPanelEntrada,
+  ResultadoAccionCatalogo,
+  ResultadoCategoriaPanel,
+  ResultadoProductoPanel,
+  ResultadoSubidaPanel,
+} from "@/app/acciones/tipos";
 
-/*
- * Forma provisoria de los datos de las pantallas de productos, mientras el Backend arma el
- * contrato. Cuando esté, estos tipos pasan a salir de app/acciones/tipos.ts.
+export type {
+  ArchivoDigitalPanel,
+  CategoriaPanel,
+  FilaProductoPanel,
+  FotoPanel,
+  ProductoPanel,
+} from "@/app/acciones/tipos";
+
+/**
+ * Las acciones que usa el formulario. La página real pasa las de app/acciones/panel/catalogo.ts;
+ * la vista previa pasa unas simuladas.
  */
-
-export interface CategoriaPanel {
-  id: string;
-  nombre: string;
-  visible: boolean;
-  /** Productos de la categoría (visibles u ocultos). */
-  productos: number;
+export interface AccionesProducto {
+  crear: (datos: DatosProductoPanelEntrada) => Promise<ResultadoProductoPanel>;
+  editar: (id: string, cambios: CambiosProductoPanelEntrada) => Promise<ResultadoProductoPanel>;
+  publicar: (id: string) => Promise<ResultadoProductoPanel>;
+  ocultar: (id: string) => Promise<ResultadoProductoPanel>;
+  archivar: (id: string) => Promise<ResultadoProductoPanel>;
+  restaurar: (id: string) => Promise<ResultadoProductoPanel>;
+  borrar: (id: string) => Promise<ResultadoAccionCatalogo>;
+  prepararFoto: (id: string) => Promise<ResultadoSubidaPanel>;
+  confirmarFoto: (id: string, ruta: string) => Promise<ResultadoProductoPanel>;
+  ordenarFotos: (id: string, fotoIds: string[]) => Promise<ResultadoProductoPanel>;
+  quitarFoto: (id: string, fotoId: string) => Promise<ResultadoProductoPanel>;
+  prepararArchivo: (id: string, nombre: string) => Promise<ResultadoSubidaPanel>;
+  confirmarArchivo: (id: string, ruta: string, nombre: string) => Promise<ResultadoProductoPanel>;
+  quitarArchivo: (id: string, archivoId: string) => Promise<ResultadoProductoPanel>;
+  /** Solo para la vista previa: reemplaza el PUT a Storage. */
+  enviarArchivo?: EnviarArchivo;
 }
 
-export interface FilaProductoPanel {
-  id: string;
-  nombre: string;
-  slug: string;
-  /** URL de la portada, o null si no tiene fotos. */
-  portada: string | null;
-  categoria: { id: string; nombre: string } | null;
-  visible: boolean;
-  destacado: boolean;
-  /** Null si no se vende en físico. */
-  fisico: { precio: Centavos; stock: number } | null;
-  /** Null si no se vende en digital. */
-  digital: { precio: Centavos; archivos: number } | null;
+export type EnviarArchivo = (url: string, archivo: File) => Promise<boolean>;
+
+export interface AccionesCategorias {
+  crear: (datos: { nombre: string }) => Promise<ResultadoCategoriaPanel>;
+  editar: (
+    id: string,
+    cambios: { nombre?: string; visible?: boolean },
+  ) => Promise<ResultadoCategoriaPanel>;
+  borrar: (id: string) => Promise<ResultadoAccionCatalogo>;
+  ordenar: (ids: string[]) => Promise<ResultadoAccionCatalogo>;
 }
 
-export interface FotoProducto {
-  /** Ruta en el bucket público; la clave para guardar. */
-  ruta: string;
-  url: string;
-  alt: string;
-}
+export type Ordenar = (ids: string[]) => Promise<ResultadoAccionCatalogo>;
 
-export interface ArchivoProducto {
-  /** Null mientras es un archivo nuevo que todavía no se guardó. */
-  id: string | null;
-  nombre: string;
-  /** Ruta en el bucket privado. */
-  ruta: string;
-  tamanioBytes: number | null;
-}
-
-/** Lo que el formulario edita y manda a guardar. */
-export interface BorradorProducto {
-  nombre: string;
-  descripcion: string;
-  categoriaId: string | null;
-  visible: boolean;
-  destacado: boolean;
-  fotos: FotoProducto[];
-  fisico: { precio: Centavos; stock: number } | null;
-  digital: { precio: Centavos; archivos: ArchivoProducto[] } | null;
-}
-
-export interface ProductoEditable extends BorradorProducto {
-  id: string;
-  slug: string;
-}
-
-export type ResultadoPanel<T = object> =
-  ({ ok: true } & T) | { ok: false; mensaje: string; campos?: Partial<Record<string, string>> };
-
-/** Sube un archivo del navegador a la URL firmada que da el servidor. */
-export type Subir<T> = (archivo: File) => Promise<ResultadoPanel<{ archivo: T }>>;
+/** Lo que el formulario edita con "Guardar"; fotos y archivos se guardan en el momento. */
+export type DatosFormulario = Required<Omit<DatosProductoPanelEntrada, "slug">>;

@@ -43,7 +43,6 @@ function Pantalla({ p }: { p: Parametros }) {
         categorias={categoriasDePrueba}
         vista={vista}
         hayProductos={todos.length > 0}
-        umbralStockBajo={3}
       />
     );
   }

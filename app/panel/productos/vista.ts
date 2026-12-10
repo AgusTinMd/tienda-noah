@@ -1,6 +1,7 @@
 import type { Centavos } from "@/core/compartido/dinero";
 import { secciones } from "../navegacion";
-import type { BorradorProducto, FilaProductoPanel } from "./tipos";
+import type { FiltroProductosPanel } from "@/app/acciones/tipos";
+import type { DatosFormulario, FilaProductoPanel } from "./tipos";
 
 const primero = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -8,6 +9,8 @@ export interface VistaProductos {
   busqueda: string;
   /** Id de la categoría, "sin" para los que no tienen, o "" para todas. */
   categoria: string;
+  /** Muestra los archivados en vez de la lista normal. */
+  archivados: boolean;
 }
 
 export function leerVistaProductos(
@@ -16,6 +19,7 @@ export function leerVistaProductos(
   return {
     busqueda: (primero(params.q) ?? "").trim().slice(0, 200),
     categoria: (primero(params.categoria) ?? "").trim().slice(0, 100),
+    archivados: primero(params.ver) === "archivados",
   };
 }
 
@@ -23,6 +27,7 @@ export function hrefProductos(vista: Partial<VistaProductos> = {}): string {
   const p = new URLSearchParams();
   if (vista.busqueda) p.set("q", vista.busqueda);
   if (vista.categoria) p.set("categoria", vista.categoria);
+  if (vista.archivados) p.set("ver", "archivados");
   const q = p.toString();
   return q ? `${secciones.productos.href}?${q}` : secciones.productos.href;
 }
@@ -33,11 +38,21 @@ export const hrefOrdenProductos = `${secciones.productos.href}/orden`;
 
 const sinTildes = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/** El filtro que se le pasa a listarProductosPanel. */
+export function filtroProductos(vista: VistaProductos): FiltroProductosPanel {
+  return {
+    busqueda: vista.busqueda || undefined,
+    categoriaId: vista.categoria === "sin" ? null : vista.categoria || undefined,
+    estado: vista.archivados ? "archivados" : undefined,
+  };
+}
+
 /** Filtra en el navegador (vista previa). Con datos reales filtra el servidor. */
 export function filtrarProductos(filas: FilaProductoPanel[], vista: VistaProductos) {
   const q = sinTildes(vista.busqueda);
   return filas.filter(
     (f) =>
+      (vista.archivados ? f.estado === "archivado" : f.estado !== "archivado") &&
       (!q || sinTildes(f.nombre).includes(q)) &&
       (!vista.categoria ||
         (vista.categoria === "sin" ? f.categoria === null : f.categoria?.id === vista.categoria)),
@@ -77,8 +92,8 @@ export type ErroresProducto = Partial<
  * Lo mínimo para no mandar un formulario que el servidor va a rechazar. Las reglas de verdad
  * las aplica el servidor; esto solo ahorra la vuelta.
  */
-export function revisarBorrador(
-  b: BorradorProducto,
+export function revisarDatos(
+  b: Pick<DatosFormulario, "nombre" | "fisico" | "digital">,
   textos: { precioFisico: string; stock: string; precioDigital: string },
 ): ErroresProducto {
   const e: ErroresProducto = {};

@@ -1,24 +1,26 @@
 import { describe, expect, it } from "vitest";
-import type { BorradorProducto, FilaProductoPanel } from "./tipos";
+import type { DatosFormulario, FilaProductoPanel } from "./tipos";
 import {
   filtrarProductos,
+  filtroProductos,
   hrefProductos,
   leerPrecio,
   leerVistaProductos,
   mover,
   precioEnCampo,
-  revisarBorrador,
+  revisarDatos,
   tamanio,
 } from "./vista";
 
 describe("leerVistaProductos y hrefProductos", () => {
   it("van y vuelven", () => {
-    const href = hrefProductos({ busqueda: "café", categoria: "c1" });
-    expect(href).toBe("/panel/productos?q=caf%C3%A9&categoria=c1");
+    const href = hrefProductos({ busqueda: "café", categoria: "c1", archivados: true });
+    expect(href).toBe("/panel/productos?q=caf%C3%A9&categoria=c1&ver=archivados");
     const url = new URL(href, "http://x");
     expect(leerVistaProductos(Object.fromEntries(url.searchParams))).toEqual({
       busqueda: "café",
       categoria: "c1",
+      archivados: true,
     });
     expect(hrefProductos()).toBe("/panel/productos");
   });
@@ -38,18 +40,24 @@ describe("filtrarProductos", () => {
   ];
 
   it("busca sin importar tildes ni mayúsculas", () => {
-    expect(filtrarProductos(filas, { busqueda: "CAFE", categoria: "" }).map((f) => f.id)).toEqual([
-      "1",
-    ]);
+    expect(
+      filtrarProductos(filas, { busqueda: "CAFE", categoria: "", archivados: false }).map(
+        (f) => f.id,
+      ),
+    ).toEqual(["1"]);
   });
 
   it("filtra por categoría o por las que no tienen", () => {
     expect(
-      filtrarProductos(filas, { busqueda: "", categoria: "stickers" }).map((f) => f.id),
+      filtrarProductos(filas, { busqueda: "", categoria: "stickers", archivados: false }).map(
+        (f) => f.id,
+      ),
     ).toEqual(["2"]);
-    expect(filtrarProductos(filas, { busqueda: "", categoria: "sin" }).map((f) => f.id)).toEqual([
-      "3",
-    ]);
+    expect(
+      filtrarProductos(filas, { busqueda: "", categoria: "sin", archivados: false }).map(
+        (f) => f.id,
+      ),
+    ).toEqual(["3"]);
   });
 });
 
@@ -73,6 +81,21 @@ describe("leerPrecio y precioEnCampo", () => {
   });
 });
 
+describe("filtroProductos", () => {
+  it("traduce la vista al filtro de listarProductosPanel", () => {
+    expect(filtroProductos({ busqueda: "", categoria: "", archivados: false })).toEqual({
+      busqueda: undefined,
+      categoriaId: undefined,
+      estado: undefined,
+    });
+    expect(filtroProductos({ busqueda: "pin", categoria: "sin", archivados: true })).toEqual({
+      busqueda: "pin",
+      categoriaId: null,
+      estado: "archivados",
+    });
+  });
+});
+
 describe("mover", () => {
   it("mueve sin cambiar la lista original", () => {
     const l = ["a", "b", "c"];
@@ -83,35 +106,28 @@ describe("mover", () => {
   });
 });
 
-describe("revisarBorrador", () => {
-  const base: BorradorProducto = {
+describe("revisarDatos", () => {
+  const base: Pick<DatosFormulario, "nombre" | "fisico" | "digital"> = {
     nombre: "Print",
-    descripcion: "",
-    categoriaId: null,
-    visible: true,
-    destacado: false,
-    fotos: [],
     fisico: { precio: 650000, stock: 2 },
     digital: null,
   };
   const textos = { precioFisico: "6.500", stock: "2", precioDigital: "" };
 
   it("acepta un producto completo", () => {
-    expect(revisarBorrador(base, textos)).toEqual({});
+    expect(revisarDatos(base, textos)).toEqual({});
   });
 
   it("pide nombre, un formato, precio y stock", () => {
-    expect(revisarBorrador({ ...base, nombre: " ", fisico: null }, textos)).toEqual({
+    expect(revisarDatos({ ...base, nombre: " ", fisico: null }, textos)).toEqual({
       nombre: "Escribí el nombre.",
       formatos: "Activá al menos un formato: físico o digital.",
     });
-    expect(revisarBorrador(base, { ...textos, precioFisico: "0", stock: "-1" })).toMatchObject({
+    expect(revisarDatos(base, { ...textos, precioFisico: "0", stock: "-1" })).toMatchObject({
       precioFisico: expect.any(String),
       stock: expect.any(String),
     });
-    expect(
-      revisarBorrador({ ...base, digital: { precio: 0, archivos: [] } }, textos).precioDigital,
-    ).toBeDefined();
+    expect(revisarDatos({ ...base, digital: { precio: 0 } }, textos).precioDigital).toBeDefined();
   });
 });
 
