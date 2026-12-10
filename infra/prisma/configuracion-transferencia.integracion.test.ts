@@ -16,16 +16,23 @@ describe("ConfiguracionTransferenciaPrisma", () => {
         aliasTransferencia: "EJEMPLO.ALIAS",
         cbu: "0000000000000000000000",
         titularCuenta: "Titular",
+        banco: "Macro",
       },
     });
     expect(await configuracion.datosBancarios()).toEqual({
       alias: "EJEMPLO.ALIAS",
       cbu: "0000000000000000000000",
       titular: "Titular",
+      banco: "Macro",
     });
   });
 
   it("sin configuración devuelve datos vacíos", async () => {
-    expect(await configuracion.datosBancarios()).toEqual({ alias: "", cbu: "", titular: "" });
+    expect(await configuracion.datosBancarios()).toEqual({
+      alias: "",
+      cbu: "",
+      titular: "",
+      banco: "",
+    });
   });
 });

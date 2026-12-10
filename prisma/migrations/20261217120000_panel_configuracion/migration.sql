@@ -1,8 +1,7 @@
--- Panel de configuración: banco, interruptores de avisos y auditoría (cambios_configuracion).
+-- Panel de configuración: banco, interruptor de avisos por WhatsApp y auditoría (cambios_configuracion).
 
 -- AlterTable
-ALTER TABLE "config_tienda" ADD COLUMN     "avisosEmail" BOOLEAN NOT NULL DEFAULT false,
-ADD COLUMN     "avisosWhatsapp" BOOLEAN NOT NULL DEFAULT false,
+ALTER TABLE "config_tienda" ADD COLUMN     "avisosWhatsapp" BOOLEAN NOT NULL DEFAULT false,
 ADD COLUMN     "banco" TEXT NOT NULL DEFAULT '';
 
 -- CreateTable

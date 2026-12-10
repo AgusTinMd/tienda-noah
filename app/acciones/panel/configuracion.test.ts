@@ -39,8 +39,8 @@ describe("acciones de configuración", () => {
       alias: "noahs.space.mp",
       cbu: "2850590940090418135201",
       umbralStockBajo: 5,
-      avisosEmail: true,
-      avisosWhatsapp: "si" as never,
+      avisosWhatsapp: true,
+      avisosEmail: true as never,
       rol: "admin" as never,
     } as never);
     expect(panel.guardar).toHaveBeenCalledWith(
@@ -48,7 +48,7 @@ describe("acciones de configuración", () => {
         alias: "noahs.space.mp",
         cbu: "2850590940090418135201",
         umbralStockBajo: 5,
-        avisosEmail: true,
+        avisosWhatsapp: true,
       },
       ADMIN,
     );
@@ -61,10 +61,11 @@ describe("acciones de configuración", () => {
   });
 
   it("traduce los errores con un mensaje para mostrar", async () => {
-    panel.guardar.mockResolvedValue({ ok: false, error: "cbu_invalido" });
+    panel.guardar.mockResolvedValue({ ok: false, error: "cbu_invalido", campo: "cbu" });
     expect(await guardarConfiguracionPanel({ cbu: "1" })).toEqual({
       ok: false,
       error: "cbu_invalido",
+      campo: "cbu",
       mensaje: expect.stringContaining("CBU"),
     });
   });

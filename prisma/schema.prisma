@@ -481,8 +481,6 @@ model ConfigTienda {
   /// Opcional: el banco o la billetera de la cuenta.
   banco              String   @default("")
   emailAvisos        String   @default("")
-  /// Interruptor de los avisos de pedidos por email a Noah.
-  avisosEmail        Boolean  @default(false)
   telefonoAvisos     String   @default("")
   /// Interruptor de los avisos de pedidos por WhatsApp (CallMeBot) a Noah.
   avisosWhatsapp     Boolean  @default(false)

@@ -57,6 +57,8 @@ export interface DatosBancarios {
   alias: string;
   cbu: string;
   titular: string;
+  /** Opcional: ayuda al comprador a encontrar la cuenta. Vacío o ausente si no se cargó. */
+  banco?: string;
 }
 
 export interface ConfiguracionTransferencia {

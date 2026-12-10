@@ -1,4 +1,9 @@
-import { enmascararCbu, validarConfiguracion, type ProblemaConfiguracion } from "./reglas";
+import {
+  campoDelProblema,
+  enmascararCbu,
+  validarConfiguracion,
+  type ProblemaConfiguracion,
+} from "./reglas";
 import type {
   AdminConfiguracion,
   CambiosConfiguracion,
@@ -14,7 +19,7 @@ export interface VistaConfiguracion {
 
 export type ResultadoConfiguracion =
   | { ok: true; configuracion: Configuracion; sinCambios?: boolean }
-  | { ok: false; error: ProblemaConfiguracion };
+  | { ok: false; error: ProblemaConfiguracion; campo: keyof Configuracion };
 
 export async function verConfiguracion(
   deps: DependenciasConfiguracion,
@@ -60,9 +65,6 @@ function describir(antes: Configuracion, despues: Configuracion): string[] {
     partes.push(`día de corte ${antes.diaCorteMailClub} → ${despues.diaCorteMailClub}`);
   }
   if (cambio("emailAvisos")) partes.push("email de avisos");
-  if (cambio("avisosEmail")) {
-    partes.push(`avisos por email ${despues.avisosEmail ? "encendidos" : "apagados"}`);
-  }
   if (cambio("telefonoAvisos")) partes.push("teléfono de avisos");
   if (cambio("avisosWhatsapp")) {
     partes.push(`avisos por WhatsApp ${despues.avisosWhatsapp ? "encendidos" : "apagados"}`);
@@ -80,7 +82,7 @@ export async function guardarConfiguracion(
   const limpios = limpiar(cambios);
   const despues = { ...antes, ...limpios };
   const problema = validarConfiguracion(despues);
-  if (problema) return { ok: false, error: problema };
+  if (problema) return { ok: false, error: problema, campo: campoDelProblema(problema, despues) };
 
   const partes = describir(antes, despues);
   if (partes.length === 0) return { ok: true, configuracion: antes, sinCambios: true };

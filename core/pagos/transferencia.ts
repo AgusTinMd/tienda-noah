@@ -41,6 +41,8 @@ export interface DatosTransferencia {
   alias: string;
   cbu: string;
   titular: string;
+  /** Banco o billetera de la cuenta; null si la tienda no lo cargó. */
+  banco: string | null;
   comprobanteSubido: boolean;
   /** Límites del archivo, para avisar antes de subir. */
   comprobante: typeof COMPROBANTE;
@@ -97,6 +99,7 @@ export async function verTransferencia(
       alias,
       cbu,
       titular,
+      banco: banco.banco?.trim() || null,
       comprobanteSubido: pedido.comprobanteRuta !== null,
       comprobante: COMPROBANTE,
     },

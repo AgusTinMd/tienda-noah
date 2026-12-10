@@ -76,6 +76,7 @@ describe("guardarConfiguracion", () => {
     expect(await guardarConfiguracion(deps, { cbu: "123" }, NOAH)).toEqual({
       ok: false,
       error: "datos_bancarios_incompletos",
+      campo: "alias",
     });
     expect(
       await guardarConfiguracion(
@@ -83,7 +84,7 @@ describe("guardarConfiguracion", () => {
         { alias: "noahs.space.mp", cbu: "2850590940090418135202", titular: "Noah" },
         NOAH,
       ),
-    ).toEqual({ ok: false, error: "cbu_invalido" });
+    ).toEqual({ ok: false, error: "cbu_invalido", campo: "cbu" });
     expect(repo.config).toEqual(antes);
     expect(repo.cambios).toEqual([]);
   });
@@ -98,11 +99,16 @@ describe("guardarConfiguracion", () => {
   it("registra los avisos y el día de corte con sus valores", async () => {
     await guardarConfiguracion(
       deps,
-      { emailAvisos: "noah@example.com", avisosEmail: true, diaCorteMailClub: 15 },
+      {
+        emailAvisos: "noah@example.com",
+        telefonoAvisos: "381 555-0100",
+        avisosWhatsapp: true,
+        diaCorteMailClub: 15,
+      },
       NOAH,
     );
     expect(repo.cambios[0].detalle).toBe(
-      "día de corte 20 → 15, email de avisos, avisos por email encendidos",
+      "día de corte 20 → 15, email de avisos, teléfono de avisos, avisos por WhatsApp encendidos",
     );
   });
 });

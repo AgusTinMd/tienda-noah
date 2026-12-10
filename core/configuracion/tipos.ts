@@ -13,9 +13,8 @@ export interface Configuracion {
   umbralStockBajo: number;
   /** Lo que se compra hasta este día del mes entra en la carta del mail club. */
   diaCorteMailClub: number;
-  /** Avisos de pedidos a Noah. Cada canal tiene su interruptor. */
+  /** Avisos de pedidos a Noah: por email si está cargado, y por WhatsApp si se enciende. */
   emailAvisos: string;
-  avisosEmail: boolean;
   /** WhatsApp (CallMeBot). */
   telefonoAvisos: string;
   avisosWhatsapp: boolean;

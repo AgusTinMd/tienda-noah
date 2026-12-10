@@ -274,6 +274,8 @@ export interface DatosTransferencia {
   alias: string;
   cbu: string;
   titular: string;
+  /** Banco o billetera de la cuenta; null si la tienda no lo cargó (no mostrar la fila). */
+  banco: string | null;
   comprobanteSubido: boolean;
   /** Límites del archivo del comprobante. */
   comprobante: LimitesComprobante;
@@ -625,12 +627,15 @@ export type ErrorConfiguracionPanel =
   | "dia_corte_invalido"
   | "email_invalido"
   | "telefono_invalido"
-  /** Aviso por email encendido sin email. */
-  | "falta_email_avisos"
   /** Aviso por WhatsApp encendido sin teléfono. */
   | "falta_telefono_avisos";
 
 export type ResultadoVerConfiguracion = ({ ok: true } & VistaConfiguracion) | NoAutorizado;
 
+/** El campo del formulario que hay que marcar con el mensaje. */
+export type CampoConfiguracion = keyof Configuracion;
+
+export type FalloConfiguracion = Fallo<ErrorConfiguracionPanel> & { campo?: CampoConfiguracion };
+
 export type ResultadoGuardarConfiguracion =
-  { ok: true; configuracion: Configuracion } | Fallo<ErrorConfiguracionPanel>;
+  { ok: true; configuracion: Configuracion } | FalloConfiguracion;

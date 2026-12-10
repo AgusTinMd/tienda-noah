@@ -238,7 +238,7 @@ Acciones en `app/acciones/panel/configuracion.ts`; el contrato está en `app/acc
   - Alias, CBU o CVU y titular van los tres o ninguno. Sin ellos, la tienda no ofrece transferencia.
   - El CBU se valida con sus dos dígitos verificadores (algoritmo del BCRA). El banco es opcional.
 - **Stock bajo y mail club:** el umbral de stock bajo (0 a 999) y el día de corte del mail club (1 a 28).
-- **Avisos a Noah:** email y WhatsApp, cada uno con su interruptor. Un aviso encendido necesita su dato. Todavía no se manda ningún aviso: los usa la tarea de avisos.
+- **Avisos a Noah:** email (si está cargado) y WhatsApp, con su interruptor y su número. Todavía no se manda ningún aviso: los usa la tarea de avisos.
 - **Roles:** se muestra quiénes son admin. Para asignar el rol se sigue usando `npm run admin:asignar`.
 - **Auditoría:** la tabla `cambios_configuracion` guarda quién cambió qué y cuándo.
   - El CBU queda solo con sus últimos 4 dígitos.

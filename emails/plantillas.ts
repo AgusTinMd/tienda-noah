@@ -82,6 +82,7 @@ function datosBancarios(d: DatosEmailPedido): { html: string; texto: string } {
     ["Alias", t.alias],
     ["CBU", t.cbu],
     ["Titular", t.titular],
+    ...(t.banco?.trim() ? ([["Banco", t.banco.trim()]] as [string, string][]) : []),
     ["Monto", precio(d.total)],
   ];
   return {
