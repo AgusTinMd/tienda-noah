@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { claveProvincia, normalizarCodigoPostal, PROVINCIAS, zonaPara } from "./zonas";
+import {
+  claveProvincia,
+  codigoEnLista,
+  normalizarCodigoPostal,
+  PROVINCIAS,
+  zonaPara,
+} from "./zonas";
 import type { ZonaEnvio } from "./tipos";
 
 let id = 0;
@@ -88,5 +94,24 @@ describe("zonaPara", () => {
     expect(
       zonaPara([segunda, primera], { provincia: "Tucumán", codigoPostal: "4000" })?.nombre,
     ).toBe("Primera");
+  });
+});
+
+describe("rangos de códigos postales", () => {
+  it("una zona puede tener rangos (4000-4199) además de códigos sueltos", () => {
+    const zonas = [
+      zona({ nombre: "Capital tucumana", codigosPostales: ["4000-4199"], orden: 1 }),
+      zona({ nombre: "Tucumán", provincias: ["Tucumán"], orden: 2 }),
+    ];
+    const destino = (codigoPostal: string) => ({ provincia: "Tucumán", codigoPostal });
+    expect(zonaPara(zonas, destino("4107"))?.nombre).toBe("Capital tucumana");
+    expect(zonaPara(zonas, destino("T4000ABC"))?.nombre).toBe("Capital tucumana");
+    expect(zonaPara(zonas, destino("4200"))?.nombre).toBe("Tucumán");
+  });
+
+  it("codigoEnLista reconoce códigos sueltos y rangos", () => {
+    expect(codigoEnLista("4100", ["4000-4199"])).toBe(true);
+    expect(codigoEnLista("4100", ["4100"])).toBe(true);
+    expect(codigoEnLista("4100", ["4101-4199", "5000"])).toBe(false);
   });
 });
