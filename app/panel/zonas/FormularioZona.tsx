@@ -1,0 +1,310 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useId, useState, useTransition } from "react";
+import { Boton } from "@/componentes/Boton";
+import { Campo } from "@/componentes/Campo";
+import { Tarjeta } from "@/componentes/Tarjeta";
+import { PROVINCIAS } from "@/core/envios/zonas";
+import { Dialogo } from "../_piezas/Dialogo";
+import { Interruptor } from "../_piezas/Interruptor";
+import { leerPrecio, precioEnCampo } from "../productos/vista";
+import type { AccionesZonas, CampoZona, DatosZona, ZonaPanel } from "./tipos";
+import { hrefZona, hrefZonas, leerCodigosPostales } from "./vista";
+
+type Errores = Partial<Record<CampoZona, string>>;
+
+/** Crear o editar una zona de envío. */
+export function FormularioZona({
+  zona,
+  acciones,
+}: {
+  /** Null para una zona nueva. */
+  zona: ZonaPanel | null;
+  acciones: Pick<AccionesZonas, "crear" | "editar" | "borrar">;
+}) {
+  const router = useRouter();
+  const id = useId();
+  const [enCurso, iniciar] = useTransition();
+  const [nombre, setNombre] = useState(zona?.nombre ?? "");
+  const [precio, setPrecio] = useState(zona ? precioEnCampo(zona.precio) : "");
+  const [plazo, setPlazo] = useState(zona?.plazoEstimado ?? "");
+  const [provincias, setProvincias] = useState<string[]>(zona?.provincias ?? []);
+  const [codigos, setCodigos] = useState(zona?.codigosPostales.join(", ") ?? "");
+  const [activa, setActiva] = useState(zona?.activa ?? true);
+  const [errores, setErrores] = useState<Errores>({});
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [borrando, setBorrando] = useState(false);
+
+  const enfocarError = () =>
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(
+          `#${CSS.escape(id)} [aria-invalid="true"], #${CSS.escape(id)}-provincias[data-error] input`,
+        )
+        ?.focus(),
+    );
+
+  function alternar(p: string) {
+    setProvincias((l) =>
+      l.includes(p) ? l.filter((x) => x !== p) : PROVINCIAS.filter((x) => x === p || l.includes(x)),
+    );
+  }
+
+  function enviar() {
+    setError(null);
+    setAviso(null);
+    const e: Errores = {};
+    const centavos = leerPrecio(precio);
+    const leidos = leerCodigosPostales(codigos);
+    if (!nombre.trim()) e.nombre = "Escribí el nombre de la zona.";
+    if (centavos === null || centavos <= 0) e.precio = "Escribí el precio, por ejemplo 2.700.";
+    if (provincias.length === 0 && leidos.codigos.length === 0)
+      e.provincias = "Elegí al menos una provincia, o cargá códigos postales.";
+    if (leidos.invalidos.length > 0)
+      e.codigosPostales = `No entendimos ${leidos.invalidos.map((c) => `“${c}”`).join(", ")}. Cada código tiene 4 números, por ejemplo 4000.`;
+    setErrores(e);
+    if (Object.keys(e).length > 0) {
+      setError("Revisá los campos marcados.");
+      enfocarError();
+      return;
+    }
+    const datos: DatosZona = {
+      nombre: nombre.trim(),
+      precio: centavos ?? 0,
+      plazoEstimado: plazo.trim(),
+      provincias,
+      codigosPostales: leidos.codigos,
+      activa,
+    };
+    iniciar(async () => {
+      const r = await (zona ? acciones.editar(zona.id, datos) : acciones.crear(datos)).catch(
+        () => null,
+      );
+      if (!r) return setError("Algo falló de nuestro lado. Probá de nuevo en un rato.");
+      if (!r.ok) {
+        setErrores(r.campo ? { [r.campo]: r.mensaje } : {});
+        setError(r.campo ? "Revisá los campos marcados." : r.mensaje);
+        enfocarError();
+        return;
+      }
+      if (!zona) {
+        router.push(hrefZona(r.zona.id));
+        return;
+      }
+      setCodigos(r.zona.codigosPostales.join(", "));
+      setAviso("Listo: guardaste la zona.");
+      router.refresh();
+    });
+  }
+
+  function borrar() {
+    if (!zona) return;
+    iniciar(async () => {
+      const r = await acciones.borrar(zona.id).catch(() => null);
+      if (!r || !r.ok) {
+        setBorrando(false);
+        setError(r?.mensaje ?? "No pudimos borrar la zona. Probá de nuevo.");
+        return;
+      }
+      router.push(hrefZonas);
+    });
+  }
+
+  const titulo = zona ? zona.nombre : "Nueva zona";
+  const botonGuardar = (
+    <Boton type="submit" form={id} disabled={enCurso}>
+      {enCurso ? "Guardando…" : zona ? "Guardar zona" : "Crear zona"}
+    </Boton>
+  );
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 pt-4 md:px-10 md:pt-8">
+      <Link href={hrefZonas} className="text-sm font-extrabold">
+        ← Zonas de envío
+      </Link>
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-extrabold tracking-wide text-texto-suave uppercase">
+            {zona ? "Editar zona" : "Cargar zona"}
+          </p>
+          <h1 className="text-[1.75rem] md:text-4xl">{titulo}</h1>
+        </div>
+        <div className="hidden md:block">{botonGuardar}</div>
+      </div>
+
+      <p
+        aria-live="polite"
+        className="mt-4 rounded-campo bg-retrato px-4 py-3 font-bold empty:hidden"
+      >
+        {aviso}
+      </p>
+      <p
+        role="alert"
+        className="mt-4 rounded-campo bg-error-claro px-4 py-3 font-bold text-error empty:hidden"
+      >
+        {error}
+      </p>
+
+      <form
+        id={id}
+        noValidate
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          enviar();
+        }}
+        className="mt-4 flex flex-col gap-4"
+      >
+        <Tarjeta className="flex flex-col gap-4 p-4 md:p-5">
+          <Campo
+            etiqueta="Nombre"
+            value={nombre}
+            onChange={(ev) => setNombre(ev.target.value)}
+            error={errores.nombre}
+            placeholder="Norte"
+            maxLength={60}
+            required
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Campo
+              etiqueta="Precio ($)"
+              inputMode="decimal"
+              placeholder="2.700"
+              value={precio}
+              onChange={(ev) => setPrecio(ev.target.value)}
+              error={errores.precio}
+              required
+            />
+            <Campo
+              etiqueta="Plazo"
+              ayuda="Opcional. Lo ve quien compra."
+              placeholder="3 a 6 días"
+              value={plazo}
+              onChange={(ev) => setPlazo(ev.target.value)}
+              error={errores.plazoEstimado}
+              maxLength={40}
+            />
+          </div>
+        </Tarjeta>
+
+        <Tarjeta className="p-4 md:p-5">
+          <fieldset
+            id={`${id}-provincias`}
+            data-error={errores.provincias ? "" : undefined}
+            aria-describedby={`${id}-provincias-ayuda`}
+          >
+            <legend className="mb-2 font-extrabold">
+              Provincias · {provincias.length === 1 ? "1 elegida" : `${provincias.length} elegidas`}
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {PROVINCIAS.map((p) => (
+                <label
+                  key={p}
+                  className="flex min-h-10 cursor-pointer items-center rounded-full px-3.5 text-sm font-extrabold contorno-interno has-checked:bg-oscuro has-checked:text-sobre-oscuro has-[:focus-visible]:anillo-foco"
+                >
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={provincias.includes(p)}
+                    onChange={() => alternar(p)}
+                  />
+                  {p}
+                </label>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
+              <button
+                type="button"
+                className="font-extrabold underline"
+                onClick={() => setProvincias([...PROVINCIAS])}
+              >
+                Elegir todas
+              </button>
+              <button
+                type="button"
+                className="font-extrabold underline"
+                onClick={() => setProvincias([])}
+              >
+                Sacar todas
+              </button>
+            </div>
+            {errores.provincias ? (
+              <p className="mt-2 text-sm font-bold text-error">{errores.provincias}</p>
+            ) : null}
+            <p id={`${id}-provincias-ayuda`} className="mt-2 text-sm text-texto-suave">
+              Si una provincia está en dos zonas, gana la que está más arriba en la lista.
+            </p>
+          </fieldset>
+        </Tarjeta>
+
+        <Tarjeta className="flex flex-col gap-2 p-4 md:p-5">
+          <label htmlFor={`${id}-codigos`} className="font-extrabold">
+            Códigos postales <span className="font-normal text-texto-suave">(opcional)</span>
+          </label>
+          <textarea
+            id={`${id}-codigos`}
+            value={codigos}
+            onChange={(ev) => setCodigos(ev.target.value)}
+            rows={2}
+            placeholder="4000, 4107"
+            aria-invalid={errores.codigosPostales ? true : undefined}
+            aria-describedby={`${id}-codigos-ayuda${errores.codigosPostales ? ` ${id}-codigos-error` : ""}`}
+            className="w-full rounded-campo border-2 border-contorno bg-fondo px-3.5 py-2.5 text-base aria-[invalid=true]:border-error aria-[invalid=true]:bg-error-claro"
+          />
+          {errores.codigosPostales ? (
+            <p id={`${id}-codigos-error`} className="text-sm font-bold text-error">
+              {errores.codigosPostales}
+            </p>
+          ) : null}
+          <p id={`${id}-codigos-ayuda`} className="text-sm text-texto-suave">
+            Separados por coma. Sirven para sumar localidades de otra provincia. Si un código postal
+            está en otra zona, gana el código postal.
+          </p>
+        </Tarjeta>
+
+        <Tarjeta className="p-4 md:p-5">
+          <Interruptor
+            etiqueta="Zona activa"
+            ayuda="Si la pausás, esas provincias no pueden comprar con envío."
+            activo={activa}
+            cambiar={setActiva}
+          />
+        </Tarjeta>
+
+        {zona ? (
+          <button
+            type="button"
+            onClick={() => setBorrando(true)}
+            className="self-start font-extrabold text-error underline"
+          >
+            Borrar zona
+          </button>
+        ) : null}
+      </form>
+
+      <div className="sticky bottom-[calc(4.6rem+env(safe-area-inset-bottom))] z-30 -mx-4 mt-4 border-t-2 border-banda bg-fondo px-4 py-3 md:hidden">
+        <div className="flex [&>*]:flex-1">{botonGuardar}</div>
+      </div>
+
+      <Dialogo abierto={borrando} alCerrar={() => setBorrando(false)} titulo={`¿Borrar ${titulo}?`}>
+        <p className="mt-2 leading-relaxed">
+          Esas provincias dejan de tener envío si ninguna otra zona las cubre. Los pedidos que ya se
+          hicieron no cambian.
+        </p>
+        <p className="mt-2 text-sm text-texto-suave">
+          Si solo querés frenarla un tiempo, pausala con “Zona activa”.
+        </p>
+        <div className="mt-5 flex flex-col gap-2 md:flex-row-reverse">
+          <Boton onClick={borrar} disabled={enCurso} className="md:flex-1">
+            {enCurso ? "Borrando…" : "Sí, borrar la zona"}
+          </Boton>
+          <Boton variante="contorno" onClick={() => setBorrando(false)} className="md:flex-1">
+            Volver
+          </Boton>
+        </div>
+      </Dialogo>
+    </div>
+  );
+}
