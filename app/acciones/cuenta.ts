@@ -6,15 +6,24 @@ import {
   esAdmin,
 } from "@/core/cuentas/casos-de-uso";
 import type { UsuarioSesion } from "@/core/cuentas/tipos";
+import * as links from "@/core/cuentas/tokens";
 import {
   cerrarSesion,
   dependenciasCuentas,
+  dependenciasTokensCuenta,
   iniciarSesion,
   ipDelCliente,
   sesionActual as sesion,
 } from "@/infra/sesion";
 import { fallo, MENSAJES } from "./mensajes";
-import type { CampoCuenta, ResultadoCuenta, UsuarioActual } from "./tipos";
+import type {
+  CampoCuenta,
+  ResultadoConfirmarEmail,
+  ResultadoCuenta,
+  ResultadoPedirLink,
+  ResultadoRestablecer,
+  UsuarioActual,
+} from "./tipos";
 
 /*
  * Cuenta: email y contraseña (y la sesión de Google). Contrato en ./tipos.ts.
@@ -87,4 +96,48 @@ export async function salir(): Promise<void> {
 
 export async function ingresoConGoogleDisponible(): Promise<boolean> {
   return !!(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
+}
+
+// ─────────────────────────── Recuperar contraseña y verificar email ───────────────────────────
+
+/** Manda el link para elegir otra contraseña. Responde igual exista o no la cuenta. */
+export async function pedirRecuperacionContrasenia(datos: {
+  email: string;
+}): Promise<ResultadoPedirLink> {
+  const r = await links.pedirRecuperacion(
+    dependenciasTokensCuenta(),
+    texto((datos ?? {}).email, 300),
+    await ipDelCliente(),
+  );
+  return r.ok ? { ok: true } : fallo(r.error);
+}
+
+/** Con el token del link: guarda la contraseña nueva e inicia la sesión. */
+export async function restablecerContrasenia(datos: {
+  token: string;
+  contrasenia: string;
+}): Promise<ResultadoRestablecer> {
+  const d = (datos ?? {}) as Record<string, unknown>;
+  const r = await links.restablecerContrasenia(
+    dependenciasTokensCuenta(),
+    texto(d.token, 200),
+    texto(d.contrasenia, 200),
+  );
+  if (!r.ok) return fallo(r.error);
+  await iniciarSesion(r.usuario);
+  return { ok: true, usuario: paraMostrar(r.usuario) };
+}
+
+/** Manda el link para confirmar el email de la cuenta de la sesión. */
+export async function pedirVerificacionEmail(): Promise<ResultadoPedirLink> {
+  const u = await sesion();
+  if (!u) return fallo("sin_sesion");
+  const r = await links.pedirVerificacion(dependenciasTokensCuenta(), u.id);
+  return r.ok ? { ok: true } : fallo(r.error === "no_existe" ? "sin_sesion" : r.error);
+}
+
+/** Con el token del link: marca el email como confirmado. No inicia sesión. */
+export async function confirmarEmail(token: string): Promise<ResultadoConfirmarEmail> {
+  const r = await links.verificarEmail(dependenciasTokensCuenta(), texto(token, 200));
+  return r.ok ? { ok: true } : fallo(r.error);
 }

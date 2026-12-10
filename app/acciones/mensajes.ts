@@ -43,6 +43,11 @@ export const MENSAJES = {
   nombre_invalido: "Escribí tu nombre.",
   email_invalido: "Revisá el email.",
   contrasenia_invalida: "La contraseña tiene que tener entre 8 y 72 caracteres.",
+  // Recuperar contraseña y verificar email
+  token_invalido: "Este link ya no sirve: venció o ya se usó. Pedí uno nuevo.",
+  ya_verificado: "Tu email ya está confirmado.",
+  sin_sesion: "Ingresá a tu cuenta para pedir el link.",
+  no_se_pudo_enviar: "No pudimos mandar el email. Probá de nuevo en un rato.",
 } as const;
 
 export type ClaveMensaje = keyof typeof MENSAJES;
