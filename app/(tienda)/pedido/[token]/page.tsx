@@ -246,6 +246,24 @@ function AvisoRechazo({ motivo }: { motivo: string }) {
   );
 }
 
+/** El número para seguir el envío, a la vista y para copiar. */
+function Seguimiento({ numero }: { numero: string }) {
+  return (
+    <section
+      aria-labelledby="titulo-seguimiento"
+      className="max-w-md rounded-tarjeta bg-banda px-5 py-4 contorno"
+    >
+      <h2 id="titulo-seguimiento" className="text-xl">
+        Seguí tu envío
+      </h2>
+      <DatoCopiable etiqueta="Número de seguimiento de Andreani" valor={numero} />
+      <p className="text-sm leading-relaxed">
+        Pegalo en la página de Andreani para ver por dónde va. Puede tardar un día en aparecer.
+      </p>
+    </section>
+  );
+}
+
 async function BloqueTransferencia({
   token,
   motivoRechazo,
@@ -342,6 +360,10 @@ async function Contenido({
         </header>
 
         {esperandoMercadoPago && vuelta === "aprobado" ? <ConfirmandoPago /> : null}
+
+        {pedido.estado === "despachado" && pedido.numeroSeguimiento ? (
+          <Seguimiento numero={pedido.numeroSeguimiento} />
+        ) : null}
 
         {pedido.descargas.length > 0 || pedido.descargaPendiente ? (
           <Descargas descargas={pedido.descargas} pendiente={pedido.descargaPendiente} />

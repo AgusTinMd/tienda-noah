@@ -14,7 +14,8 @@ import type { DetallePedidoPanel, ResultadoAccionPanel } from "@/app/acciones/ti
 import { Boton } from "@/componentes/Boton";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
 import { formatearPrecio } from "@/componentes/formato";
-import { IconoAlerta, IconoArchivo } from "@/componentes/iconos";
+import { Campo, CampoSelector } from "@/componentes/Campo";
+import { IconoAlerta, IconoArchivo, IconoCamion } from "@/componentes/iconos";
 import { Insignia } from "@/componentes/Insignia";
 import { Tarjeta, type TonoTarjeta } from "@/componentes/Tarjeta";
 import { fechaConHora } from "@/componentes/tiempo";
@@ -26,7 +27,18 @@ const MEDIO = { transferencia: "Transferencia", mercadopago: "Mercado Pago" } as
 const FORMATO = { fisico: "Físico", digital: "Digital (PNG)" } as const;
 const fecha = (d: Date | string) => fechaConHora(new Date(d));
 
-type Dialogos = "rechazar" | "cancelar" | "revisado" | null;
+type Dialogos = "rechazar" | "cancelar" | "revisado" | "despachar" | null;
+
+/** Empresas de envío que ofrece el diálogo de despacho. La primera es la de siempre. */
+export const EMPRESAS_ENVIO = ["Andreani", "Correo Argentino", "OCA", "Otra"] as const;
+
+export interface DatosDespacho {
+  numeroSeguimiento: string;
+  empresa: string;
+}
+
+/** Despachar un pedido. Llega como prop: la página la pasa cuando la acción existe. */
+export type Despachar = (id: string, datos: DatosDespacho) => Promise<ResultadoAccionPanel>;
 
 function Bloque({
   titulo,
@@ -103,7 +115,13 @@ function CampoMotivo({
 }
 
 /** Detalle de un pedido en el panel, con las acciones que su estado permite. */
-export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel }) {
+export function DetallePedido({
+  pedido: inicial,
+  despachar,
+}: {
+  pedido: DetallePedidoPanel;
+  despachar?: Despachar;
+}) {
   const router = useRouter();
   const [pedido, setPedido] = useState(inicial);
   const [enCurso, iniciar] = useTransition();
@@ -111,6 +129,8 @@ export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel 
   const [aviso, setAviso] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogos>(null);
   const [texto, setTexto] = useState("");
+  const [empresa, setEmpresa] = useState<string>(EMPRESAS_ENVIO[0]);
+  const [otraEmpresa, setOtraEmpresa] = useState("");
 
   const p = pedido;
   /** Solo un pedido que espera la transferencia puede tener el comprobante pendiente. */
@@ -121,6 +141,8 @@ export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel 
     setError(null);
     setAviso(null);
     setTexto("");
+    setEmpresa(EMPRESAS_ENVIO[0]);
+    setOtraEmpresa("");
     setDialogo(d);
   }
 
@@ -202,6 +224,23 @@ export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel 
 
       <div className="mt-4 grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-4">
+          {p.acciones.despachar && despachar ? (
+            <Bloque titulo="Para despachar" tono="banda">
+              <div className="flex gap-3">
+                <span className="shrink-0">
+                  <IconoCamion />
+                </span>
+                <p className="leading-relaxed">
+                  Está pagado. Cuando lo lleves a la sucursal, cargá el número de seguimiento: le
+                  mandamos a {nombre} un email para que siga el envío.
+                </p>
+              </div>
+              <Boton className="mt-3" onClick={() => abrir("despachar")} disabled={enCurso}>
+                Marcar como despachado
+              </Boton>
+            </Bloque>
+          ) : null}
+
           {p.requiereRevision ? (
             <Bloque titulo="Pago de Mercado Pago para revisar" tono="acento-claro">
               <div className="flex gap-3">
@@ -540,6 +579,66 @@ export function DetallePedido({ pedido: inicial }: { pedido: DetallePedidoPanel 
             requerido={false}
           />
           {botonesDialogo("Marcar como revisado")}
+        </form>
+      </Dialogo>
+
+      <Dialogo
+        abierto={dialogo === "despachar"}
+        alCerrar={() => setDialogo(null)}
+        titulo={`Despachar ${p.numero}`}
+      >
+        <form
+          noValidate
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            if (!despachar) return;
+            const numero = texto.replace(/\s+/g, "");
+            const nombreEmpresa = empresa === "Otra" ? otraEmpresa.trim() : empresa;
+            if (!numero) return setError("Escribí el número de seguimiento.");
+            if (!nombreEmpresa) return setError("Escribí el nombre de la empresa de envío.");
+            ejecutar(
+              () => despachar(p.id, { numeroSeguimiento: numero, empresa: nombreEmpresa }),
+              `Listo: el pedido está en camino. Le mandamos a ${nombre} el email con el número de seguimiento.`,
+            );
+          }}
+        >
+          <p className="mt-2 leading-relaxed">
+            Copiá el número que te dio la empresa de envío. Le mandamos a {nombre} un email con el
+            número para que siga el envío.
+          </p>
+          <CampoSelector
+            etiqueta="Empresa"
+            className="mt-4"
+            value={empresa}
+            onChange={(ev) => setEmpresa(ev.target.value)}
+            opciones={EMPRESAS_ENVIO.map((e) => ({ valor: e, texto: e }))}
+          />
+          {empresa === "Otra" ? (
+            <Campo
+              etiqueta="Nombre de la empresa"
+              className="mt-3"
+              value={otraEmpresa}
+              onChange={(ev) => setOtraEmpresa(ev.target.value)}
+              maxLength={60}
+              required
+            />
+          ) : null}
+          <Campo
+            etiqueta="Número de seguimiento"
+            className="mt-3"
+            value={texto}
+            onChange={(ev) => setTexto(ev.target.value)}
+            ayuda={
+              empresa === "Andreani"
+                ? "Son 15 números. Lo encontrás en el ticket de Andreani."
+                : "Lo encontrás en el ticket del envío."
+            }
+            autoComplete="off"
+            inputMode={empresa === "Andreani" ? "numeric" : "text"}
+            maxLength={40}
+            required
+          />
+          {botonesDialogo("Marcar como despachado", !texto.trim())}
         </form>
       </Dialogo>
     </div>
