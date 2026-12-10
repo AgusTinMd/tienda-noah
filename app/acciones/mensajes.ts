@@ -58,3 +58,35 @@ export function mensajeErrorIngreso(codigo: string | null | undefined): string |
   }
   return "No pudimos ingresar con Google. Probá de nuevo.";
 }
+
+/** Textos del panel de catálogo (productos, fotos, archivos digitales y categorías). */
+export const MENSAJES_CATALOGO = {
+  no_autorizado: MENSAJES.no_autorizado,
+  no_existe: "No encontramos ese producto. Recargá la página.",
+  categoria_no_existe: "No encontramos esa categoría. Recargá la página.",
+  falta_nombre: "Escribí el nombre.",
+  nombre_largo: "El nombre es demasiado largo.",
+  descripcion_larga: "La descripción es demasiado larga: hasta 5000 caracteres.",
+  sin_formatos: "Activá al menos un formato: físico o digital.",
+  precio_invalido: "El precio tiene que ser mayor que cero.",
+  stock_invalido: "El stock tiene que ser un número entero, de 0 para arriba.",
+  slug_invalido:
+    "La dirección solo puede tener minúsculas, números y guiones (por ejemplo, print-cafe).",
+  slug_en_uso: "Ya hay otro con esa dirección. Elegí otra.",
+  categoria_inexistente: "Esa categoría ya no existe. Recargá la página.",
+  archivado: "Este producto está archivado. Restauralo antes de publicarlo.",
+  tiene_pedidos: "Este producto ya está en pedidos, así que no se puede borrar. Podés archivarlo.",
+  archivo_en_pedidos:
+    "Ese archivo ya lo compraron: no se puede quitar, porque esos clientes lo siguen descargando.",
+  lista_invalida: "La lista cambió mientras ordenabas. Recargá la página y probá de nuevo.",
+  limite_fotos: "Llegaste al máximo de 10 fotos. Quitá una para sumar otra.",
+  ruta_invalida: "No pudimos registrar el archivo. Probá subirlo de nuevo.",
+  sin_archivo: "No nos llegó el archivo. Probá subirlo de nuevo.",
+  tipo_invalido: "El archivo tiene que ser PNG, JPG, WebP, PDF o ZIP.",
+  foto_tipo_invalido: "La foto tiene que ser JPG, PNG o WebP.",
+  muy_grande: "El archivo puede pesar hasta 50 MB.",
+  foto_muy_grande: "La foto puede pesar hasta 5 MB.",
+  nombre_invalido: "Escribí el nombre del archivo.",
+  sin_formato_digital: "Este producto no tiene formato digital. Activalo antes de cargar archivos.",
+  categoria_con_productos: "La categoría tiene productos. Pasalos a otra antes de borrarla.",
+} as const;

@@ -1,3 +1,4 @@
+import type { AlmacenCatalogo } from "@/core/catalogo/panel-tipos";
 import type { FirmadorDescargas } from "@/core/descargas/puertos";
 import type { AlmacenComprobantes } from "@/core/pagos/puertos";
 import { BUCKETS } from "./buckets";
@@ -165,5 +166,15 @@ export function firmadorDescargas(cliente: ClienteStorage): FirmadorDescargas {
   return {
     urlDeDescarga: (ruta, segundos, nombreArchivo) =>
       cliente.urlDeDescarga(BUCKETS.privado.id, ruta, segundos, nombreArchivo),
+  };
+}
+
+/** Fotos (bucket público `imagenes`) y archivos digitales (bucket privado) del panel de catálogo. */
+export function almacenCatalogo(cliente: ClienteStorage): AlmacenCatalogo {
+  const id = (bucket: "imagenes" | "privado") => BUCKETS[bucket].id;
+  return {
+    urlDeSubida: (bucket, ruta) => cliente.urlDeSubida(id(bucket), ruta),
+    leerInicio: (bucket, ruta, cantidad) => cliente.leerInicio(id(bucket), ruta, cantidad),
+    borrar: (bucket, ruta) => cliente.borrar(id(bucket), ruta),
   };
 }
