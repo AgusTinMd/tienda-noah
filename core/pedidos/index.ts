@@ -5,3 +5,5 @@ export * from "./estados";
 export * from "./numero";
 export * from "./casos-de-uso";
 export * from "./vista";
+export * from "./panel";
+export * from "./vista-panel";

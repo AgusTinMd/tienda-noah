@@ -15,7 +15,9 @@
  */
 import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
+import type { ResumenPanel } from "@/core/pedidos/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
+import type { DetallePedidoPanel, FilaPedidoPanel } from "@/core/pedidos/vista-panel";
 
 export type { Formato } from "@/core/catalogo/tipos";
 export type { Centavos } from "@/core/compartido/dinero";
@@ -244,6 +246,11 @@ export interface VistaPedido {
   /** Mostrar los datos de transferencia y la subida (pendiente, transferencia y sin vencer). */
   puedeSubirComprobante: boolean;
   comprobanteSubido: boolean;
+  /**
+   * Noah rechazó el comprobante: el motivo, para mostrarlo arriba de la subida ("No pudimos
+   * confirmar tu pago: …"). Null si no hubo rechazo o ya no está pendiente de pago.
+   */
+  comprobanteRechazado: string | null;
   /** Links de descarga de los ítems digitales; vacío si el pedido no está pago. */
   descargas: DescargaPedido[];
   /** Se pagó un digital sin archivo cargado: Noah lo manda a mano. */
@@ -331,3 +338,92 @@ export type ResultadoCuenta =
 
 /** Reglas de la contraseña, para validar en el formulario antes de mandar. */
 export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
+
+// ─────────────────────────────── Panel: pedidos (app/acciones/panel/pedidos.ts) ───────────────────────────────
+//
+//   resumenPanel(): Promise<ResultadoResumenPanel>
+//     (inicio del panel: comprobantes por revisar, pedidos para despachar, transferencias que
+//     vencen en 24 h, pagos de Mercado Pago para revisar y productos con stock bajo; el umbral
+//     de stock bajo sale de ConfigTienda, 3 por defecto)
+//   listarPedidos(filtro?: FiltroPedidosPanel): Promise<ResultadoListaPedidos>
+//   verPedidoPanel(id: string): Promise<ResultadoPedidoPanel>
+//     (detalle con ítems, envío, historial y link firmado al comprobante, que anda 5 minutos)
+//   linkComprobante(id: string): Promise<ResultadoComprobantePanel>
+//     (link nuevo cuando venció el del detalle)
+//   confirmarTransferencia(id: string): Promise<ResultadoAccionPanel>
+//     (pasa a pagado; el comprador recibe el email de pago confirmado y, si hay digitales,
+//     ya puede descargarlos)
+//   rechazarTransferencia(id: string, motivo: string): Promise<ResultadoAccionPanel>
+//     (motivo obligatorio. Vuelve a pendiente de pago con el mismo vencimiento de 48 h desde la
+//     compra, sin extenderlo; el stock sigue reservado. El comprador recibe "No pudimos
+//     confirmar tu pago" con el motivo y puede subir otro comprobante. El rechazado queda en el
+//     historial. Si no paga a tiempo, la reserva vence y se cancela sola)
+//   cancelarPedido(id: string, motivo: string): Promise<ResultadoAccionPanel>
+//     (solo antes del pago: devuelve el stock y avisa al comprador con el motivo)
+//   marcarEntregado(id: string): Promise<ResultadoAccionPanel>
+//     (pedido despachado → entregado; además del automático a los 15 días)
+//
+// Todas son solo para admin: sin sesión de admin devuelven Fallo<"no_autorizado"> y no hacen
+// nada. Igual, las páginas del panel tienen que llamar a `requerirAdmin()` (de @/infra/sesion)
+// para no mostrarse a nadie más. Cada acción queda en el historial con el email del admin.
+// Las acciones devuelven el detalle actualizado, para refrescar la pantalla sin otra llamada.
+// `acciones` del detalle dice qué botones mostrar. Despachar va en otra tarea (todavía no hay
+// acción para eso).
+
+export type {
+  AccionesPedidoPanel,
+  DetallePedidoPanel,
+  EventoPedidoPanel,
+  FilaPedidoPanel,
+  ItemPedidoPanel,
+} from "@/core/pedidos/vista-panel";
+export type { CausaCancelacion } from "@/core/pedidos/tipos";
+export type { ProductoStockBajo, ResumenPanel } from "@/core/pedidos/panel";
+
+export interface FiltroPedidosPanel {
+  /** Sin estado: todos. */
+  estado?: EstadoPedido | null;
+  /** Solo los marcados para resolver a mano. */
+  soloRevision?: boolean;
+  /** Número ("NS-0012", "12", "#12"), email o nombre del comprador. */
+  busqueda?: string;
+  /** Desde 1. */
+  pagina?: number;
+  /** 20 por defecto, 50 como mucho. */
+  porPagina?: number;
+}
+
+export interface ListaPedidosPanel {
+  /** Los más nuevos primero. */
+  pedidos: FilaPedidoPanel[];
+  total: number;
+  pagina: number;
+  paginas: number;
+  porPagina: number;
+}
+
+type NoAutorizado = Fallo<"no_autorizado">;
+
+export type ResultadoResumenPanel = { ok: true; resumen: ResumenPanel } | NoAutorizado;
+
+export type ResultadoListaPedidos = { ok: true; lista: ListaPedidosPanel } | NoAutorizado;
+
+export type ResultadoPedidoPanel =
+  { ok: true; pedido: DetallePedidoPanel } | NoAutorizado | Fallo<"no_existe">;
+
+export type ResultadoComprobantePanel =
+  | { ok: true; url: string; duracionSegundos: number }
+  | NoAutorizado
+  | Fallo<"no_existe" | "sin_comprobante">;
+
+export type ErrorAccionPanel =
+  | "no_autorizado"
+  | "no_existe"
+  /** El pedido no está en un estado que admita la acción (por ejemplo, ya se pagó). */
+  | "no_corresponde"
+  /** Otro proceso lo cambió mientras tanto: recargar. */
+  | "conflicto"
+  | "falta_motivo";
+
+export type ResultadoAccionPanel =
+  { ok: true; pedido: DetallePedidoPanel } | Fallo<ErrorAccionPanel>;

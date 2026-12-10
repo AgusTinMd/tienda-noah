@@ -1,0 +1,210 @@
+import type { Formato } from "../catalogo/tipos";
+import { multiplicar, type Centavos } from "../compartido/dinero";
+import { puedeTransicionar } from "./estados";
+import { numeroLegible } from "./numero";
+import type {
+  Actor,
+  CausaCancelacion,
+  Direccion,
+  EstadoPedido,
+  EventoPedido,
+  MedioPago,
+  Pedido,
+} from "./tipos";
+
+/** Un pedido en la lista del panel. */
+export interface FilaPedidoPanel {
+  /** Para las acciones y el link al detalle. */
+  id: string;
+  /** "NS-0012". */
+  numero: string;
+  estado: EstadoPedido;
+  /** Texto del estado para Noah, p. ej. "Comprobante por revisar". */
+  estadoTexto: string;
+  medioPago: MedioPago;
+  comprador: { nombre: string; email: string };
+  total: Centavos;
+  /** Unidades en total (físicas y digitales). */
+  unidades: number;
+  tieneFisicos: boolean;
+  tieneDigitales: boolean;
+  creadoEn: Date;
+  /** Fin de la reserva, si todavía no se pagó. */
+  venceEn: Date | null;
+  /** Pendiente de pago con la reserva ya vencida: el cron lo cancela en minutos. */
+  reservaVencida: boolean;
+  comprobanteSubido: boolean;
+  /** Caso para resolver a mano (por ejemplo, pago tardío sin stock). */
+  requiereRevision: boolean;
+}
+
+export interface ItemPedidoPanel {
+  nombre: string;
+  formato: Formato;
+  cantidad: number;
+  precioUnitario: Centavos;
+  subtotal: Centavos;
+}
+
+/** Un cambio de estado en el historial del detalle. */
+export interface EventoPedidoPanel {
+  de: EstadoPedido | null;
+  a: EstadoPedido;
+  /** "Transferencia confirmada", "Comprobante rechazado", "Venció la reserva"... */
+  texto: string;
+  /** "Comprador", "Mercado Pago", "Automático" o el email del admin. */
+  autor: string;
+  /** Motivo de un rechazo o una cancelación; número de seguimiento al despachar. */
+  detalle: string | null;
+  en: Date;
+}
+
+/** Qué botones mostrar: cada uno es true solo si el estado actual admite la acción. */
+export interface AccionesPedidoPanel {
+  confirmarTransferencia: boolean;
+  rechazarTransferencia: boolean;
+  cancelar: boolean;
+  despachar: boolean;
+  marcarEntregado: boolean;
+}
+
+export interface DetallePedidoPanel extends FilaPedidoPanel {
+  telefono: string | null;
+  direccion: Direccion | null;
+  items: ItemPedidoPanel[];
+  subtotal: Centavos;
+  costoEnvio: Centavos;
+  /** Token del link público de seguimiento: /pedido/<token>. */
+  token: string;
+  numeroSeguimiento: string | null;
+  /** Id del pago de Mercado Pago, para buscarlo en su panel. */
+  mercadoPagoPago: string | null;
+  causaCancelacion: CausaCancelacion | null;
+  motivoCancelacion: string | null;
+  pagadoEn: Date | null;
+  despachadoEn: Date | null;
+  entregadoEn: Date | null;
+  canceladoEn: Date | null;
+  /**
+   * Link firmado al comprobante de transferencia. Anda `duracionSegundos` (5 minutos): pasado
+   * ese tiempo, pedir otro con `linkComprobante`. Null si no hay comprobante.
+   */
+  comprobante: { url: string; subidoEn: Date | null; duracionSegundos: number } | null;
+  acciones: AccionesPedidoPanel;
+  /** Del más viejo al más nuevo. */
+  historial: EventoPedidoPanel[];
+}
+
+const TEXTOS: Record<EstadoPedido, string> = {
+  pendiente_pago: "Pendiente de pago",
+  en_revision: "Comprobante por revisar",
+  pagado: "Pagado: para despachar",
+  despachado: "Despachado",
+  entregado: "Entregado",
+  cancelado: "Cancelado",
+};
+
+function estadoTexto(pedido: Pedido, vencida: boolean): string {
+  if (pedido.estado !== "pendiente_pago") return TEXTOS[pedido.estado];
+  if (vencida) return "Reserva vencida";
+  return pedido.medioPago === "mercadopago" ? "Esperando el pago" : "Esperando la transferencia";
+}
+
+export function filaDelPedidoPanel(pedido: Pedido, prefijo: string, ahora: Date): FilaPedidoPanel {
+  const reservaVencida =
+    pedido.estado === "pendiente_pago" && pedido.venceEn !== null && pedido.venceEn <= ahora;
+  return {
+    id: pedido.id,
+    numero: numeroLegible(prefijo, pedido.numero),
+    estado: pedido.estado,
+    estadoTexto: estadoTexto(pedido, reservaVencida),
+    medioPago: pedido.medioPago,
+    comprador: { nombre: pedido.comprador.nombre, email: pedido.comprador.email },
+    total: pedido.total,
+    unidades: pedido.items.reduce((n, i) => n + i.cantidad, 0),
+    tieneFisicos: pedido.items.some((i) => i.formato === "fisico"),
+    tieneDigitales: pedido.items.some((i) => i.formato === "digital"),
+    creadoEn: pedido.creadoEn,
+    venceEn: pedido.venceEn,
+    reservaVencida,
+    comprobanteSubido: pedido.comprobanteRuta !== null,
+    requiereRevision: pedido.requiereRevision,
+  };
+}
+
+const AUTORES: Record<Exclude<Actor["tipo"], "admin">, string> = {
+  comprador: "Comprador",
+  mercadopago: "Mercado Pago",
+  sistema: "Automático",
+};
+
+/** Texto y autor de un cambio de estado, para el historial del panel. */
+export function textoDelEvento(e: EventoPedido): { texto: string; autor: string } {
+  const autor = e.actor.tipo === "admin" ? e.actor.email : AUTORES[e.actor.tipo];
+  return { texto: textoCambio(e), autor };
+}
+
+function textoCambio(e: EventoPedido): string {
+  if (e.de === null) return "Pedido creado";
+  if (e.a === "en_revision") return "Comprobante subido";
+  if (e.de === "en_revision" && e.a === "pendiente_pago") return "Comprobante rechazado";
+  if (e.a === "cancelado") return e.actor.tipo === "sistema" ? "Venció la reserva" : "Cancelado";
+  if (e.a === "despachado") return "Despachado";
+  const pago = (e.a === "pagado" || e.a === "entregado") && e.de !== "despachado";
+  if (pago && e.de === "en_revision") return "Transferencia confirmada";
+  if (pago && e.de === "cancelado") return "Pago tardío: pedido reactivado";
+  if (pago) return "Pago aprobado";
+  return TEXTOS[e.a];
+}
+
+function acciones(pedido: Pedido): AccionesPedidoPanel {
+  const enRevision = pedido.estado === "en_revision";
+  return {
+    confirmarTransferencia: enRevision,
+    rechazarTransferencia: enRevision,
+    cancelar: puedeTransicionar(pedido.estado, "cancelado"),
+    despachar: pedido.estado === "pagado",
+    marcarEntregado: pedido.estado === "despachado",
+  };
+}
+
+export function detalleDelPedidoPanel(
+  pedido: Pedido,
+  historial: EventoPedido[],
+  prefijo: string,
+  ahora: Date,
+  comprobante: { url: string; duracionSegundos: number } | null,
+): DetallePedidoPanel {
+  return {
+    ...filaDelPedidoPanel(pedido, prefijo, ahora),
+    telefono: pedido.comprador.telefono,
+    direccion: pedido.direccion,
+    items: pedido.items.map((i) => ({
+      nombre: i.nombreProducto,
+      formato: i.formato,
+      cantidad: i.cantidad,
+      precioUnitario: i.precioUnitario,
+      subtotal: multiplicar(i.precioUnitario, i.cantidad),
+    })),
+    subtotal: pedido.subtotal,
+    costoEnvio: pedido.costoEnvio,
+    token: pedido.tokenSeguimiento,
+    numeroSeguimiento: pedido.numeroSeguimiento,
+    mercadoPagoPago: pedido.mercadoPagoPago,
+    causaCancelacion: pedido.causaCancelacion,
+    motivoCancelacion: pedido.motivoCancelacion,
+    pagadoEn: pedido.pagadoEn,
+    despachadoEn: pedido.despachadoEn,
+    entregadoEn: pedido.entregadoEn,
+    canceladoEn: pedido.canceladoEn,
+    comprobante: comprobante ? { ...comprobante, subidoEn: pedido.comprobanteSubidoEn } : null,
+    acciones: acciones(pedido),
+    historial: historial.map((e) => ({
+      de: e.de,
+      a: e.a,
+      ...textoDelEvento(e),
+      detalle: e.detalle,
+      en: e.en,
+    })),
+  };
+}

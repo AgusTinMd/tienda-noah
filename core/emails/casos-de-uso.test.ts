@@ -44,6 +44,9 @@ function pedido(cambios: Partial<Pedido> = {}): Pedido {
     numeroSeguimiento: null,
     requiereRevision: false,
     motivoCancelacion: null,
+    causaCancelacion: null,
+    motivoRechazo: null,
+    rechazosComprobante: 0,
     pagadoEn: null,
     despachadoEn: null,
     entregadoEn: null,
@@ -103,6 +106,60 @@ describe("avisarPedido", () => {
       transferencia: { alias: "noah.mp", cbu: "000", titular: "Noah" },
     });
     expect(cola.de("p1", "pedido_recibido")?.estado).toBe("enviado");
+  });
+
+  it("en la cancelación dice por qué: panel con su motivo, vencimiento sin motivo", async () => {
+    const cancelado = (causa: "panel" | "vencimiento", motivo: string, id: string) =>
+      guardar(
+        pedido({
+          id,
+          estado: "cancelado",
+          venceEn: null,
+          causaCancelacion: causa,
+          motivoCancelacion: motivo,
+        }),
+      );
+    await avisarPedido(deps, cancelado("panel", "Pedido duplicado", "p1"), "pedido_cancelado");
+    await avisarPedido(deps, cancelado("vencimiento", "vencido", "p2"), "pedido_cancelado");
+    expect(datosEnviados(0).cancelacion).toEqual({ causa: "panel", motivo: "Pedido duplicado" });
+    expect(datosEnviados(1).cancelacion).toEqual({ causa: "vencimiento", motivo: null });
+  });
+
+  it("el pago no confirmado lleva el motivo del rechazo y los datos para transferir", async () => {
+    const rechazado = guardar(
+      pedido({ motivoRechazo: "El monto no coincide", rechazosComprobante: 1 }),
+    );
+    await avisarPedido(deps, rechazado, "pago_no_confirmado");
+    expect(datosEnviados()).toMatchObject({
+      motivoRechazo: "El monto no coincide",
+      transferencia: { alias: "noah.mp" },
+    });
+    expect(cola.de("p1", "pago_no_confirmado", 1)?.estado).toBe("enviado");
+  });
+
+  it("cada comprobante rechazado abre otra ronda: el email de comprobante sale de nuevo", async () => {
+    const p = guardar(pedido({ estado: "en_revision", venceEn: null }));
+    await avisarPedido(deps, p, "comprobante_recibido");
+    const otraVez = guardar(
+      pedido({ estado: "en_revision", venceEn: null, rechazosComprobante: 1 }),
+    );
+    await avisarPedido(deps, otraVez, "comprobante_recibido");
+    await avisarPedido(deps, otraVez, "comprobante_recibido");
+    expect(enviador.enviados.map((e) => e.asunto)).toEqual([
+      "comprobante_recibido NS-0012",
+      "comprobante_recibido NS-0012",
+    ]);
+  });
+
+  it("descarta un email de un comprobante anterior que quedó pendiente", async () => {
+    guardar(pedido({ rechazosComprobante: 1 }));
+    await cola.encolar({ pedidoId: "p1", tipo: "pago_no_confirmado", ronda: 0 }, ahora);
+    expect(await reintentarEmails(deps)).toEqual({ enviados: 0, fallidos: 0, descartados: 1 });
+  });
+
+  it("fuera de una cancelación no lleva datos de cancelación", async () => {
+    await avisarPedido(deps, guardar(pedido()), "pedido_recibido");
+    expect(datosEnviados().cancelacion).toBeNull();
   });
 
   it("solo incluye los datos bancarios en una transferencia pendiente", async () => {
@@ -202,15 +259,15 @@ describe("reintentarEmails (cron)", () => {
 
   it("no toma un email que otro proceso está mandando, salvo que el reclamo sea viejo", async () => {
     guardar(pedido());
-    await cola.encolar("p1", "pedido_recibido", ahora);
-    await cola.reclamar("p1", "pedido_recibido", ahora, ahora);
+    await cola.encolar({ pedidoId: "p1", tipo: "pedido_recibido", ronda: 0 }, ahora);
+    await cola.reclamar({ pedidoId: "p1", tipo: "pedido_recibido", ronda: 0 }, ahora, ahora);
     expect(await reintentarEmails(deps)).toEqual({ enviados: 0, fallidos: 0, descartados: 0 });
     ahora = new Date(ahora.getTime() + EMAILS.reclamoMs + MINUTO);
     expect(await reintentarEmails(deps)).toEqual({ enviados: 1, fallidos: 0, descartados: 0 });
   });
 
   it("descarta los emails de un pedido que ya no existe", async () => {
-    await cola.encolar("borrado", "pedido_recibido", ahora);
+    await cola.encolar({ pedidoId: "borrado", tipo: "pedido_recibido", ronda: 0 }, ahora);
     expect(await reintentarEmails(deps)).toEqual({ enviados: 0, fallidos: 0, descartados: 1 });
   });
 });
@@ -223,6 +280,9 @@ describe("qué email corresponde a cada estado", () => {
     ["recordatorio_transferencia", { estado: "pendiente_pago", medioPago: "mercadopago" }, false],
     ["comprobante_recibido", { estado: "en_revision" }, true],
     ["comprobante_recibido", { estado: "cancelado" }, false],
+    ["pago_no_confirmado", { estado: "pendiente_pago", rechazosComprobante: 1 }, true],
+    ["pago_no_confirmado", { estado: "pendiente_pago" }, false],
+    ["pago_no_confirmado", { estado: "en_revision", rechazosComprobante: 1 }, false],
     ["pago_confirmado", { estado: "entregado" }, true],
     ["pago_confirmado", { estado: "cancelado" }, false],
     ["pedido_cancelado", { estado: "cancelado" }, true],

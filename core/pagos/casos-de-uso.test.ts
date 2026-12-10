@@ -1,3 +1,4 @@
+import { SISTEMA } from "../pedidos/tipos";
 import { beforeEach, describe, expect, it } from "vitest";
 import { productoDePrueba } from "../catalogo/pruebas/fabricas";
 import { RepositorioCatalogoEnMemoria } from "../catalogo/pruebas/repositorio-en-memoria";
@@ -161,7 +162,7 @@ describe("iniciarPagoMercadoPago", () => {
     const cancelado = await pedidoNuevo({
       items: [{ productoId: "sticker", formato: "fisico", cantidad: 1 }],
     });
-    await cancelarPedido(pedidos, cancelado.id, "a mano");
+    await cancelarPedido(pedidos, cancelado.id, "a mano", SISTEMA);
     expect(await iniciarPagoMercadoPago(deps(), cancelado.id)).toEqual({
       ok: false,
       error: "transicion_invalida",
@@ -213,7 +214,7 @@ describe("procesarNotificacionPago", () => {
     const pedido = await pedidoNuevo({
       items: [{ productoId: "sticker", formato: "fisico", cantidad: 1 }],
     });
-    await cancelarPedido(pedidos, pedido.id, "vencido");
+    await cancelarPedido(pedidos, pedido.id, "vencido", SISTEMA);
     pasarela.pagos.set("pago-1", pagoInformado(pedido));
 
     await procesarNotificacionPago(deps(), "pago-1");

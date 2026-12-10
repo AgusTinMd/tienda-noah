@@ -21,6 +21,8 @@ function datos(cambios: Partial<DatosEmailPedido> = {}): DatosEmailPedido {
     tieneDigitales: true,
     tieneFisicos: true,
     numeroSeguimiento: null,
+    cancelacion: null,
+    motivoRechazo: null,
     ...cambios,
   };
 }
@@ -76,5 +78,32 @@ describe("plantillas de emails", () => {
     expect(
       plantillasPedido.pedido_despachado(datos({ numeroSeguimiento: "AND123" })).texto,
     ).toContain("AND123");
+  });
+
+  it("la cancelación explica la causa y muestra el motivo que escribió Noah", () => {
+    const vencido = plantillasPedido.pedido_cancelado(datos());
+    expect(vencido.texto).toContain("venció la reserva");
+    const panel = plantillasPedido.pedido_cancelado(
+      datos({ cancelacion: { causa: "panel", motivo: "Pedido duplicado" } }),
+    );
+    expect(panel.texto).toContain("Cancelamos tu pedido NS-0012");
+    expect(panel.texto).toContain("Motivo: Pedido duplicado");
+    expect(panel.texto).not.toContain("venció");
+  });
+
+  it("el pago no confirmado muestra el motivo y cómo seguir", () => {
+    const e = plantillasPedido.pago_no_confirmado(
+      datos({
+        medioPago: "transferencia",
+        motivoRechazo: "El monto no <coincide>",
+        venceEn: new Date("2026-12-12T18:30:00Z"),
+        transferencia: { alias: "noah.mp", cbu: "000", titular: "Noah" },
+      }),
+    );
+    expect(e.asunto).toBe("No pudimos confirmar tu pago: pedido NS-0012");
+    expect(e.texto).toContain("Motivo: El monto no <coincide>");
+    expect(e.html).toContain("El monto no &lt;coincide&gt;");
+    expect(e.texto).toContain("Alias: noah.mp");
+    expect(e.texto).toContain("12 de diciembre, 15:30");
   });
 });

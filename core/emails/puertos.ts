@@ -1,4 +1,4 @@
-import type { EmailEnCola, EmailSaliente, ResultadoEnvio, TipoEmailPedido } from "./tipos";
+import type { ClaveEmail, EmailEnCola, EmailSaliente, ResultadoEnvio } from "./tipos";
 
 /** Proveedor de emails (Resend). No tira errores: devuelve si salió o por qué no. */
 export interface EnviadorEmails {
@@ -6,20 +6,19 @@ export interface EnviadorEmails {
 }
 
 /**
- * Cola de emails de pedidos. Hay como mucho un registro por pedido y tipo: esa es la marca que
- * evita duplicados aunque el webhook llegue dos veces.
+ * Cola de emails de pedidos. Hay como mucho un registro por pedido, tipo y ronda: esa es la
+ * marca que evita duplicados aunque el webhook llegue dos veces.
  */
 export interface ColaEmails {
   /** Agrega el email como pendiente; si ya existe (en cualquier estado), no hace nada. */
-  encolar(pedidoId: string, tipo: TipoEmailPedido, ahora: Date): Promise<void>;
+  encolar(clave: ClaveEmail, ahora: Date): Promise<void>;
   /**
    * Toma un email pendiente para mandarlo: solo uno puede tenerlo a la vez. Un reclamo anterior a
    * `liberarReclamosAntesDe` se da por abandonado (el proceso se cortó) y se puede volver a tomar.
    * Devuelve null si no está pendiente o lo tiene otro.
    */
   reclamar(
-    pedidoId: string,
-    tipo: TipoEmailPedido,
+    clave: ClaveEmail,
     ahora: Date,
     liberarReclamosAntesDe: Date,
   ): Promise<EmailEnCola | null>;
@@ -29,8 +28,5 @@ export interface ColaEmails {
   /** Ya no corresponde mandarlo (el pedido cambió de estado o se borró). */
   descartar(id: string, motivo: string): Promise<void>;
   /** Pendientes para reintentar, los más viejos primero. */
-  pendientes(
-    liberarReclamosAntesDe: Date,
-    limite: number,
-  ): Promise<{ pedidoId: string; tipo: TipoEmailPedido }[]>;
+  pendientes(liberarReclamosAntesDe: Date, limite: number): Promise<ClaveEmail[]>;
 }

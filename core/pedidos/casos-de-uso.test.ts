@@ -19,11 +19,12 @@ import {
 import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
 import { RepositorioPedidosEnMemoria } from "./pruebas/repositorio-en-memoria";
 import { PLAZOS } from "./reglas";
-import type { Pedido } from "./tipos";
+import type { Actor, Pedido } from "./tipos";
 
 const MINUTO = 60 * 1000;
 const HORA = 60 * MINUTO;
 const DIA = 24 * HORA;
+const NOAH: Actor = { tipo: "admin", usuarioId: "u-noah", email: "noah@example.com" };
 
 let ahora: Date;
 let catalogo: RepositorioCatalogoEnMemoria;
@@ -322,7 +323,7 @@ describe("alPagar (descargas)", () => {
 
   it("avisa cuando se confirma una transferencia", async () => {
     const pedido = await pedidoEnRevision();
-    await confirmarTransferencia(deps, pedido.id);
+    await confirmarTransferencia(deps, pedido.id, NOAH);
     expect(pagados).toEqual([`${pedido.id}:pagado`]);
   });
 
@@ -394,7 +395,7 @@ describe("subirComprobante (transferencia)", () => {
 describe("confirmar y rechazar transferencia", () => {
   it("confirmar pasa a pagado", async () => {
     const pedido = await pedidoEnRevision();
-    const r = await confirmarTransferencia(deps, pedido.id);
+    const r = await confirmarTransferencia(deps, pedido.id, NOAH);
     expect(r.ok && r.pedido.estado).toBe("pagado");
     expect(r.ok && r.pedido.pagadoEn).toEqual(ahora);
   });
@@ -404,22 +405,60 @@ describe("confirmar y rechazar transferencia", () => {
       direccion: null,
       items: [{ productoId: "sticker", formato: "digital", cantidad: 1 }],
     });
-    const r = await confirmarTransferencia(deps, pedido.id);
+    const r = await confirmarTransferencia(deps, pedido.id, NOAH);
     expect(r.ok && r.pedido.estado).toBe("entregado");
   });
 
-  it("rechazar cancela, guarda el motivo y devuelve el stock", async () => {
+  it("rechazar vuelve a pendiente de pago dentro de las 48 h originales, sin liberar el stock", async () => {
     const pedido = await pedidoEnRevision();
+    avanzar(10 * HORA);
+    const r = await rechazarTransferencia(deps, pedido.id, " El monto no coincide ", NOAH);
+    expect(r.ok && r.pedido).toMatchObject({
+      estado: "pendiente_pago",
+      venceEn: new Date(pedido.creadoEn.getTime() + PLAZOS.reservaTransferenciaMs),
+      comprobanteRuta: null,
+      comprobanteSubidoEn: null,
+      motivoRechazo: "El monto no coincide",
+      rechazosComprobante: 1,
+    });
     expect(repositorio.stock.get("sticker")).toBe(3);
-    const r = await rechazarTransferencia(deps, pedido.id, "El comprobante no corresponde");
-    expect(r.ok && r.pedido.estado).toBe("cancelado");
-    expect(r.ok && r.pedido.motivoCancelacion).toBe("El comprobante no corresponde");
+  });
+
+  it("después del rechazo se puede subir otro comprobante; si no llega, vence igual", async () => {
+    const pedido = await pedidoEnRevision();
+    await rechazarTransferencia(deps, pedido.id, "Ilegible", NOAH);
+    const otro = await subirComprobante(deps, pedido.tokenSeguimiento, {
+      ruta: "comprobantes/2.pdf",
+      tipoMime: "application/pdf",
+      tamanioBytes: 1000,
+    });
+    expect(otro.ok && otro.pedido.estado).toBe("en_revision");
+    await rechazarTransferencia(deps, pedido.id, "Sigue sin llegar", NOAH);
+    avanzar(48 * HORA + MINUTO);
+    expect(await vencerReservas(deps)).toEqual({ cancelados: 1 });
     expect(repositorio.stock.get("sticker")).toBe(5);
+  });
+
+  it("rechazar exige un motivo", async () => {
+    const pedido = await pedidoEnRevision();
+    expect(await rechazarTransferencia(deps, pedido.id, "   ", NOAH)).toEqual({
+      ok: false,
+      error: "falta_motivo",
+    });
+    expect((await repositorio.obtenerPorId(pedido.id))?.estado).toBe("en_revision");
+  });
+
+  it("solo se rechaza un pedido con comprobante en revisión", async () => {
+    const pedido = await pedidoCreado({ medioPago: "transferencia" });
+    expect(await rechazarTransferencia(deps, pedido.id, "x", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
   });
 
   it("no se puede confirmar sin comprobante", async () => {
     const pedido = await pedidoCreado({ medioPago: "transferencia" });
-    expect(await confirmarTransferencia(deps, pedido.id)).toEqual({
+    expect(await confirmarTransferencia(deps, pedido.id, NOAH)).toEqual({
       ok: false,
       error: "transicion_invalida",
     });
@@ -429,16 +468,42 @@ describe("confirmar y rechazar transferencia", () => {
 describe("cancelarPedido", () => {
   it("cancela un pedido previo al pago y devuelve el stock", async () => {
     const pedido = await pedidoCreado();
-    const r = await cancelarPedido(deps, pedido.id, "Pedido duplicado");
+    const r = await cancelarPedido(deps, pedido.id, "Pedido duplicado", NOAH);
     expect(r.ok && r.pedido.estado).toBe("cancelado");
     expect(r.ok && r.pedido.canceladoEn).toEqual(ahora);
+    expect(r.ok && r.pedido.causaCancelacion).toBe("panel");
+    expect(repositorio.stock.get("sticker")).toBe(5);
+  });
+
+  it("también cancela una transferencia en revisión", async () => {
+    const pedido = await pedidoEnRevision();
+    const r = await cancelarPedido(deps, pedido.id, "Lo pidió la clienta", NOAH);
+    expect(r.ok && r.pedido.estado).toBe("cancelado");
+    expect(repositorio.stock.get("sticker")).toBe(5);
+  });
+
+  it("exige un motivo", async () => {
+    const pedido = await pedidoCreado();
+    expect(await cancelarPedido(deps, pedido.id, "", NOAH)).toEqual({
+      ok: false,
+      error: "falta_motivo",
+    });
+  });
+
+  it("no cancela dos veces", async () => {
+    const pedido = await pedidoCreado();
+    await cancelarPedido(deps, pedido.id, "x", NOAH);
+    expect(await cancelarPedido(deps, pedido.id, "x", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
     expect(repositorio.stock.get("sticker")).toBe(5);
   });
 
   it("no cancela un pedido pagado", async () => {
     const pedido = await pedidoCreado();
     await registrarPagoAprobado(deps, pedido.id, "pago-1");
-    expect(await cancelarPedido(deps, pedido.id, "x")).toEqual({
+    expect(await cancelarPedido(deps, pedido.id, "x", NOAH)).toEqual({
       ok: false,
       error: "transicion_invalida",
     });
@@ -455,11 +520,11 @@ describe("despacho y entrega", () => {
 
   it("despachar exige número de seguimiento y pasa a despachado", async () => {
     const pedido = await pedidoPagado();
-    expect(await despacharPedido(deps, pedido.id, "  ")).toEqual({
+    expect(await despacharPedido(deps, pedido.id, "  ", NOAH)).toEqual({
       ok: false,
       error: "falta_seguimiento",
     });
-    const r = await despacharPedido(deps, pedido.id, " AND123 ");
+    const r = await despacharPedido(deps, pedido.id, " AND123 ", NOAH);
     expect(r.ok && r.pedido.estado).toBe("despachado");
     expect(r.ok && r.pedido.numeroSeguimiento).toBe("AND123");
     expect(r.ok && r.pedido.despachadoEn).toEqual(ahora);
@@ -467,7 +532,7 @@ describe("despacho y entrega", () => {
 
   it("no despacha un pedido sin pagar", async () => {
     const pedido = await pedidoCreado();
-    expect(await despacharPedido(deps, pedido.id, "AND123")).toEqual({
+    expect(await despacharPedido(deps, pedido.id, "AND123", NOAH)).toEqual({
       ok: false,
       error: "transicion_invalida",
     });
@@ -475,21 +540,21 @@ describe("despacho y entrega", () => {
 
   it("marcar entregado solo desde despachado", async () => {
     const pedido = await pedidoPagado();
-    expect(await marcarEntregado(deps, pedido.id)).toEqual({
+    expect(await marcarEntregado(deps, pedido.id, NOAH)).toEqual({
       ok: false,
       error: "transicion_invalida",
     });
-    await despacharPedido(deps, pedido.id, "AND123");
-    const r = await marcarEntregado(deps, pedido.id);
+    await despacharPedido(deps, pedido.id, "AND123", NOAH);
+    const r = await marcarEntregado(deps, pedido.id, NOAH);
     expect(r.ok && r.pedido.estado).toBe("entregado");
   });
 
   it("los despachados hace más de 15 días se marcan entregados solos", async () => {
     const viejo = await pedidoPagado();
-    await despacharPedido(deps, viejo.id, "AND1");
+    await despacharPedido(deps, viejo.id, "AND1", NOAH);
     avanzar(10 * DIA);
     const nuevo = await pedidoPagado();
-    await despacharPedido(deps, nuevo.id, "AND2");
+    await despacharPedido(deps, nuevo.id, "AND2", NOAH);
     avanzar(5 * DIA + MINUTO);
     expect(await entregarDespachadosAntiguos(deps)).toEqual({ entregados: 1 });
     expect((await repositorio.obtenerPorId(viejo.id))?.estado).toBe("entregado");
@@ -596,11 +661,23 @@ describe("avisos por email al comprador", () => {
     const mp = await pedidoCreado();
     await registrarPagoAprobado(deps, mp.id, "pago-1");
     const tr = await pedidoEnRevision();
-    await confirmarTransferencia(deps, tr.id);
+    await confirmarTransferencia(deps, tr.id, NOAH);
     expect(avisos.filter((a) => a.startsWith("pago_confirmado"))).toEqual([
       "pago_confirmado:pagado",
       "pago_confirmado:pagado",
     ]);
+  });
+
+  it("al rechazar el comprobante avisa que no se pudo confirmar el pago", async () => {
+    const rechazado = await pedidoEnRevision();
+    await rechazarTransferencia(deps, rechazado.id, "No llegó la plata", NOAH);
+    expect(avisos.at(-1)).toBe("pago_no_confirmado:pendiente_pago");
+  });
+
+  it("al cancelar desde el panel avisa la cancelación", async () => {
+    const cancelado = await pedidoCreado();
+    await cancelarPedido(deps, cancelado.id, "Duplicado", NOAH);
+    expect(avisos.at(-1)).toBe("pedido_cancelado:cancelado");
   });
 
   it("al vencer la reserva avisa la cancelación", async () => {
@@ -613,7 +690,7 @@ describe("avisos por email al comprador", () => {
   it("al despachar avisa con el número de seguimiento", async () => {
     const pedido = await pedidoCreado();
     await registrarPagoAprobado(deps, pedido.id, "pago-1");
-    await despacharPedido(deps, pedido.id, "AND123");
+    await despacharPedido(deps, pedido.id, "AND123", NOAH);
     expect(avisos).toContain("pedido_despachado:despachado");
   });
 
@@ -631,5 +708,63 @@ describe("avisos por email al comprador", () => {
     await registrarPagoAprobado(deps, pedido.id, "pago-1");
     await registrarPagoAprobado(deps, pedido.id, "pago-1");
     expect(avisos.filter((a) => a.startsWith("pago_confirmado"))).toHaveLength(1);
+  });
+});
+
+describe("historial del pedido (auditoría)", () => {
+  const historial = async (id: string) =>
+    (await repositorio.historial(id)).map((e) => ({
+      de: e.de,
+      a: e.a,
+      actor: e.actor.tipo === "admin" ? e.actor.email : e.actor.tipo,
+      detalle: e.detalle,
+    }));
+
+  it("registra cada cambio con quién lo hizo y cuándo", async () => {
+    const pedido = await pedidoEnRevision();
+    avanzar(HORA);
+    await confirmarTransferencia(deps, pedido.id, NOAH);
+    await despacharPedido(deps, pedido.id, "AND123", NOAH);
+    expect(await historial(pedido.id)).toEqual([
+      { de: null, a: "pendiente_pago", actor: "comprador", detalle: null },
+      { de: "pendiente_pago", a: "en_revision", actor: "comprador", detalle: null },
+      { de: "en_revision", a: "pagado", actor: "noah@example.com", detalle: null },
+      { de: "pagado", a: "despachado", actor: "noah@example.com", detalle: "AND123" },
+    ]);
+    const eventos = await repositorio.historial(pedido.id);
+    expect(eventos[2].en).toEqual(ahora);
+  });
+
+  it("guarda el motivo del rechazo y el comprobante rechazado", async () => {
+    const rechazado = await pedidoEnRevision();
+    await rechazarTransferencia(deps, rechazado.id, "El monto no coincide", NOAH);
+    expect((await historial(rechazado.id)).at(-1)).toEqual({
+      de: "en_revision",
+      a: "pendiente_pago",
+      actor: "noah@example.com",
+      detalle: "El monto no coincide",
+    });
+    expect((await repositorio.historial(rechazado.id)).at(-1)?.comprobanteRuta).toBe(
+      "comprobantes/1.pdf",
+    );
+  });
+
+  it("Mercado Pago y el cron quedan como autores de sus cambios", async () => {
+    const pagado = await pedidoCreado();
+    await registrarPagoAprobado(deps, pagado.id, "pago-1");
+    const vencido = await pedidoCreado();
+    avanzar(31 * MINUTO);
+    await vencerReservas(deps);
+    expect((await historial(pagado.id)).at(-1)?.actor).toBe("mercadopago");
+    expect((await historial(vencido.id)).at(-1)).toMatchObject({
+      actor: "sistema",
+      a: "cancelado",
+    });
+  });
+
+  it("una operación rechazada no deja rastro", async () => {
+    const pedido = await pedidoCreado();
+    await despacharPedido(deps, pedido.id, "AND1", NOAH);
+    expect(await historial(pedido.id)).toHaveLength(1);
   });
 });

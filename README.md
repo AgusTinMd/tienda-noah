@@ -199,16 +199,28 @@ npm run digital:archivos -- quitar <id del archivo>
 | `comprobante_recibido`       | Al subir el comprobante                                                                                                                          |
 | `recordatorio_transferencia` | A las 24 h sin comprobante (cron)                                                                                                                |
 | `pago_confirmado`            | Al pagarse (Mercado Pago o transferencia confirmada). Con digitales, manda a descargar desde `/pedido/<token>`, donde se arman los links de 24 h |
-| `pedido_cancelado`           | Al vencer la reserva                                                                                                                             |
+| `pago_no_confirmado`         | Al rechazar el comprobante desde el panel. Lleva el motivo y los datos para transferir: el comprador puede subir otro dentro del plazo           |
+| `pedido_cancelado`           | Al vencer la reserva o al cancelar desde el panel (con el motivo que escribió Noah)                                                              |
 | `pedido_despachado`          | Al despachar con número de seguimiento (lo va a usar el panel)                                                                                   |
 
 - **Lógica:** `core/emails`. El puerto `EnviadorEmails` sirve también para los emails de cuenta (recuperar contraseña, verificar email).
 - **Adaptadores:** `infra/emails/enviadores.ts` tiene el de Resend (API con `fetch`) y el de log, que se usa si falta `RESEND_API_KEY`.
 - **Plantillas:** todo el texto y el HTML están en `emails/plantillas.ts`. Para cambiar el diseño se reemplaza ese archivo, sin tocar la lógica.
 - **Nunca frena un pedido:** el email se manda después de guardar el cambio, y un error de envío no revierte nada.
-- **Sin duplicados:** la tabla `emails_pedido` tiene un registro por pedido y tipo, así que aunque el webhook llegue dos veces sale un solo email. Además se usa el `Idempotency-Key` de Resend.
+- **Sin duplicados:** la tabla `emails_pedido` tiene un registro por pedido, tipo y ronda, así que aunque el webhook llegue dos veces sale un solo email. La ronda solo cambia en los emails de comprobante: cada comprobante rechazado abre una nueva. Además se usa el `Idempotency-Key` de Resend.
 - **Reintentos:** si falla, queda pendiente y el cron (`/api/cron/emails`, incluido en `todas`) lo reintenta hasta 5 veces. Los errores que no se arreglan solos no se reintentan, por ejemplo un 403 por remitente de prueba o una dirección inválida. Antes de cada envío se chequea que el email siga correspondiendo: no se recuerda una transferencia que ya tiene comprobante.
 - **Sin dominio propio:** con `onboarding@resend.dev`, Resend solo entrega al email del dueño de la cuenta. Para mandarles a los clientes hay que verificar un dominio en resend.com/domains y cambiar `EMAIL_REMITENTE`.
+
+## Panel de pedidos (admin)
+
+Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/tipos.ts`.
+
+- **Lectura:** resumen del inicio, lista con filtros y búsqueda, detalle con historial y link al comprobante.
+- **Cambios:** confirmar o rechazar transferencia, cancelar (solo antes del pago) y marcar entregado. Rechazar vuelve el pedido a pendiente de pago dentro del plazo original, con el stock reservado.
+- **Stock bajo:** el umbral es `ConfigTienda.umbralStockBajo` (3 por defecto).
+- **Permisos:** cada acción lee el rol de la base. Sin sesión de admin devuelve `no_autorizado` y no hace nada. Las páginas del panel igual tienen que llamar a `requerirAdmin()`.
+- **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.
+- **Historial:** tabla `eventos_pedido`. Cada cambio de estado guarda quién lo hizo y cuándo, en la misma transacción.
 
 ## Tareas programadas (crons)
 
