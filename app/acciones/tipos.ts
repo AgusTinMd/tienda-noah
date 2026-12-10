@@ -15,6 +15,8 @@
  */
 import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
+import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
+import type { Configuracion } from "@/core/configuracion/tipos";
 import type { ResumenPanel } from "@/core/pedidos/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
 import type { DetallePedidoPanel, FilaPedidoPanel } from "@/core/pedidos/vista-panel";
@@ -579,3 +581,47 @@ export type ResultadoCategoriasPanel = { ok: true; categorias: CategoriaPanel[] 
 
 export type ResultadoCategoriaPanel =
   { ok: true; categoria: CategoriaPanel } | Fallo<ErrorCatalogoPanel>;
+
+// ─────────────────────────────── Panel: configuración (app/acciones/panel/configuracion.ts) ───────────────────────────────
+//
+//   verConfiguracionPanel(): Promise<ResultadoVerConfiguracion>
+//     (la configuración y quiénes son admin, con `sosVos` en la cuenta de la sesión. Los roles
+//     solo se muestran: se asignan con `npm run admin:asignar`)
+//   guardarConfiguracionPanel(cambios: CambiosConfiguracionEntrada): Promise<ResultadoGuardarConfiguracion>
+//     (cambia solo los campos que se mandan; si el resultado no es válido no guarda nada.
+//     Datos para transferencias: alias, CBU y titular van los tres o ninguno; sin ellos la
+//     tienda no ofrece transferencia. El CBU (o CVU) se valida con sus dígitos verificadores;
+//     se aceptan espacios o guiones, que se sacan. Banco es opcional. Un aviso encendido
+//     necesita su dato: email o teléfono. Devuelve la configuración guardada)
+//
+// Solo para admin: sin sesión de admin devuelven Fallo<"no_autorizado">. Cada cambio queda
+// registrado con el email del admin; el CBU, solo con los últimos 4 dígitos. Los interruptores
+// de avisos se guardan para la tarea de avisos a Noah, que todavía no manda nada.
+
+export type { Configuracion } from "@/core/configuracion/tipos";
+export type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
+export { CONFIGURACION } from "@/core/configuracion/reglas";
+
+export type CambiosConfiguracionEntrada = Partial<Configuracion>;
+
+export type ErrorConfiguracionPanel =
+  | "no_autorizado"
+  /** Alias, CBU y titular: los tres o ninguno. */
+  | "datos_bancarios_incompletos"
+  | "alias_invalido"
+  | "cbu_invalido"
+  | "titular_invalido"
+  | "banco_invalido"
+  | "umbral_invalido"
+  | "dia_corte_invalido"
+  | "email_invalido"
+  | "telefono_invalido"
+  /** Aviso por email encendido sin email. */
+  | "falta_email_avisos"
+  /** Aviso por WhatsApp encendido sin teléfono. */
+  | "falta_telefono_avisos";
+
+export type ResultadoVerConfiguracion = ({ ok: true } & VistaConfiguracion) | NoAutorizado;
+
+export type ResultadoGuardarConfiguracion =
+  { ok: true; configuracion: Configuracion } | Fallo<ErrorConfiguracionPanel>;

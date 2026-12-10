@@ -90,3 +90,21 @@ export const MENSAJES_CATALOGO = {
   sin_formato_digital: "Este producto no tiene formato digital. Activalo antes de cargar archivos.",
   categoria_con_productos: "La categoría tiene productos. Pasalos a otra antes de borrarla.",
 } as const;
+
+/** Textos de la configuración de la tienda. */
+export const MENSAJES_CONFIGURACION = {
+  no_autorizado: MENSAJES.no_autorizado,
+  datos_bancarios_incompletos:
+    "Completá alias, CBU y titular: sin los tres no se puede pagar por transferencia. Para no ofrecer transferencia, dejalos los tres vacíos.",
+  alias_invalido: "El alias tiene que tener de 6 a 20 letras, números, puntos o guiones.",
+  cbu_invalido: "Revisá el CBU o CVU: tiene que tener 22 números y alguno no coincide.",
+  titular_invalido: "El nombre del titular es demasiado largo.",
+  banco_invalido: "El nombre del banco es demasiado largo.",
+  umbral_invalido: "El aviso de stock bajo tiene que ser un número entero, de 0 a 999.",
+  dia_corte_invalido: "El día de corte tiene que ser un número del 1 al 28.",
+  email_invalido: "Revisá el email para avisos.",
+  telefono_invalido:
+    "Revisá el número de WhatsApp: con característica, sin el 15 (por ejemplo, 381 555-0100).",
+  falta_email_avisos: "Escribí el email para activar los avisos por email.",
+  falta_telefono_avisos: "Escribí tu número para activar los avisos por WhatsApp.",
+} as const;
