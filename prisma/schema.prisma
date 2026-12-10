@@ -1,0 +1,459 @@
+// Esquema de la tienda (sección 6 del documento de diseño).
+// Convenciones:
+// - Montos en centavos enteros (Int), igual que core/compartido/dinero.ts.
+// - Tablas en snake_case plural (@@map); campos en camelCase.
+// - Los modelos de login (User, Account, Session, VerificationToken) mantienen los nombres
+//   que exige el adaptador de Prisma de Auth.js.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Usuarios y login (Auth.js) ─────────────────────────────
+
+enum Rol {
+  cliente
+  admin
+  desarrollador
+}
+
+model User {
+  id                String            @id @default(cuid())
+  email             String            @unique
+  name              String?
+  emailVerified     DateTime?
+  image             String?
+  /// Hash de la contraseña; vacío si solo entra con Google.
+  passwordHash      String?
+  rol               Rol               @default(cliente)
+  creadoEn          DateTime          @default(now())
+  actualizadoEn     DateTime          @updatedAt
+  accounts          Account[]
+  sessions          Session[]
+  pedidos           Pedido[]
+  resenas           Resena[]
+  suscripcionesPush SuscripcionPush[]
+
+  @@map("usuarios")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("cuentas_oauth")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sesiones")
+}
+
+/// Intentos de ingreso fallidos y registros, para el límite de intentos (por email o por IP).
+model IntentoIngreso {
+  id       String   @id @default(cuid())
+  /// "ingreso:email:<email>", "ingreso:ip:<ip>" o "registro:ip:<ip>".
+  clave    String
+  creadoEn DateTime @default(now())
+
+  @@index([clave, creadoEn])
+  @@map("intentos_ingreso")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("tokens_verificacion")
+}
+
+// ───────────────────────────────────── Catálogo ─────────────────────────────────────
+
+model Categoria {
+  id        String     @id @default(cuid())
+  nombre    String
+  slug      String     @unique
+  orden     Int        @default(0)
+  visible   Boolean    @default(true)
+  productos Producto[]
+
+  @@map("categorias")
+}
+
+enum TipoProducto {
+  normal
+  mail_club
+}
+
+model Producto {
+  id              String           @id @default(cuid())
+  slug            String           @unique
+  nombre          String
+  descripcion     String           @default("")
+  categoriaId     String?
+  visible         Boolean          @default(true)
+  destacado       Boolean          @default(false)
+  orden           Int              @default(0)
+  tipo            TipoProducto     @default(normal)
+  creadoEn        DateTime         @default(now())
+  actualizadoEn   DateTime         @updatedAt
+  categoria       Categoria?       @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  imagenes        ImagenProducto[]
+  formatoFisico   FormatoFisico?
+  formatoDigital  FormatoDigital?
+  edicionMailClub EdicionMailClub?
+  itemsPedido     ItemPedido[]
+  resenas         Resena[]
+
+  @@index([categoriaId])
+  @@map("productos")
+}
+
+model ImagenProducto {
+  id         String   @id @default(cuid())
+  productoId String
+  /// Ruta en el bucket público de Supabase Storage.
+  ruta       String
+  alt        String   @default("")
+  orden      Int      @default(0)
+  producto   Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@index([productoId])
+  @@map("imagenes_producto")
+}
+
+model FormatoFisico {
+  id         String   @id @default(cuid())
+  productoId String   @unique
+  precio     Int
+  /// Unidades disponibles. Null = sin límite (mail club).
+  stock      Int?
+  /// Peso en gramos, para el envío.
+  pesoGramos Int?
+  producto   Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@map("formatos_fisicos")
+}
+
+model FormatoDigital {
+  id         String           @id @default(cuid())
+  productoId String           @unique
+  precio     Int
+  producto   Producto         @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  archivos   ArchivoDigital[]
+
+  @@map("formatos_digitales")
+}
+
+model ArchivoDigital {
+  id               String         @id @default(cuid())
+  formatoDigitalId String
+  nombre           String
+  /// Ruta en el bucket privado de Supabase Storage.
+  ruta             String
+  tamanioBytes     Int?
+  formatoDigital   FormatoDigital @relation(fields: [formatoDigitalId], references: [id], onDelete: Cascade)
+  descargas        Descarga[]
+
+  @@index([formatoDigitalId])
+  @@map("archivos_digitales")
+}
+
+/// Datos propios de un producto de tipo mail_club.
+model EdicionMailClub {
+  id           String   @id @default(cuid())
+  productoId   String   @unique
+  /// Mes de la edición, en formato AAAA-MM.
+  mes          String
+  tematica     String   @default("")
+  textoBanner  String   @default("")
+  imagenBanner String?
+  /// Publicada: lista para la venta. Se vende solo si además le corresponde por fecha
+  /// (día de corte). Pueden estar publicadas varias a la vez (la actual y la siguiente).
+  activa       Boolean  @default(false)
+  producto     Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@map("ediciones_mail_club")
+}
+
+// ───────────────────────────────────── Envíos ─────────────────────────────────────
+
+model ZonaEnvio {
+  id              String   @id @default(cuid())
+  nombre          String
+  provincias      String[]
+  /// Opcional: códigos postales que entran en la zona aunque su provincia no esté.
+  codigosPostales String[] @default([])
+  precio          Int
+  plazoEstimado   String   @default("")
+  /// Las zonas inactivas no se usan para cotizar.
+  activa          Boolean  @default(true)
+  /// Desempate cuando una dirección cae en dos zonas: gana la de menor orden.
+  orden           Int      @default(0)
+  pedidos         Pedido[]
+
+  @@map("zonas_envio")
+}
+
+// ───────────────────────────────────── Pedidos ─────────────────────────────────────
+
+enum MedioPago {
+  mercadopago
+  transferencia
+}
+
+enum EstadoPedido {
+  pendiente_pago
+  en_revision
+  pagado
+  despachado
+  entregado
+  cancelado
+}
+
+enum Formato {
+  fisico
+  digital
+}
+
+model Pedido {
+  id                     String        @id @default(cuid())
+  /// Número correlativo; se muestra con el prefijo de cliente/ (por ejemplo NS-0001).
+  numero                 Int           @unique @default(autoincrement())
+  usuarioId              String?
+  emailComprador         String
+  nombreComprador        String
+  telefono               String?
+  // Dirección: solo si hay ítems físicos.
+  direccionCalle         String?
+  direccionCiudad        String?
+  direccionProvincia     String?
+  direccionCodigoPostal  String?
+  subtotal               Int
+  costoEnvio             Int           @default(0)
+  total                  Int
+  zonaEnvioId            String?
+  medioPago              MedioPago
+  estado                 EstadoPedido  @default(pendiente_pago)
+  /// Vencimiento de la reserva de stock (30 min Mercado Pago, 48 h transferencia).
+  venceEn                DateTime?
+  /// Ruta del comprobante de transferencia en el bucket privado.
+  comprobanteRuta        String?
+  comprobanteSubidoEn    DateTime?
+  recordatorioEnviadoEn  DateTime?
+  mercadoPagoPreferencia String?
+  mercadoPagoPago        String?
+  numeroSeguimiento      String?
+  /// Token del link público de seguimiento (/pedido/[token]).
+  tokenSeguimiento       String        @unique
+  /// Marca un caso que Noah tiene que resolver a mano (por ejemplo, pago aprobado sin stock).
+  requiereRevision       Boolean       @default(false)
+  motivoCancelacion      String?
+  pagadoEn               DateTime?
+  despachadoEn           DateTime?
+  entregadoEn            DateTime?
+  canceladoEn            DateTime?
+  creadoEn               DateTime      @default(now())
+  actualizadoEn          DateTime      @updatedAt
+  usuario                User?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  zonaEnvio              ZonaEnvio?    @relation(fields: [zonaEnvioId], references: [id], onDelete: SetNull)
+  items                  ItemPedido[]
+  descargas              Descarga[]
+  emails                 EmailPedido[]
+  resenas                Resena[]
+
+  @@index([estado, venceEn])
+  @@index([usuarioId])
+  @@index([emailComprador])
+  @@map("pedidos")
+}
+
+model ItemPedido {
+  id             String   @id @default(cuid())
+  pedidoId       String
+  productoId     String
+  formato        Formato
+  cantidad       Int
+  /// Precio unitario congelado al momento de la compra.
+  precioUnitario Int
+  /// Nombre congelado, por si el producto cambia o se borra.
+  nombreProducto String
+  pedido         Pedido   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  producto       Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
+
+  @@index([pedidoId])
+  @@index([productoId])
+  @@map("items_pedido")
+}
+
+model Descarga {
+  id                String         @id @default(cuid())
+  pedidoId          String
+  archivoDigitalId  String
+  cantidadDescargas Int            @default(0)
+  pedido            Pedido         @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  archivoDigital    ArchivoDigital @relation(fields: [archivoDigitalId], references: [id], onDelete: Restrict)
+
+  @@unique([pedidoId, archivoDigitalId])
+  @@map("descargas")
+}
+
+// ───────────────────────────────────── Emails ─────────────────────────────────────
+
+enum TipoEmailPedido {
+  pedido_recibido
+  comprobante_recibido
+  recordatorio_transferencia
+  pago_confirmado
+  pedido_cancelado
+  pedido_despachado
+}
+
+enum EstadoEmail {
+  pendiente
+  enviado
+  fallido
+  descartado
+}
+
+/// Cola de emails al comprador. Uno por pedido y tipo como mucho: evita mandar dos veces el
+/// mismo email aunque el webhook llegue repetido. Los pendientes los reintenta el cron.
+model EmailPedido {
+  id          String          @id @default(cuid())
+  pedidoId    String
+  tipo        TipoEmailPedido
+  estado      EstadoEmail     @default(pendiente)
+  intentos    Int             @default(0)
+  /// Quién lo está mandando ahora (para que dos procesos no lo manden a la vez).
+  reclamadoEn DateTime?
+  ultimoError String?
+  enviadoEn   DateTime?
+  creadoEn    DateTime        @default(now())
+  pedido      Pedido          @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@unique([pedidoId, tipo])
+  @@index([estado, creadoEn])
+  @@map("emails_pedido")
+}
+
+// ───────────────────────────────────── Reseñas ─────────────────────────────────────
+
+enum EstadoResena {
+  pendiente
+  aprobada
+  rechazada
+}
+
+model Resena {
+  id         String       @id @default(cuid())
+  productoId String
+  usuarioId  String
+  pedidoId   String
+  puntaje    Int
+  texto      String       @default("")
+  estado     EstadoResena @default(pendiente)
+  creadoEn   DateTime     @default(now())
+  producto   Producto     @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  usuario    User         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  pedido     Pedido       @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@unique([pedidoId, productoId])
+  @@index([productoId, estado])
+  @@map("resenas")
+}
+
+// ──────────────────────────────────── Newsletter ────────────────────────────────────
+
+enum EstadoSuscriptor {
+  pendiente
+  confirmado
+  baja
+}
+
+model Suscriptor {
+  id                String           @id @default(cuid())
+  email             String           @unique
+  estado            EstadoSuscriptor @default(pendiente)
+  tokenConfirmacion String?          @unique
+  tokenBaja         String           @unique
+  resendId          String?
+  creadoEn          DateTime         @default(now())
+  confirmadoEn      DateTime?
+
+  @@map("suscriptores")
+}
+
+enum EstadoNewsletter {
+  borrador
+  programado
+  enviado
+}
+
+model Newsletter {
+  id                String           @id @default(cuid())
+  asunto            String
+  /// Bloques del editor (texto, imagen, producto, edición de mail club).
+  contenido         Json             @default("[]")
+  estado            EstadoNewsletter @default(borrador)
+  programadoPara    DateTime?
+  enviadoEn         DateTime?
+  resendBroadcastId String?
+  creadoEn          DateTime         @default(now())
+  actualizadoEn     DateTime         @updatedAt
+
+  @@map("newsletters")
+}
+
+// ──────────────────────────────── Avisos y configuración ────────────────────────────────
+
+model SuscripcionPush {
+  id        String   @id @default(cuid())
+  usuarioId String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  creadoEn  DateTime @default(now())
+  usuario   User     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@map("suscripciones_push")
+}
+
+/// Configuración editable por la dueña desde el panel. Una sola fila (id = 1).
+model ConfigTienda {
+  id                 Int      @id @default(1)
+  aliasTransferencia String   @default("")
+  cbu                String   @default("")
+  titularCuenta      String   @default("")
+  emailAvisos        String   @default("")
+  telefonoAvisos     String   @default("")
+  diasDespacho       String[] @default([])
+  /// Día del mes hasta el cual una compra del mail club entra en la carta de ese mes.
+  diaCorteMailClub   Int      @default(20)
+  actualizadoEn      DateTime @updatedAt
+
+  @@map("config_tienda")
+}

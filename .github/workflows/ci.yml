@@ -1,0 +1,50 @@
+# Lint, tipos, formato, tests y build en cada PR a DEV o main y en cada push a DEV.
+# No usa secretos: el build no necesita la base (el cliente de Prisma se crea en el primer uso)
+# y los tests de integración, que sí la necesitan, quedan fuera.
+name: CI
+
+on:
+  pull_request:
+    branches: [DEV, main]
+  push:
+    branches: [DEV]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Lint, tests y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Formato
+        run: npm run format:check
+
+      - name: Tests de core e infra
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1

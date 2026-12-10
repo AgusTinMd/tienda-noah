@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "../cliente/marca.css";
+
+/*
+ * Tokens semánticos del sistema de diseño. Los componentes usan solo estos nombres
+ * (bg-comprar, text-texto-suave, rounded-tarjeta, font-titulos…). Los valores de cada tienda
+ * viven en cliente/marca.css y cliente/fuentes.ts.
+ */
+@theme inline {
+  --color-fondo: var(--marca-blanco);
+  --color-texto: var(--marca-trazo);
+  --color-texto-suave: var(--marca-trazo-suave);
+  --color-contorno: var(--marca-trazo);
+  --color-oscuro: var(--marca-trazo);
+  --color-sobre-oscuro: var(--marca-blanco);
+  --color-comprar: var(--marca-gorro);
+  --color-comprar-hover: var(--marca-gorro-hover);
+  --color-sobre-comprar: var(--marca-blanco);
+  --color-acento: var(--marca-remera);
+  --color-acento-claro: var(--marca-remera-clara);
+  --color-destacado: var(--marca-oreja);
+  --color-banda: var(--marca-brote);
+  --color-retrato: var(--marca-salvia);
+  --color-deshabilitado: var(--marca-ceniza);
+  --color-sobre-deshabilitado: var(--marca-ceniza-texto);
+  --color-error: var(--marca-error);
+  --color-error-claro: var(--marca-error-claro);
+  --color-exito: var(--marca-exito);
+
+  --font-titulos: var(--fuente-titulos), ui-rounded, system-ui, sans-serif;
+  --font-texto: var(--fuente-texto), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-campo: var(--marca-radio-campo);
+  --radius-tarjeta: var(--marca-radio-tarjeta);
+  --radius-grande: var(--marca-radio-grande);
+
+  --shadow-flotante: var(--marca-sombra-flotante);
+  --shadow-cuadro: var(--marca-sombra-cuadro);
+}
+
+/* Trazo de la marca: el contorno de tarjetas, botones con contorno y campos. */
+@utility contorno {
+  border: var(--marca-contorno) solid var(--color-contorno);
+}
+@utility contorno-punteado {
+  border: var(--marca-contorno) dashed var(--color-contorno);
+}
+@utility contorno-interno {
+  box-shadow: inset 0 0 0 var(--marca-contorno) var(--color-contorno);
+}
+
+/* Foco visible y parejo en todo: anillo del color del texto separado del elemento. */
+@utility anillo-foco {
+  outline: 3px solid var(--color-texto);
+  outline-offset: 3px;
+}
+
+/* Gato que se asoma por un borde: se ve solo la parte de arriba. */
+@utility recorte-asomado {
+  clip-path: inset(0 0 42% 0);
+}
+
+@layer base {
+  html {
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    font-family: var(--font-texto);
+  }
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-texto);
+    outline-offset: 3px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-titulos);
+    font-weight: 700;
+    line-height: 1.05;
+  }
+}

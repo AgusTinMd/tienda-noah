@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>2 Galería blanca, escritorio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,500;0,700;1,500&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2E3825}a:hover{color:#3F5530}
+</style>
+</helmet>
+<div style="width: 1360px; height: 880px; box-sizing: border-box; background: #FFFFFF; color: #2E3825; font-family: 'Alegreya Sans', sans-serif; overflow: hidden">
+  <header style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; padding: 26px 72px; border-bottom: 1px solid #E3E8DC">
+    <nav style="display: flex; gap: 30px; font-size: 17px">
+      <a href="#" style="text-decoration: none">Tienda</a>
+      <a href="#" style="text-decoration: none">Mail club</a>
+      <a href="#" style="text-decoration: none">Sobre mí</a>
+    </nav>
+    <span style="text-align: center; font-family: 'Alegreya', serif; font-style: italic; font-weight: 500; font-size: 34px; color: #3F5530">Noah’s space</span>
+    <span style="display: flex; gap: 22px; align-items: center; justify-content: flex-end; font-size: 17px">
+      <a href="#" style="text-decoration: none">Comisiones</a>
+      <a href="#" style="text-decoration: none">Mi cuenta</a>
+      <button aria-label="Carrito" style="width: 44px; height: 44px; border: none; background: none; padding: 0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2E3825" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></button>
+    </span>
+  </header>
+
+  <section style="padding: 44px 72px 0; display: flex; align-items: flex-end; justify-content: center; gap: 44px">
+    <div style="padding: 10px; background: #FFFFFF; box-shadow: 0 0 0 4px #3F5530, 0 18px 30px rgba(46, 56, 37, 0.16)"><img src="/_blob/7fa650d0679585b687c2154780b5e692" alt="Print abrigos" style="width: 210px; height: 290px; object-fit: cover; display: block"></div>
+    <div style="padding: 12px; background: #FFFFFF; box-shadow: 0 0 0 4px #3F5530, 0 18px 30px rgba(46, 56, 37, 0.16)"><img src="/_blob/61e293d7a962c60c798fee86c5236896" alt="Print de dos chicas" style="width: 300px; height: 340px; object-fit: cover; display: block"></div>
+    <div style="padding: 10px; background: #FFFFFF; box-shadow: 0 0 0 4px #3F5530, 0 18px 30px rgba(46, 56, 37, 0.16)"><img src="/_blob/cdf558b983f742ef0dafdff9867908fd" alt="Print café" style="width: 210px; height: 290px; object-fit: cover; display: block"></div>
+  </section>
+  <div style="text-align: center; padding: 36px 72px 0">
+    <h1 style="margin: 0; font-family: 'Alegreya', serif; font-weight: 500; font-size: 40px; line-height: 1.15">Prints, stickers, pins y llaveros dibujados por Noah en Tucumán</h1>
+    <div style="margin-top: 22px; display: flex; gap: 10px; justify-content: center">
+      <a href="#" style="background: #3F5530; color: #FFFFFF; text-decoration: none; border-radius: 999px; padding: 11px 20px; font-size: 16px; font-weight: 500">Prints</a>
+      <a href="#" style="background: #E6EDDC; text-decoration: none; border-radius: 999px; padding: 11px 20px; font-size: 16px">Stickers</a>
+      <a href="#" style="background: #E6EDDC; text-decoration: none; border-radius: 999px; padding: 11px 20px; font-size: 16px">Pins</a>
+      <a href="#" style="background: #E6EDDC; text-decoration: none; border-radius: 999px; padding: 11px 20px; font-size: 16px">Llaveros</a>
+      <a href="#" style="background: #E6EDDC; text-decoration: none; border-radius: 999px; padding: 11px 20px; font-size: 16px">Digitales</a>
+    </div>
+  </div>
+
+  <section style="margin: 70px 72px 0; background: #E6EDDC; border-radius: 4px; padding: 30px 40px; display: flex; align-items: center; gap: 40px; position: relative">
+    <img src="/_blob/95f1e872a6bddda85b502c21203287ea" alt="Noah acostada" style="position: absolute; right: 60px; top: -84px; width: 200px">
+    <div style="flex: 1">
+      <p style="margin: 0; font-family: 'Alegreya', serif; font-weight: 700; font-size: 32px; color: #3F5530">¡Unite a mi mail club!</p>
+      <p style="margin: 8px 0 0; font-size: 18px; line-height: 1.45; max-width: 640px">Cada mes, una carta temática con stickers y un print. Comprás solo los meses que quieras.</p>
+    </div>
+    <a href="#" style="background: #3F5530; color: #FFFFFF; text-decoration: none; border-radius: 4px; padding: 15px 24px; font-size: 17px; font-weight: 700; margin-right: 240px">Ver la carta de diciembre</a>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

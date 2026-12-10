@@ -1,1 +1,299 @@
-# tienda-noah
+# Tienda Noah
+
+Tienda online a medida (Next.js App Router + TypeScript). El diseño completo está en
+`docs/superpowers/specs/2026-12-04-tienda-noah-design.md`.
+
+## Estructura
+
+| Carpeta    | Qué tiene                                                                  |
+| ---------- | -------------------------------------------------------------------------- |
+| `app/`     | Next.js: tienda pública, cuenta, panel `/admin`, rutas de API              |
+| `core/`    | Lógica de negocio en TypeScript puro, detrás de puertos                    |
+| `infra/`   | Implementaciones de los puertos (Prisma, Storage, Resend, Mercado Pago...) |
+| `cliente/` | Configuración de esta tienda (marca, módulos, textos)                      |
+| `prisma/`  | Esquema y migraciones                                                      |
+
+## Comandos
+
+Requiere Node 24.
+
+```bash
+npm install
+cp .env.example .env   # y completar valores
+npm run dev            # http://localhost:3000
+npm test               # tests de core (Vitest, sin base)
+npm run test:integracion  # tests de infra/ contra el esquema `pruebas` de la base
+npm run lint           # ESLint (incluye las reglas de dependencias de core/)
+npm run typecheck      # TypeScript
+npm run format         # Prettier
+```
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) corre en cada PR a `DEV` o `main` y en cada push a `DEV`:
+`npm ci`, lint, typecheck, formato, tests de core e infra y `next build`. No usa secretos.
+Los tests de integración no corren en CI porque necesitan la base: se corren a mano con `npm run test:integracion`.
+
+## Base de datos
+
+Supabase Postgres + Prisma 7 (`prisma/schema.prisma`, configuración en `prisma.config.ts`).
+El cliente se genera en `generated/prisma` (fuera de git) con `npm install` o `npx prisma generate`,
+y la app lo usa desde `infra/prisma/cliente.ts`.
+
+```bash
+npm run db:migrate   # crea y aplica migraciones en desarrollo
+npm run db:deploy    # aplica migraciones pendientes (producción)
+npm run db:seed      # carga datos de ejemplo
+npm run db:studio    # explorador de datos
+```
+
+- Todas las tablas tienen RLS activo y sin políticas: la Data API de Supabase no ve nada; la app entra solo por Prisma.
+- Reglas que Prisma no expresa (stock y montos no negativos, puntaje 1 a 5, día de corte del mail club entre 1 y 28) están como CHECK en SQL dentro de las migraciones.
+
+## Leer el catálogo desde las pantallas
+
+Del lado del servidor (Server Components o Server Actions):
+
+```ts
+import { catalogo } from "@/infra/catalogo";
+
+const categorias = await catalogo.listarCategorias();
+const productos = await catalogo.listarProductos({
+  categoriaSlug: "stickers",
+  orden: "precio_asc",
+});
+const producto = await catalogo.verProducto("sticker-ejemplo"); // null si no se puede mostrar
+const mailClub = await catalogo.verMailClub(); // edición a la venta, mes de entrega y día de corte
+```
+
+Los precios vienen en centavos. Cada producto trae `disponibilidad`, `agotado` y `precioDesde`.
+Las imágenes vienen como `{ url, alt, orden }` y el banner del mail club como `urlBanner`, listos para `<Image>` de `next/image`.
+
+## Envíos y checkout
+
+```ts
+import { checkout, PROVINCIAS } from "@/infra/checkout";
+
+// En el checkout, antes de crear el pedido:
+const envio = await checkout.cotizarEnvio(["fisico", "digital"], { provincia, codigoPostal });
+// Solo digitales → { ok: true, requiereEnvio: false, costo: 0 }
+// Sin zona → { ok: false, error: "sin_envio", mensaje } (el checkout no puede seguir)
+
+// Al confirmar (vuelve a cotizar y guarda costo y zona en el pedido):
+const resultado = await checkout.crearPedido(datos);
+```
+
+Reglas de la tabla de zonas (`core/envios/zonas.ts`):
+
+- Un solo precio por pedido, el de la zona.
+- Solo cuentan las zonas activas.
+- El código postal (4 dígitos o CPA) gana sobre la provincia. Si dos zonas empatan, gana la de menor `orden`.
+- Una zona sin provincias ni códigos no cubre nada (no hay comodín): "Resto del país" lista sus provincias.
+- La provincia se compara sin tildes ni mayúsculas, y reconoce "CABA", "Capital Federal" y "Provincia de Buenos Aires". `PROVINCIAS` tiene las 24 jurisdicciones para el selector.
+
+## Pagos con Mercado Pago
+
+Checkout Pro con la **API de Orders** (la de Preferencias queda como vía vieja) y webhook.
+Core: `core/pagos/` (puerto `PasarelaMercadoPago`, casos de uso `iniciarPagoMercadoPago` y
+`procesarNotificacionPago`). Infra: `infra/mercadopago/` con el SDK oficial.
+
+- **Pagar:** después de `checkout.crearPedido(...)` con `medioPago: "mercadopago"`, `checkout.pagarConMercadoPago(pedidoId)` crea la order y devuelve su `checkout_url`.
+  - La order lleva los ítems y el envío como un ítem más (la suma es el total del pedido) y `external_reference` = id del pedido.
+  - Manda nombre y apellido del comprador y el resumen de tarjeta con el nombre de la tienda (`statement_descriptor`, desde `cliente/`), como pide el checklist de calidad de Mercado Pago.
+  - Excluye efectivo (`not_allowed_types: ticket, atm`), usa `capture_mode: automatic` (aprobado o rechazado en el momento) y su `expiration_time` termina con la reserva de 30 minutos.
+  - Al volver, Mercado Pago redirige a `/pedido/<token>?pago=aprobado|pendiente|rechazado` (la página es del chat Visual; ver `infra/rutas.ts`).
+- **Webhook:** `POST /api/webhooks/mercadopago`. Las orders no tienen URL de notificación propia: vale la que se configura en el panel.
+  - Verifica `x-signature` con `MP_WEBHOOK_SECRET` (validador del SDK; prueba el `data.id` tal cual y en minúsculas); lo que no valida → 401.
+  - Solo procesa `type=order` y consulta la order a la API: el cuerpo del aviso no se usa.
+  - Aprobada por el total → `registrarPagoAprobado` (idempotente; reactiva un pedido vencido si hay stock o lo marca para revisión).
+  - Pendiente, rechazada o devuelta → el pedido no cambia.
+  - Aprobada por otro monto o moneda → no se da por pagada y queda con `requiereRevision`.
+  - Responde 500 solo cuando conviene que Mercado Pago reintente (conflicto o error).
+- En local, Mercado Pago no puede llamar a `localhost`: el webhook se prueba contra el despliegue.
+
+### Pasos en Mercado Pago (los hace Agustín)
+
+1. En [Mercado Pago Developers](https://www.mercadopago.com.ar/developers/panel/app), **Crear aplicación**: Checkout Pro, tipo de API **API de Orders**, nombre `tienda-noah-pruebas`.
+2. En la aplicación → **Cuentas de prueba**: crear un usuario **vendedor** y uno **comprador** (Argentina). Guardá sus datos; no los pegues en el chat ni en el repo.
+3. Entrar al panel **con el usuario vendedor de prueba**, crear ahí una aplicación igual (Checkout Pro, API de Orders) y copiar su **Access Token** de producción (con un usuario de prueba son credenciales de prueba) a `MP_ACCESS_TOKEN`.
+4. En esa aplicación → **Webhooks → Configurar notificaciones**:
+   - En **Producción** (para Mercado Pago, las credenciales del vendedor de prueba son de producción), URL: `https://tienda-noah-swart.vercel.app/api/webhooks/mercadopago`.
+   - Evento: **Order (Mercado Pago)**.
+   - Guardar y copiar la **Clave secreta**: va a `MP_WEBHOOK_SECRET`.
+5. Cargar `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en el `.env` local y en Vercel (Production y Preview) y hacer Redeploy de `DEV`.
+6. Para pagar en las pruebas: entrar a Checkout Pro **con el usuario comprador de prueba** y usar las [tarjetas de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test-introduction) (titular `APRO` para aprobado, `OTHE` para rechazado).
+
+## Pago por transferencia
+
+`infra/transferencia.ts` (solo servidor) es la entrada para la pantalla del link del pedido:
+
+- `transferencia.ver(token)`: alias, CBU, titular, total, número y vencimiento de la reserva (48 h). Los datos bancarios salen de `ConfigTienda` (el seed carga unos de ejemplo, claramente falsos; los reales los carga la dueña y nunca van en el repo).
+- Comprobante (imagen JPG/PNG/WebP/HEIC o PDF, hasta 5 MB), en dos pasos porque Vercel corta los cuerpos de más de 4,5 MB:
+  1. `transferencia.prepararComprobante(token)` da una URL firmada; el navegador sube el archivo directo al bucket `privado`, carpeta `comprobantes/<pedidoId>/`.
+  2. `transferencia.confirmarComprobante(token, ruta)` lee el principio del archivo, valida el **tipo por contenido** (no por extensión) y el tamaño, y pasa el pedido a `en_revision`. Si no sirve, o el pedido ya venció, borra el archivo.
+- Solo hace falta el token del link del pedido; no hace falta cuenta.
+- `transferencia.linkComprobante(pedidoId)`: link firmado de 5 minutos para el panel (lo tiene que llamar un admin).
+
+## Cuentas (login)
+
+Auth.js (`next-auth` 4, la versión estable) con sesión en una cookie JWT cifrada con `AUTH_SECRET`.
+
+- **Email y contraseña:** `app/acciones/cuenta.ts` (`registrarse`, `ingresar`, `salir`, `sesionActual`; contrato en `app/acciones/tipos.ts`).
+  - Hash con bcrypt (costo 12). Contraseña de 8 caracteres a 72 bytes.
+  - El error de ingreso es el mismo si el email no existe o si la contraseña está mal.
+  - Límite de intentos (tabla `intentos_ingreso`): 5 fallidos por email o 20 por IP en 15 minutos, y 5 registros por IP por hora.
+- **Google:** desde el navegador, `signIn("google")` de `next-auth/react`. Si el email de Google coincide con una cuenta existente, entra a esa cuenta. Si esa cuenta no tenía el email verificado, se le borra la contraseña, porque pudo crearla otra persona con ese email.
+- **Roles:** `cliente`, `admin` y `desarrollador`. El admin nunca se obtiene desde la web: `npm run admin:asignar` (o el seed) se lo da a los emails de `ADMIN_EMAILS` que ya tengan cuenta y hayan entrado con Google.
+- **Panel:** `requerirAdmin()` de `infra/sesion.ts`, en páginas y acciones del panel. Sin sesión redirige a `/ingresar` y sin rol admin responde 404. El rol se lee de la base en cada llamada.
+- Todavía no hay recuperación de contraseña ni verificación de email: necesitan Resend.
+
+### Google OAuth (lo hace Agustín, una vez)
+
+1. En [Google Cloud Console](https://console.cloud.google.com/), creá un proyecto (por ejemplo "Tienda Noah").
+2. **Google Auth Platform → Branding** (pantalla de consentimiento):
+   - tipo **Externo**;
+   - nombre "Noah's space" y email de soporte;
+   - alcances: los básicos (`openid`, `email`, `profile`), que no necesitan verificación de Google.
+3. En **Audience**, pasala a **En producción** para que entre cualquier cuenta de Google. En modo prueba solo entran los usuarios de prueba que agregues.
+4. **Clients → Crear cliente → Aplicación web**:
+   - **Orígenes de JavaScript autorizados:** `http://localhost:3000` y `https://tienda-noah-swart.vercel.app`.
+   - **URIs de redireccionamiento autorizados:** `http://localhost:3000/api/auth/callback/google` y `https://tienda-noah-swart.vercel.app/api/auth/callback/google`.
+5. Copiá el ID de cliente en `AUTH_GOOGLE_ID` y el secreto en `AUTH_GOOGLE_SECRET`, en el `.env` y en Vercel (Production y Preview).
+6. Generá `AUTH_SECRET` (comando en `.env.example`): uno para el `.env` y otro para Vercel.
+
+En los deploys de preview, Google no anda porque su URL no está registrada; email y contraseña sí.
+
+### Dar el rol admin
+
+1. Noah entra una vez a la tienda con Google.
+2. Agustín pone su email en `ADMIN_EMAILS` del `.env` y corre `npm run admin:asignar` (o `npm run admin:asignar -- email@ejemplo.com`).
+
+## Productos digitales (archivos y descargas)
+
+- **Archivos:** cada formato digital tiene uno o más archivos en el bucket `privado`, carpeta `digitales/<productoId>/`. Los comprobantes van en otra carpeta, `comprobantes/`.
+- **Sin archivo no se vende:** un formato digital sin archivo no aparece en la ficha ni se puede agregar al carrito. Un producto que solo es digital y no tiene archivo no se muestra.
+- **Descargas:** cuando el pedido se paga, se registra una descarga por cada archivo de los productos comprados en digital (tabla `descargas`). `verPedido(token)` trae los links en `pedido.descargas`:
+  - son links firmados de Supabase que vencen a las 24 horas;
+  - se arman de nuevo cada vez que se abre el pedido;
+  - el archivo se baja con su nombre;
+  - no hay límite de descargas: el token del pedido ya es el secreto.
+- **El email con los links** queda para la tarea de emails (Resend).
+
+### Cargar archivos (hasta que exista el panel)
+
+```bash
+npm run digital:archivos -- subir print-arbol ./print-arbol.png "Print Árbol.png"
+npm run digital:archivos -- listar print-arbol
+npm run digital:archivos -- quitar <id del archivo>
+```
+
+- El tipo se toma del contenido del archivo: PNG, JPG, WebP, PDF o ZIP, de hasta 50 MB. El tercer argumento es el nombre con el que se descarga.
+- Un archivo que ya está en algún pedido no se puede quitar, porque esos clientes lo siguen descargando.
+- Usa `DIRECT_URL`, `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del `.env`.
+
+## Emails al comprador (Resend)
+
+| Email                        | Cuándo sale                                                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pedido_recibido`            | Al crear el pedido. Si es transferencia, lleva alias, CBU, titular y vencimiento                                                                 |
+| `comprobante_recibido`       | Al subir el comprobante                                                                                                                          |
+| `recordatorio_transferencia` | A las 24 h sin comprobante (cron)                                                                                                                |
+| `pago_confirmado`            | Al pagarse (Mercado Pago o transferencia confirmada). Con digitales, manda a descargar desde `/pedido/<token>`, donde se arman los links de 24 h |
+| `pedido_cancelado`           | Al vencer la reserva                                                                                                                             |
+| `pedido_despachado`          | Al despachar con número de seguimiento (lo va a usar el panel)                                                                                   |
+
+- **Lógica:** `core/emails`. El puerto `EnviadorEmails` sirve también para los emails de cuenta (recuperar contraseña, verificar email).
+- **Adaptadores:** `infra/emails/enviadores.ts` tiene el de Resend (API con `fetch`) y el de log, que se usa si falta `RESEND_API_KEY`.
+- **Plantillas:** todo el texto y el HTML están en `emails/plantillas.ts`. Para cambiar el diseño se reemplaza ese archivo, sin tocar la lógica.
+- **Nunca frena un pedido:** el email se manda después de guardar el cambio, y un error de envío no revierte nada.
+- **Sin duplicados:** la tabla `emails_pedido` tiene un registro por pedido y tipo, así que aunque el webhook llegue dos veces sale un solo email. Además se usa el `Idempotency-Key` de Resend.
+- **Reintentos:** si falla, queda pendiente y el cron (`/api/cron/emails`, incluido en `todas`) lo reintenta hasta 5 veces. Los errores que no se arreglan solos no se reintentan, por ejemplo un 403 por remitente de prueba o una dirección inválida. Antes de cada envío se chequea que el email siga correspondiendo: no se recuerda una transferencia que ya tiene comprobante.
+- **Sin dominio propio:** con `onboarding@resend.dev`, Resend solo entrega al email del dueño de la cuenta. Para mandarles a los clientes hay que verificar un dominio en resend.com/domains y cambiar `EMAIL_REMITENTE`.
+
+## Tareas programadas (crons)
+
+`GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
+`recordatorios`, `entregas` y `todas` (en ese orden). Se pueden correr varias veces sin efectos dobles.
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/todas
+```
+
+- **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).
+- **Vencimiento perezoso:** antes de leer el catálogo (como mucho una vez por minuto) y siempre antes de crear un pedido, se vencen las reservas. Así el stock de un pedido de Mercado Pago sin pagar vuelve a la venta a los 30 minutos aunque el cron no haya corrido.
+- **Supabase Cron** (pg_cron + pg_net): `/api/cron/todas` cada 15 minutos desde la base, con `CRON_SECRET` guardado en Supabase Vault. Se programa con `npm run cron:programar -- https://<dominio>` (ver [Despliegue](#despliegue-en-vercel)); `npm run cron:programar -- --quitar` lo saca. El código está en `infra/cron/programar-supabase.ts`: el secreto sale del `.env` local y nunca entra al repo.
+- **Recordatorio de transferencia:** sale a las **24 h** sin comprobante (`PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`). Con Supabase Cron cada 15 minutos llega como mucho 15 minutos después; si Supabase Cron se quitara, el cron diario solo no alcanza para avisar antes de la cancelación de las 48 h.
+- Los avisos a clientes pasan por el puerto `NotificadorClientes`. Por ahora la implementación solo registra en el log (sin datos personales), hasta integrar Resend.
+
+## Imágenes y archivos (Supabase Storage)
+
+| Bucket     | Acceso                                     | Qué guarda                                         |
+| ---------- | ------------------------------------------ | -------------------------------------------------- |
+| `imagenes` | Público (por URL)                          | Fotos de productos y banners del mail club         |
+| `privado`  | Privado (links firmados desde el servidor) | Archivos digitales y comprobantes de transferencia |
+
+- `npm run storage:preparar` crea o actualiza los buckets (usa `DIRECT_URL`, no necesita claves de Supabase).
+- No hay políticas sobre `storage.objects`: desde el navegador nadie lista ni sube archivos por su cuenta. Las subidas las hace el servidor con `SUPABASE_SERVICE_ROLE_KEY` (`infra/storage/supabase.ts`) o el navegador con una URL firmada que arma el servidor para **un** archivo y una ruta.
+- Las URLs públicas se arman en `infra/storage/urls.ts` con `SUPABASE_URL`.
+- El redimensionado lo hace `next/image` (`remotePatterns` en `next.config.ts`, solo para el bucket `imagenes`): las transformaciones de imagen de Supabase no están en el plan gratis.
+
+## Tests de integración
+
+`npm run test:integracion` aplica las migraciones a un esquema aparte (`pruebas`) de la base
+de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de cada test y nunca tocan `public`.
+
+## Variables de entorno
+
+| Variable                                | Dónde                         | Para qué                                                                                                                                                                                   |
+| --------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                          | `.env` y Vercel (obligatoria) | Conexión de la app: pooler de Supabase en **modo transacción** (puerto 6543, `?pgbouncer=true`)                                                                                            |
+| `DIRECT_URL`                            | Solo `.env` local             | Migraciones, seed y scripts: pooler en modo sesión (puerto 5432)                                                                                                                           |
+| `SUPABASE_URL`                          | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                                                                                                               |
+| `SUPABASE_SERVICE_ROLE_KEY`             | `.env` y Vercel (obligatoria) | Clave secreta de Supabase (`sb_secret_...`, de Project Settings → API Keys → Secret keys; no la legacy de service_role): subidas a Storage y links firmados. Saltea RLS: **solo servidor** |
+| `AUTH_SECRET`                           | `.env` y Vercel (obligatoria) | Firma y cifra la cookie de sesión. Distinto en local y en Vercel                                                                                                                           |
+| `NEXTAUTH_URL`                          | Solo `.env` local             | `http://localhost:3000`. En Vercel no va                                                                                                                                                   |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `.env` y Vercel               | Cliente OAuth de Google. Sin ellas no aparece el ingreso con Google                                                                                                                        |
+| `ADMIN_EMAILS`                          | Solo `.env` local             | Emails a los que `npm run admin:asignar` les da el rol admin                                                                                                                               |
+| `RESEND_API_KEY`                        | `.env` y Vercel               | Emails al comprador. Sin ella los emails solo van al log                                                                                                                                   |
+| `EMAIL_REMITENTE`                       | `.env` y Vercel               | Sin dominio propio: `Noah's space <onboarding@resend.dev>` (solo entrega al dueño de la cuenta de Resend)                                                                                  |
+| `EMAIL_RESPONDER_A`                     | `.env` y Vercel (opcional)    | Adonde llegan las respuestas de los clientes                                                                                                                                               |
+| `CRON_SECRET`                           | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)                                                                                                 |
+| `DB_POOL_MAX`                           | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                                                                                                                    |
+| `URL_PUBLICA`                           | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción                                                                                          |
+| `MP_ACCESS_TOKEN`                       | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                                                                                                                     |
+| `MP_WEBHOOK_SECRET`                     | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                                                                                                                 |
+
+## Despliegue en Vercel
+
+Previsualización para desarrollo y demos, plan Hobby. El build no necesita la base ni secretos
+(el cliente de Prisma se crea en el primer uso) y **no aplica migraciones**.
+
+- Región de las funciones: `gru1` (São Paulo, al lado de la base en `sa-east-1`), fijada en `vercel.json`.
+- La app se conecta por el pooler en modo transacción (6543): es el que corresponde para funciones serverless, que abren y cierran conexiones todo el tiempo. Cada instancia usa como mucho `DB_POOL_MAX` conexiones.
+- Vercel Cron solo corre en el despliegue de producción, y los despliegues de previsualización tienen protección de acceso. Por eso, mientras esto sea solo para demos, la **rama de producción de Vercel es `DEV`**: su URL fija es la que llama Supabase Cron.
+
+### Pasos (los hace Agustín, una sola vez)
+
+1. En Vercel: **Add New → Project** e importar el repo de GitHub. Framework: Next.js (lo detecta solo). No hace falta tocar el comando de build ni el de instalación.
+2. **Settings → Environments → Production → Branch Tracking** (en la interfaz vieja, **Settings → Git → Production Branch**): rama `DEV`.
+3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `RESEND_API_KEY`, `EMAIL_REMITENTE`, `EMAIL_RESPONDER_A`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
+4. Redeploy de `DEV` para que tome las variables.
+5. Pasar la URL de producción (`https://<proyecto>.vercel.app`) para programar Supabase Cron.
+
+### Cada vez que haya migraciones nuevas
+
+Antes de mergear a `DEV` un PR con migraciones, aplicarlas desde una máquina con el `.env`:
+
+```bash
+npm run db:deploy
+```
+
+### Programar Supabase Cron (una vez, con la URL)
+
+```bash
+npm run cron:programar -- https://<proyecto>.vercel.app
+```
+
+Activa pg_cron y pg_net, guarda `CRON_SECRET` en Vault y programa el trabajo `tienda-cron-todas`
+cada 15 minutos. Se puede volver a correr (por ejemplo si cambia la URL o el secreto).
+Las respuestas quedan unas horas en `net._http_response` para revisar errores.
