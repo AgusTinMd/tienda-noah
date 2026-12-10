@@ -108,3 +108,19 @@ export const MENSAJES_CONFIGURACION = {
     "Revisá el número de WhatsApp: con característica, sin el 15 (por ejemplo, 381 555-0100).",
   falta_telefono_avisos: "Escribí tu número para activar los avisos por WhatsApp.",
 } as const;
+
+/** Textos de las zonas de envío. El de `codigo_en_otra_zona` lo arma la acción con el código. */
+export const MENSAJES_ZONAS = {
+  no_autorizado: MENSAJES.no_autorizado,
+  no_existe: "No encontramos esa zona. Recargá la página.",
+  falta_nombre: "Escribí el nombre de la zona.",
+  nombre_largo: "El nombre es demasiado largo: hasta 60 caracteres.",
+  precio_invalido: "El precio tiene que ser un número, de $0 para arriba.",
+  plazo_largo: "El plazo es demasiado largo: hasta 60 caracteres.",
+  provincia_invalida: "Alguna provincia no es una de las 24. Elegilas de la lista.",
+  codigo_invalido:
+    "Revisá los códigos postales: van de 4 números (4000) o como rango (4000-4199), el primero menor.",
+  sin_cobertura: "Elegí al menos una provincia o un código postal.",
+  tiene_pedidos: "Esta zona ya se usó en pedidos, así que no se puede borrar. Podés pausarla.",
+  lista_invalida: "La lista cambió mientras ordenabas. Recargá la página y probá de nuevo.",
+} as const;
