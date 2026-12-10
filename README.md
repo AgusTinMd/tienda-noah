@@ -180,7 +180,9 @@ En los deploys de preview, Google no anda porque su URL no está registrada; ema
   - no hay límite de descargas: el token del pedido ya es el secreto.
 - **El email con los links** queda para la tarea de emails (Resend).
 
-### Cargar archivos (hasta que exista el panel)
+### Cargar archivos por consola
+
+Desde el panel se cargan con las acciones de catálogo (ver [Panel de catálogo](#panel-de-catálogo-admin)). El script sigue sirviendo para cargas por consola:
 
 ```bash
 npm run digital:archivos -- subir print-arbol ./print-arbol.png "Print Árbol.png"
@@ -222,6 +224,25 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 - **Permisos:** cada acción lee el rol de la base. Sin sesión de admin devuelve `no_autorizado` y no hace nada. Las páginas del panel igual tienen que llamar a `requerirAdmin()`.
 - **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.
 - **Historial:** tabla `eventos_pedido`. Cada cambio de estado guarda quién lo hizo y cuándo, en la misma transacción.
+
+## Panel de catálogo (admin)
+
+Acciones en `app/acciones/panel/catalogo.ts`; el contrato está en `app/acciones/tipos.ts`.
+
+- **Productos:**
+  - lista con filtro por categoría, búsqueda y estado (publicado, oculto o archivado);
+  - crear y editar nombre, slug, descripción, categoría, destacado y los formatos físico (precio y stock) y digital (precio);
+  - publicar, ocultar y reordenar.
+  - El slug se genera del nombre si no se escribe (`print-cafe`, `print-cafe-2` si está tomado).
+- **Borrar o archivar:** sin pedidos se borra, con sus fotos y archivos. Con pedidos solo se archiva: queda oculto y fuera de la lista, y se puede restaurar.
+- **Fotos:** van al bucket público `imagenes`, con subida directa del navegador por URL firmada.
+  - Se aceptan JPG, PNG o WebP de hasta 5 MB, como mucho 10 por producto. El tipo se valida por el contenido.
+  - No se generan tamaños, porque la tienda usa `next/image`. La primera foto es la portada.
+- **Archivos digitales:** van al bucket privado (`digitales/<productoId>/`) con las mismas reglas que el script. Un archivo que ya está en pedidos no se quita.
+- **Categorías:** crear, editar (con el interruptor de visible), reordenar y borrar (solo vacías).
+- **Mail club:** sus productos no aparecen ni se pueden tocar desde acá; tienen su propio panel.
+- **Auditoría:** la tabla `cambios_catalogo` guarda quién cambió qué y cuándo, con el email del admin.
+- **Lógica:** `core/catalogo/panel.ts` (casos de uso), `panel-reglas.ts` (validaciones, slug, fotos) y `panel-vista.ts` (lo que ve Noah).
 
 ## Tareas programadas (crons)
 
