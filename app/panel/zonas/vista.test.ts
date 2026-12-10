@@ -42,6 +42,13 @@ describe("leerCodigosPostales", () => {
     });
   });
 
+  it("acepta rangos, con o sin espacios, pero no al revés", () => {
+    expect(leerCodigosPostales("4000-4199, 5000 - 5010, 4199-4000")).toEqual({
+      codigos: ["4000-4199", "5000-5010"],
+      invalidos: ["4199-4000"],
+    });
+  });
+
   it("separa lo que no entiende", () => {
     expect(leerCodigosPostales("4000 40 abcd")).toEqual({
       codigos: ["4000"],

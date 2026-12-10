@@ -21,16 +21,19 @@ type Resultado = { ok: true } | { ok: false; mensaje: string };
  */
 export function ListaZonas({
   zonas: iniciales,
+  provinciasSinZona: faltanIniciales,
   acciones,
 }: {
   zonas: ZonaPanel[];
-  acciones: Pick<AccionesZonas, "cambiarActiva" | "ordenar">;
+  /** Las que calculó el servidor. Después de un cambio, la pantalla las recalcula igual. */
+  provinciasSinZona: string[];
+  acciones: Pick<AccionesZonas, "activar" | "pausar" | "ordenar">;
 }) {
   const router = useRouter();
   const [zonas, setZonas] = useState(iniciales);
   const [enCurso, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const faltan = provinciasSinZona(zonas);
+  const faltan = zonas === iniciales ? faltanIniciales : provinciasSinZona(zonas);
 
   function guardar(nuevas: ZonaPanel[], accion: () => Promise<Resultado>) {
     const antes = zonas;
@@ -134,7 +137,7 @@ export function ListaZonas({
                     : ""}
                 </p>
                 <p className="mt-1">
-                  <strong>{formatearPrecio(z.precio)}</strong>
+                  <strong>{z.precio === 0 ? "Gratis" : formatearPrecio(z.precio)}</strong>
                   {z.plazoEstimado ? (
                     <span className="text-sm text-texto-suave"> · {z.plazoEstimado}</span>
                   ) : null}
@@ -148,7 +151,7 @@ export function ListaZonas({
                 cambiar={(v) =>
                   guardar(
                     zonas.map((x) => (x.id === z.id ? { ...x, activa: v } : x)),
-                    () => acciones.cambiarActiva(z.id, v),
+                    () => (v ? acciones.activar(z.id) : acciones.pausar(z.id)),
                   )
                 }
               />

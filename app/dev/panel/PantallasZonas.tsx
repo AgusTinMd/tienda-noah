@@ -3,6 +3,7 @@
 import { FormularioZona } from "@/app/panel/zonas/FormularioZona";
 import { ListaZonas } from "@/app/panel/zonas/ListaZonas";
 import type { AccionesZonas, ZonaPanel } from "@/app/panel/zonas/tipos";
+import { provinciasSinZona } from "@/app/panel/zonas/vista";
 
 // Zonas de ejemplo y acciones simuladas. Con ?falla, todas responden con un error.
 
@@ -69,28 +70,59 @@ export const zonasDePrueba: ZonaPanel[] = [
 
 const esperar = () => new Promise((r) => setTimeout(r, 400));
 const falla = () => location.search.includes("falla");
-const error = { ok: false as const, mensaje: "Error de prueba: no se guardó nada." };
+const error = {
+  ok: false as const,
+  error: "lista_invalida" as const,
+  mensaje: "Error de prueba: no se guardó nada.",
+};
+const zona = (id: string) => zonasDePrueba.find((x) => x.id === id)!;
 
+// Con ?falla: guardar choca por un código postal, borrar avisa que la zona tiene pedidos y el
+// resto da un error genérico.
 const acciones: AccionesZonas = {
-  crear: async (d) => (
-    await esperar(),
-    falla() ? { ...error, campo: "nombre" } : { ok: true, zona: { ...d, id: "nueva", orden: 9 } }
-  ),
-  editar: async (id, d) => (
-    await esperar(),
-    falla() ? { ...error, campo: "nombre" } : { ok: true, zona: { ...d, id, orden: 0 } }
-  ),
-  cambiarActiva: async (id, activa) => {
+  crear: async (d) => {
     await esperar();
-    const z = zonasDePrueba.find((x) => x.id === id)!;
-    return falla() ? error : { ok: true, zona: { ...z, activa } };
+    return falla()
+      ? { ok: false, error: "falta_nombre", mensaje: "Escribí el nombre de la zona." }
+      : { ok: true, zona: { ...d, activa: d.activa ?? true, id: "nueva", orden: 9 } };
   },
+  editar: async (id, d) => {
+    await esperar();
+    return falla()
+      ? {
+          ok: false,
+          error: "codigo_en_otra_zona",
+          mensaje: "El código 9410 ya está en la zona Centro. Sacalo de una de las dos.",
+          conflicto: { codigo: "9410", zona: "Centro" },
+        }
+      : { ok: true, zona: { ...zona(id), ...d } };
+  },
+  activar: async (id) => (
+    await esperar(),
+    falla() ? error : { ok: true, zona: { ...zona(id), activa: true } }
+  ),
+  pausar: async (id) => (await esperar(), { ok: true, zona: { ...zona(id), activa: false } }),
   ordenar: async () => (await esperar(), falla() ? error : { ok: true }),
-  borrar: async () => (await esperar(), falla() ? error : { ok: true }),
+  borrar: async () => {
+    await esperar();
+    return falla()
+      ? {
+          ok: false,
+          error: "tiene_pedidos",
+          mensaje: "Esta zona ya se usó en pedidos, así que no se puede borrar. Podés pausarla.",
+        }
+      : { ok: true };
+  },
 };
 
 export function ZonasDePrueba({ vacia }: { vacia: boolean }) {
-  return <ListaZonas zonas={vacia ? [] : zonasDePrueba} acciones={acciones} />;
+  return (
+    <ListaZonas
+      zonas={vacia ? [] : zonasDePrueba}
+      provinciasSinZona={provinciasSinZona(vacia ? [] : zonasDePrueba)}
+      acciones={acciones}
+    />
+  );
 }
 
 export function ZonaDePrueba({ nueva }: { nueva: boolean }) {

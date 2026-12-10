@@ -10,7 +10,13 @@ import { PROVINCIAS } from "@/core/envios/zonas";
 import { Dialogo } from "../_piezas/Dialogo";
 import { Interruptor } from "../_piezas/Interruptor";
 import { leerPrecio, precioEnCampo } from "../productos/vista";
-import type { AccionesZonas, CampoZona, DatosZona, ZonaPanel } from "./tipos";
+import {
+  CAMPO_DEL_ERROR,
+  type AccionesZonas,
+  type CampoZona,
+  type DatosZonaEntrada,
+  type ZonaPanel,
+} from "./tipos";
 import { hrefZona, hrefZonas, leerCodigosPostales } from "./vista";
 
 type Errores = Partial<Record<CampoZona, string>>;
@@ -22,7 +28,7 @@ export function FormularioZona({
 }: {
   /** Null para una zona nueva. */
   zona: ZonaPanel | null;
-  acciones: Pick<AccionesZonas, "crear" | "editar" | "borrar">;
+  acciones: Pick<AccionesZonas, "crear" | "editar" | "borrar" | "pausar">;
 }) {
   const router = useRouter();
   const id = useId();
@@ -37,6 +43,8 @@ export function FormularioZona({
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [borrando, setBorrando] = useState(false);
+  /** El servidor no la deja borrar porque tiene pedidos: se ofrece pausarla. */
+  const [conPedidos, setConPedidos] = useState<string | null>(null);
 
   const enfocarError = () =>
     requestAnimationFrame(() =>
@@ -60,18 +68,18 @@ export function FormularioZona({
     const centavos = leerPrecio(precio);
     const leidos = leerCodigosPostales(codigos);
     if (!nombre.trim()) e.nombre = "Escribí el nombre de la zona.";
-    if (centavos === null || centavos <= 0) e.precio = "Escribí el precio, por ejemplo 2.700.";
+    if (centavos === null) e.precio = "Escribí el precio, por ejemplo 2.700. Si es gratis, 0.";
     if (provincias.length === 0 && leidos.codigos.length === 0)
       e.provincias = "Elegí al menos una provincia, o cargá códigos postales.";
     if (leidos.invalidos.length > 0)
-      e.codigosPostales = `No entendimos ${leidos.invalidos.map((c) => `“${c}”`).join(", ")}. Cada código tiene 4 números, por ejemplo 4000.`;
+      e.codigosPostales = `No entendimos ${leidos.invalidos.map((c) => `“${c}”`).join(", ")}. Cada código tiene 4 números (4000) o es un rango (4000-4199).`;
     setErrores(e);
     if (Object.keys(e).length > 0) {
       setError("Revisá los campos marcados.");
       enfocarError();
       return;
     }
-    const datos: DatosZona = {
+    const datos: DatosZonaEntrada = {
       nombre: nombre.trim(),
       precio: centavos ?? 0,
       plazoEstimado: plazo.trim(),
@@ -85,8 +93,9 @@ export function FormularioZona({
       );
       if (!r) return setError("Algo falló de nuestro lado. Probá de nuevo en un rato.");
       if (!r.ok) {
-        setErrores(r.campo ? { [r.campo]: r.mensaje } : {});
-        setError(r.campo ? "Revisá los campos marcados." : r.mensaje);
+        const campo = CAMPO_DEL_ERROR[r.error];
+        setErrores(campo ? { [campo]: r.mensaje } : {});
+        setError(campo ? "Revisá los campos marcados." : r.mensaje);
         enfocarError();
         return;
       }
@@ -104,12 +113,36 @@ export function FormularioZona({
     if (!zona) return;
     iniciar(async () => {
       const r = await acciones.borrar(zona.id).catch(() => null);
+      if (r && !r.ok && r.error === "tiene_pedidos") {
+        setConPedidos(r.mensaje);
+        return;
+      }
       if (!r || !r.ok) {
         setBorrando(false);
         setError(r?.mensaje ?? "No pudimos borrar la zona. Probá de nuevo.");
         return;
       }
       router.push(hrefZonas);
+    });
+  }
+
+  function cerrarDialogo() {
+    setBorrando(false);
+    setConPedidos(null);
+  }
+
+  function pausar() {
+    if (!zona) return;
+    iniciar(async () => {
+      const r = await acciones.pausar(zona.id).catch(() => null);
+      cerrarDialogo();
+      if (!r || !r.ok) {
+        setError(r?.mensaje ?? "No pudimos pausar la zona. Probá de nuevo.");
+        return;
+      }
+      setActiva(false);
+      setAviso("Listo: la zona quedó pausada.");
+      router.refresh();
     });
   }
 
@@ -288,19 +321,37 @@ export function FormularioZona({
         <div className="flex [&>*]:flex-1">{botonGuardar}</div>
       </div>
 
-      <Dialogo abierto={borrando} alCerrar={() => setBorrando(false)} titulo={`¿Borrar ${titulo}?`}>
-        <p className="mt-2 leading-relaxed">
-          Esas provincias dejan de tener envío si ninguna otra zona las cubre. Los pedidos que ya se
-          hicieron no cambian.
-        </p>
-        <p className="mt-2 text-sm text-texto-suave">
-          Si solo querés frenarla un tiempo, pausala con “Zona activa”.
-        </p>
+      <Dialogo
+        abierto={borrando}
+        alCerrar={cerrarDialogo}
+        titulo={conPedidos ? `No se puede borrar ${titulo}` : `¿Borrar ${titulo}?`}
+      >
+        {conPedidos ? (
+          <p role="alert" className="mt-2 leading-relaxed">
+            {conPedidos}
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 leading-relaxed">
+              Esas provincias dejan de tener envío si ninguna otra zona las cubre. Los pedidos que
+              ya se hicieron no cambian.
+            </p>
+            <p className="mt-2 text-sm text-texto-suave">
+              Si solo querés frenarla un tiempo, pausala con “Zona activa”.
+            </p>
+          </>
+        )}
         <div className="mt-5 flex flex-col gap-2 md:flex-row-reverse">
-          <Boton onClick={borrar} disabled={enCurso} className="md:flex-1">
-            {enCurso ? "Borrando…" : "Sí, borrar la zona"}
-          </Boton>
-          <Boton variante="contorno" onClick={() => setBorrando(false)} className="md:flex-1">
+          {conPedidos ? (
+            <Boton onClick={pausar} disabled={enCurso || !activa} className="md:flex-1">
+              {enCurso ? "Pausando…" : activa ? "Pausar la zona" : "Ya está pausada"}
+            </Boton>
+          ) : (
+            <Boton onClick={borrar} disabled={enCurso} className="md:flex-1">
+              {enCurso ? "Borrando…" : "Sí, borrar la zona"}
+            </Boton>
+          )}
+          <Boton variante="contorno" onClick={cerrarDialogo} className="md:flex-1">
             Volver
           </Boton>
         </div>

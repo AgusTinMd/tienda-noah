@@ -1,36 +1,32 @@
-import type { Centavos } from "@/core/compartido/dinero";
+import type {
+  DatosZonaEntrada,
+  ErrorZonaPanel,
+  ResultadoAccionZona,
+  ResultadoZonaPanel,
+} from "@/app/acciones/tipos";
 
-/*
- * Forma provisoria de las zonas en el panel, mientras el Backend arma el contrato (modelo
- * ZonaEnvio). Cuando esté, estos tipos pasan a salir de app/acciones/tipos.ts.
- */
-
-export interface ZonaPanel {
-  id: string;
-  nombre: string;
-  /** Nombres de PROVINCIAS. */
-  provincias: string[];
-  /** Códigos postales de 4 dígitos (ganan sobre la provincia). */
-  codigosPostales: string[];
-  precio: Centavos;
-  plazoEstimado: string;
-  activa: boolean;
-  orden: number;
-}
-
-export type DatosZona = Omit<ZonaPanel, "id" | "orden">;
+export type { DatosZonaEntrada, FalloZona, ZonaPanel } from "@/app/acciones/tipos";
 
 export type CampoZona = "nombre" | "provincias" | "codigosPostales" | "precio" | "plazoEstimado";
 
-export type ResultadoZona =
-  { ok: true; zona: ZonaPanel } | { ok: false; mensaje: string; campo?: CampoZona };
+/** En qué campo se muestra cada error del servidor. */
+export const CAMPO_DEL_ERROR: Partial<Record<ErrorZonaPanel, CampoZona>> = {
+  falta_nombre: "nombre",
+  nombre_largo: "nombre",
+  precio_invalido: "precio",
+  plazo_largo: "plazoEstimado",
+  provincia_invalida: "provincias",
+  sin_cobertura: "provincias",
+  codigo_invalido: "codigosPostales",
+  codigo_en_otra_zona: "codigosPostales",
+};
 
-export type ResultadoAccion = { ok: true } | { ok: false; mensaje: string };
-
+/** Las acciones de app/acciones/panel/zonas.ts (la vista previa pasa unas simuladas). */
 export interface AccionesZonas {
-  crear: (datos: DatosZona) => Promise<ResultadoZona>;
-  editar: (id: string, datos: DatosZona) => Promise<ResultadoZona>;
-  cambiarActiva: (id: string, activa: boolean) => Promise<ResultadoZona>;
-  ordenar: (ids: string[]) => Promise<ResultadoAccion>;
-  borrar: (id: string) => Promise<ResultadoAccion>;
+  crear: (datos: DatosZonaEntrada) => Promise<ResultadoZonaPanel>;
+  editar: (id: string, cambios: Partial<DatosZonaEntrada>) => Promise<ResultadoZonaPanel>;
+  activar: (id: string) => Promise<ResultadoZonaPanel>;
+  pausar: (id: string) => Promise<ResultadoZonaPanel>;
+  borrar: (id: string) => Promise<ResultadoAccionZona>;
+  ordenar: (ids: string[]) => Promise<ResultadoAccionZona>;
 }

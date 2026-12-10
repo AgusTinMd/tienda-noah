@@ -31,18 +31,21 @@ export const enLista = (items: readonly string[]) =>
 
 /**
  * Lee los códigos postales que escribe Noah, separados por coma, espacio o renglón. Acepta el
- * código de 4 números o el CPA (T4000ABC). Devuelve los válidos sin repetir y los que no se
- * entienden, para marcarlos.
+ * código de 4 números, el CPA (T4000ABC) o un rango (4000-4199). Devuelve los válidos sin
+ * repetir y los que no se entienden, para marcarlos. El servidor los vuelve a normalizar.
  */
 export function leerCodigosPostales(texto: string): { codigos: string[]; invalidos: string[] } {
   const partes = texto
+    .replace(/\s*-\s*/g, "-")
     .split(/[\s,;]+/)
     .map((p) => p.trim())
     .filter(Boolean);
   const codigos: string[] = [];
   const invalidos: string[] = [];
   for (const parte of partes) {
-    const codigo = normalizarCodigoPostal(parte);
+    const rango = /^(\d{4})-(\d{4})$/.exec(parte);
+    const codigo =
+      rango && rango[1] <= rango[2] ? `${rango[1]}-${rango[2]}` : normalizarCodigoPostal(parte);
     if (!codigo) invalidos.push(parte);
     else if (!codigos.includes(codigo)) codigos.push(codigo);
   }
