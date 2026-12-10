@@ -4,6 +4,7 @@ import { DURACION_LINK_COMPROBANTE_S } from "@/core/pagos/transferencia";
 import {
   cancelarPedido,
   confirmarTransferencia,
+  despacharPedido,
   marcarEntregado,
   marcarPagoRevisado,
   rechazarTransferencia,
@@ -69,6 +70,8 @@ export const panelPedidos = {
     rechazarTransferencia(dependencias().pedidos, pedidoId, motivo, actor),
   cancelarPedido: (pedidoId: string, motivo: string, actor: Actor) =>
     cancelarPedido(dependencias().pedidos, pedidoId, motivo, actor),
+  despacharPedido: (pedidoId: string, numeroSeguimiento: string, empresa: string, actor: Actor) =>
+    despacharPedido(dependencias().pedidos, pedidoId, numeroSeguimiento, actor, empresa),
   marcarEntregado: (pedidoId: string, actor: Actor) =>
     marcarEntregado(dependencias().pedidos, pedidoId, actor),
   marcarPagoRevisado: (pedidoId: string, nota: string, actor: Actor) =>

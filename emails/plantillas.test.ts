@@ -21,6 +21,7 @@ function datos(cambios: Partial<DatosEmailPedido> = {}): DatosEmailPedido {
     tieneDigitales: true,
     tieneFisicos: true,
     numeroSeguimiento: null,
+    empresaEnvio: null,
     cancelacion: null,
     motivoRechazo: null,
     ...cambios,
@@ -78,6 +79,18 @@ describe("plantillas de emails", () => {
     expect(
       plantillasPedido.pedido_despachado(datos({ numeroSeguimiento: "AND123" })).texto,
     ).toContain("AND123");
+  });
+
+  it("el despacho nombra la empresa: Andreani si no hay otra", () => {
+    const andreani = plantillasPedido.pedido_despachado(datos({ numeroSeguimiento: "AND123" }));
+    expect(andreani.texto).toContain("Número de seguimiento de Andreani: AND123");
+    const otra = plantillasPedido.pedido_despachado(
+      datos({ numeroSeguimiento: "CA999", empresaEnvio: "Correo <Argentino>" }),
+    );
+    expect(otra.texto).toContain("ya salió por Correo <Argentino>");
+    expect(otra.texto).not.toContain("Andreani");
+    expect(otra.html).toContain("Correo &lt;Argentino&gt;");
+    expect(otra.html).not.toContain("<Argentino>");
   });
 
   it("la cancelación explica la causa y muestra el motivo que escribió Noah", () => {

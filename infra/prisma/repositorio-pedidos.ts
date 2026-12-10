@@ -147,6 +147,7 @@ export function aPedido(fila: FilaPedido): Pedido {
     recordatorioEnviadoEn: fila.recordatorioEnviadoEn,
     mercadoPagoPago: fila.mercadoPagoPago,
     numeroSeguimiento: fila.numeroSeguimiento,
+    empresaEnvio: fila.empresaEnvio,
     requiereRevision: fila.requiereRevision,
     motivoCancelacion: fila.motivoCancelacion,
     causaCancelacion: fila.causaCancelacion,

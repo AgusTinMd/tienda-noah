@@ -243,8 +243,10 @@ export interface VistaPedido {
   total: Centavos;
   comprador: { nombre: string; email: string };
   direccion: { calle: string; ciudad: string; provincia: string; codigoPostal: string } | null;
-  /** Número de seguimiento de Andreani, cuando se despacha. */
+  /** Número de seguimiento del envío, cuando se despacha. */
   numeroSeguimiento: string | null;
+  /** Empresa del envío si Noah la indicó al despachar; null: Andreani. */
+  empresaEnvio: string | null;
   /** Mostrar el botón "Pagar con Mercado Pago" (pendiente, de Mercado Pago y sin vencer). */
   puedePagarConMercadoPago: boolean;
   /** Mostrar los datos de transferencia y la subida (pendiente, transferencia y sin vencer). */
@@ -365,6 +367,12 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //     historial. Si no paga a tiempo, la reserva vence y se cancela sola)
 //   cancelarPedido(id: string, motivo: string): Promise<ResultadoAccionPanel>
 //     (solo antes del pago: devuelve el stock y avisa al comprador con el motivo)
+//   despacharPedido(id: string, numeroSeguimiento: string, empresa?: string): Promise<ResultadoAccionPanel>
+//     (pedido pagado con productos físicos → despachado, "En camino" para el comprador. Número
+//     obligatorio, hasta 60 caracteres. `empresa` solo si no es Andreani, hasta 40. El comprador
+//     recibe el email de pedido despachado con el número; el número y la empresa se ven en
+//     /pedido/<token>. Botón según `acciones.despachar`. Se marca entregado solo a los 15 días
+//     del despacho, o antes con marcarEntregado. Las descargas de un pedido mixto siguen igual)
 //   marcarEntregado(id: string): Promise<ResultadoAccionPanel>
 //     (pedido despachado → entregado; además del automático a los 15 días)
 //   marcarPagoRevisado(id: string, nota?: string): Promise<ResultadoAccionPanel>
@@ -375,8 +383,7 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 // nada. Igual, las páginas del panel tienen que llamar a `requerirAdmin()` (de @/infra/sesion)
 // para no mostrarse a nadie más. Cada acción queda en el historial con el email del admin.
 // Las acciones devuelven el detalle actualizado, para refrescar la pantalla sin otra llamada.
-// `acciones` del detalle dice qué botones mostrar. Despachar va en otra tarea (todavía no hay
-// acción para eso).
+// `acciones` del detalle dice qué botones mostrar.
 
 export type {
   AccionesPedidoPanel,
@@ -432,7 +439,9 @@ export type ErrorAccionPanel =
   | "no_corresponde"
   /** Otro proceso lo cambió mientras tanto: recargar. */
   | "conflicto"
-  | "falta_motivo";
+  | "falta_motivo"
+  /** Despachar sin número de seguimiento. */
+  | "falta_seguimiento";
 
 export type ResultadoAccionPanel =
   { ok: true; pedido: DetallePedidoPanel } | Fallo<ErrorAccionPanel>;

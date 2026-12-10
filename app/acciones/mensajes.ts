@@ -34,6 +34,7 @@ export const MENSAJES = {
   no_autorizado: "Esta acción es solo para la cuenta de administración. Ingresá con esa cuenta.",
   falta_motivo: "Escribí el motivo: le llega al comprador por email.",
   sin_comprobante: "Este pedido no tiene comprobante.",
+  falta_seguimiento: "Escribí el número de seguimiento: le llega al comprador por email.",
   // Cuenta
   credenciales_invalidas: "El email o la contraseña no son correctos.",
   demasiados_intentos: "Hubo demasiados intentos. Esperá unos minutos y probá de nuevo.",

@@ -169,6 +169,24 @@ describe("actualizar", () => {
     expect(await stockDe(sticker)).toBe(5);
   });
 
+  it("guarda el despacho con número y empresa de envío", async () => {
+    const pedido = await creado({ estado: "pagado", venceEn: null });
+    const ahora = new Date();
+    const r = await repositorio.actualizar(pedido.id, "pagado", {
+      estado: "despachado",
+      numeroSeguimiento: "AND123",
+      empresaEnvio: "Correo Argentino",
+      despachadoEn: ahora,
+    });
+    expect(r.ok).toBe(true);
+    expect(await repositorio.obtenerPorId(pedido.id)).toMatchObject({
+      estado: "despachado",
+      numeroSeguimiento: "AND123",
+      empresaEnvio: "Correo Argentino",
+      despachadoEn: ahora,
+    });
+  });
+
   it("devuelve conflicto y no toca nada si el estado cambió", async () => {
     const pedido = await creado();
     const r = await repositorio.actualizar(

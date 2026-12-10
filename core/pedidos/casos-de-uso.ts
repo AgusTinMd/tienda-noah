@@ -431,23 +431,36 @@ export async function cancelarPedido(
   });
 }
 
+/**
+ * Pedido pagado con productos físicos → despachado, con el número de seguimiento (y la empresa,
+ * si no es la de siempre). Manda el email "en camino". Las descargas de un pedido mixto ya se
+ * registraron al pagarse: no cambian. El entregado automático cuenta desde acá (`despachadoEn`).
+ */
 export async function despacharPedido(
   deps: DependenciasPedidos,
   pedidoId: string,
   numeroSeguimiento: string,
   actor: Actor,
+  empresa = "",
 ): Promise<ResultadoPedido> {
   const seguimiento = numeroSeguimiento.trim();
   if (!seguimiento) return { ok: false, error: "falta_seguimiento" };
-  const r = await conPedido(deps, pedidoId, async (pedido) =>
-    transicionar(
+  const empresaEnvio = empresa.trim() || null;
+  const r = await conPedido(deps, pedidoId, async (pedido) => {
+    if (!tieneFisicos(pedido.items)) return { ok: false, error: "transicion_invalida" };
+    return transicionar(
       deps,
       pedido,
       "despachado",
-      { estado: "despachado", numeroSeguimiento: seguimiento, despachadoEn: deps.reloj.ahora() },
-      registro(deps, actor, seguimiento),
-    ),
-  );
+      {
+        estado: "despachado",
+        numeroSeguimiento: seguimiento,
+        empresaEnvio,
+        despachadoEn: deps.reloj.ahora(),
+      },
+      registro(deps, actor, empresaEnvio ? `${empresaEnvio}: ${seguimiento}` : seguimiento),
+    );
+  });
   return avisarSiCambio(deps, r, "pedido_despachado");
 }
 
