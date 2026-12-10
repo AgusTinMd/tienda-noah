@@ -8,7 +8,7 @@ export function DetalleDePrueba({ pedido }: { pedido: DetallePedidoPanel }) {
   return (
     <DetallePedido
       pedido={pedido}
-      despachar={async (_id, { numeroSeguimiento }) => {
+      despachar={async (_id, numeroSeguimiento, empresa) => {
         await new Promise((r) => setTimeout(r, 400));
         if (location.search.includes("falla")) {
           return { ok: false, error: "conflicto", mensaje: "Error de prueba: no se guardó nada." };
@@ -20,6 +20,7 @@ export function DetalleDePrueba({ pedido }: { pedido: DetallePedidoPanel }) {
             estado: "despachado",
             estadoTexto: "Despachado",
             numeroSeguimiento,
+            empresaEnvio: empresa || null,
             despachadoEn: new Date(),
             acciones: { ...pedido.acciones, despachar: false, marcarEntregado: true },
           },

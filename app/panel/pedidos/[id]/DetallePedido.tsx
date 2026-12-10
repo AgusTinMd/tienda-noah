@@ -32,13 +32,12 @@ type Dialogos = "rechazar" | "cancelar" | "revisado" | "despachar" | null;
 /** Empresas de envío que ofrece el diálogo de despacho. La primera es la de siempre. */
 export const EMPRESAS_ENVIO = ["Andreani", "Correo Argentino", "OCA", "Otra"] as const;
 
-export interface DatosDespacho {
-  numeroSeguimiento: string;
-  empresa: string;
-}
-
-/** Despachar un pedido. Llega como prop: la página la pasa cuando la acción existe. */
-export type Despachar = (id: string, datos: DatosDespacho) => Promise<ResultadoAccionPanel>;
+/** Despachar un pedido (despacharPedido). La empresa va vacía cuando es Andreani. */
+export type Despachar = (
+  id: string,
+  numeroSeguimiento: string,
+  empresa?: string,
+) => Promise<ResultadoAccionPanel>;
 
 function Bloque({
   titulo,
@@ -370,7 +369,10 @@ export function DetallePedido({
           {p.estado === "despachado" || p.numeroSeguimiento ? (
             <Bloque titulo="Seguimiento">
               {p.numeroSeguimiento ? (
-                <DatoCopiable etiqueta="Número de Andreani" valor={p.numeroSeguimiento} />
+                <DatoCopiable
+                  etiqueta={`Número de ${p.empresaEnvio ?? "Andreani"}`}
+                  valor={p.numeroSeguimiento}
+                />
               ) : null}
               {p.despachadoEn ? (
                 <p className="text-sm text-texto-suave">Despachado el {fecha(p.despachadoEn)}.</p>
@@ -597,7 +599,7 @@ export function DetallePedido({
             if (!numero) return setError("Escribí el número de seguimiento.");
             if (!nombreEmpresa) return setError("Escribí el nombre de la empresa de envío.");
             ejecutar(
-              () => despachar(p.id, { numeroSeguimiento: numero, empresa: nombreEmpresa }),
+              () => despachar(p.id, numero, nombreEmpresa === "Andreani" ? "" : nombreEmpresa),
               `Listo: el pedido está en camino. Le mandamos a ${nombre} el email con el número de seguimiento.`,
             );
           }}
@@ -619,7 +621,7 @@ export function DetallePedido({
               className="mt-3"
               value={otraEmpresa}
               onChange={(ev) => setOtraEmpresa(ev.target.value)}
-              maxLength={60}
+              maxLength={40}
               required
             />
           ) : null}
@@ -635,7 +637,7 @@ export function DetallePedido({
             }
             autoComplete="off"
             inputMode={empresa === "Andreani" ? "numeric" : "text"}
-            maxLength={40}
+            maxLength={60}
             required
           />
           {botonesDialogo("Marcar como despachado", !texto.trim())}

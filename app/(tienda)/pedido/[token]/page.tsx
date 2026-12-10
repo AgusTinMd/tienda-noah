@@ -137,7 +137,7 @@ function pasosDe(pedido: VistaPedido): PasoPedido[] {
       {
         titulo: "Despachado",
         detalle: pedido.numeroSeguimiento
-          ? `Andreani, envío ${pedido.numeroSeguimiento}`
+          ? `${pedido.empresaEnvio ?? "Andreani"}, envío ${pedido.numeroSeguimiento}`
           : "Cuando salga, acá vas a ver el número de seguimiento",
         estado:
           pedido.estado === "despachado" || pedido.estado === "entregado"
@@ -247,7 +247,8 @@ function AvisoRechazo({ motivo }: { motivo: string }) {
 }
 
 /** El número para seguir el envío, a la vista y para copiar. */
-function Seguimiento({ numero }: { numero: string }) {
+function Seguimiento({ numero, empresa }: { numero: string; empresa: string | null }) {
+  const nombre = empresa ?? "Andreani";
   return (
     <section
       aria-labelledby="titulo-seguimiento"
@@ -256,9 +257,9 @@ function Seguimiento({ numero }: { numero: string }) {
       <h2 id="titulo-seguimiento" className="text-xl">
         Seguí tu envío
       </h2>
-      <DatoCopiable etiqueta="Número de seguimiento de Andreani" valor={numero} />
+      <DatoCopiable etiqueta={`Número de seguimiento de ${nombre}`} valor={numero} />
       <p className="text-sm leading-relaxed">
-        Pegalo en la página de Andreani para ver por dónde va. Puede tardar un día en aparecer.
+        Pegalo en la página de {nombre} para ver por dónde va. Puede tardar un día en aparecer.
       </p>
     </section>
   );
@@ -362,7 +363,7 @@ async function Contenido({
         {esperandoMercadoPago && vuelta === "aprobado" ? <ConfirmandoPago /> : null}
 
         {pedido.estado === "despachado" && pedido.numeroSeguimiento ? (
-          <Seguimiento numero={pedido.numeroSeguimiento} />
+          <Seguimiento numero={pedido.numeroSeguimiento} empresa={pedido.empresaEnvio} />
         ) : null}
 
         {pedido.descargas.length > 0 || pedido.descargaPendiente ? (
