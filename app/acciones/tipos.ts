@@ -18,6 +18,8 @@ import type { Centavos } from "@/core/compartido/dinero";
 import type { ResumenPanel } from "@/core/pedidos/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
 import type { DetallePedidoPanel, FilaPedidoPanel } from "@/core/pedidos/vista-panel";
+import type { CategoriaAdmin as CategoriaPanel } from "@/core/catalogo/panel-tipos";
+import type { FilaProductoPanel, ProductoPanel } from "@/core/catalogo/panel-vista";
 
 export type { Formato } from "@/core/catalogo/tipos";
 export type { Centavos } from "@/core/compartido/dinero";
@@ -432,3 +434,148 @@ export type ErrorAccionPanel =
 
 export type ResultadoAccionPanel =
   { ok: true; pedido: DetallePedidoPanel } | Fallo<ErrorAccionPanel>;
+
+// ─────────────────────────────── Panel: catálogo (app/acciones/panel/catalogo.ts) ───────────────────────────────
+//
+// Productos:
+//   listarProductosPanel(filtro?: FiltroProductosPanel): Promise<ResultadoListaProductosPanel>
+//     (por el orden de la tienda; sin los del mail club, que tienen su propio panel. Por
+//     defecto, publicados y ocultos; los archivados con `estado: "archivados"`)
+//   verProductoPanel(id): Promise<ResultadoProductoPanel>
+//   crearProductoPanel(datos: DatosProductoPanelEntrada): Promise<ResultadoProductoPanel>
+//     (sin slug, se genera del nombre: "Print café" → print-cafe, o print-cafe-2 si está
+//     tomado. Queda último en el orden)
+//   editarProductoPanel(id, cambios: CambiosProductoPanelEntrada): Promise<ResultadoProductoPanel>
+//     (solo lo que se manda cambia. `fisico: null` o `digital: null` quitan ese formato; el
+//     digital no se puede quitar si algún archivo ya está en pedidos)
+//   publicarProducto(id) / ocultarProducto(id): Promise<ResultadoProductoPanel>
+//   archivarProducto(id) / restaurarProducto(id): Promise<ResultadoProductoPanel>
+//     (archivar lo oculta y lo saca de la lista; restaurar lo vuelve a la lista, oculto)
+//   borrarProducto(id): Promise<ResultadoAccionCatalogo>
+//     (solo sin pedidos: con pedidos devuelve "tiene_pedidos" y se ofrece archivar. Borra
+//     también sus fotos y archivos. Usar `sePuedeBorrar` del producto para elegir el botón)
+//   ordenarProductos(ids: string[]): Promise<ResultadoAccionCatalogo>
+//     (todos los ids de la lista por defecto, sin archivados, en el orden nuevo)
+//
+// Fotos (bucket público, JPG, PNG o WebP de hasta 5 MB, 10 por producto). En tres pasos,
+// como el comprobante, para que la foto no pase por Vercel:
+//   1. prepararFotoProducto(id): Promise<ResultadoSubidaPanel>
+//   2. En el navegador: fetch(urlSubida, { method: "PUT", body: archivo,
+//      headers: { "content-type": archivo.type } }). La URL sirve 2 horas y para un solo archivo.
+//   3. confirmarFotoProducto(id, ruta, alt?): Promise<ResultadoProductoPanel>
+//      (valida el tipo por el contenido, no por la extensión; si no sirve, la borra.
+//      La suma al final)
+//   ordenarFotos(id, fotoIds: string[]): Promise<ResultadoProductoPanel>
+//     (todas las fotos en el orden nuevo: la primera es la portada. Para "elegir portada",
+//     mandar esa primero)
+//   quitarFoto(id, fotoId): Promise<ResultadoProductoPanel>
+//   No se generan tamaños: la tienda las muestra con next/image, que las achica.
+//
+// Archivos digitales (bucket privado, PNG, JPG, WebP, PDF o ZIP de hasta 50 MB). Mismos tres pasos:
+//   1. prepararArchivoDigital(id, nombre): Promise<ResultadoSubidaPanel>
+//      (nombre: el del archivo, con extensión, como lo ve el comprador al descargar)
+//   2. PUT a urlSubida, igual que la foto.
+//   3. confirmarArchivoDigital(id, ruta, nombre): Promise<ResultadoProductoPanel>
+//   quitarArchivoDigital(id, archivoId): Promise<ResultadoProductoPanel>
+//     (no se puede si ya está en pedidos: ver `sePuedeQuitar`)
+//   Pedirlos requiere que el producto tenga formato digital. Sin archivos, ese formato no se vende.
+//
+// Categorías:
+//   listarCategoriasPanel(): Promise<ResultadoCategoriasPanel>   (por orden, con su cantidad de productos)
+//   crearCategoriaPanel(datos: { nombre; slug?; visible? }): Promise<ResultadoCategoriaPanel>
+//   editarCategoriaPanel(id, cambios: { nombre?; slug?; visible? }): Promise<ResultadoCategoriaPanel>
+//     (visible es el interruptor que la muestra u oculta en el menú de la tienda)
+//   borrarCategoriaPanel(id): Promise<ResultadoAccionCatalogo>   (solo vacía)
+//   ordenarCategorias(ids: string[]): Promise<ResultadoAccionCatalogo>   (todas, en el orden nuevo)
+//
+// Todas son solo para admin: sin sesión de admin devuelven Fallo<"no_autorizado">. Igual, las
+// páginas tienen que llamar a `requerirAdmin()`. Precios en centavos enteros. Cada cambio queda
+// registrado con el email del admin (auditoría del catálogo).
+
+export type {
+  ArchivoDigitalPanel,
+  EstadoProductoPanel,
+  FilaProductoPanel,
+  FotoPanel,
+  ProductoPanel,
+} from "@/core/catalogo/panel-vista";
+export type { CategoriaAdmin as CategoriaPanel } from "@/core/catalogo/panel-tipos";
+
+export interface FiltroProductosPanel {
+  /** Un id: esa categoría. null: los que no tienen categoría. Sin el campo: todas. */
+  categoriaId?: string | null;
+  /** Busca en el nombre y el slug, sin importar mayúsculas ni acentos. */
+  busqueda?: string;
+  /** Por defecto, publicados y ocultos (sin archivados). */
+  estado?: "publicados" | "ocultos" | "archivados" | "todos";
+}
+
+export interface DatosProductoPanelEntrada {
+  nombre: string;
+  /** Vacío: se genera del nombre. */
+  slug?: string;
+  descripcion?: string;
+  categoriaId?: string | null;
+  /** Por defecto true. */
+  visible?: boolean;
+  /** Aparece en el inicio. Por defecto false. */
+  destacado?: boolean;
+  fisico?: { precio: Centavos; stock: number } | null;
+  digital?: { precio: Centavos } | null;
+}
+
+export type CambiosProductoPanelEntrada = Partial<Omit<DatosProductoPanelEntrada, "visible">>;
+
+export type ErrorCatalogoPanel =
+  | "no_autorizado"
+  | "no_existe"
+  | "falta_nombre"
+  | "nombre_largo"
+  | "descripcion_larga"
+  /** Ni físico ni digital. */
+  | "sin_formatos"
+  | "precio_invalido"
+  | "stock_invalido"
+  | "slug_invalido"
+  | "slug_en_uso"
+  | "categoria_inexistente"
+  /** Publicar un archivado: primero restaurarlo. */
+  | "archivado"
+  /** Borrar un producto con pedidos: archivarlo. */
+  | "tiene_pedidos"
+  /** Quitar un archivo (o el formato digital) que ya está en pedidos. */
+  | "archivo_en_pedidos"
+  /** Ordenar con una lista que no es la actual completa: recargar. */
+  | "lista_invalida"
+  | "limite_fotos"
+  | "ruta_invalida"
+  | "sin_archivo"
+  | "tipo_invalido"
+  | "muy_grande"
+  | "nombre_invalido"
+  | "sin_formato_digital"
+  | "categoria_con_productos";
+
+export type ResultadoListaProductosPanel =
+  { ok: true; productos: FilaProductoPanel[] } | NoAutorizado;
+
+export type ResultadoProductoPanel =
+  { ok: true; producto: ProductoPanel } | Fallo<ErrorCatalogoPanel>;
+
+export type ResultadoAccionCatalogo = { ok: true } | Fallo<ErrorCatalogoPanel>;
+
+export type ResultadoSubidaPanel =
+  | {
+      ok: true;
+      /** Se manda tal cual al confirmar. */
+      ruta: string;
+      /** PUT del archivo, directo a Storage. */
+      urlSubida: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | Fallo<ErrorCatalogoPanel>;
+
+export type ResultadoCategoriasPanel = { ok: true; categorias: CategoriaPanel[] } | NoAutorizado;
+
+export type ResultadoCategoriaPanel =
+  { ok: true; categoria: CategoriaPanel } | Fallo<ErrorCatalogoPanel>;

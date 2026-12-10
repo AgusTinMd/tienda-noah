@@ -37,6 +37,7 @@ model User {
   sessions          Session[]
   pedidos           Pedido[]
   eventosPedido     EventoPedido[]
+  cambiosCatalogo   CambioCatalogo[]
   resenas           Resena[]
   suscripcionesPush SuscripcionPush[]
 
@@ -120,6 +121,8 @@ model Producto {
   destacado       Boolean          @default(false)
   orden           Int              @default(0)
   tipo            TipoProducto     @default(normal)
+  /// Archivado desde el panel: fuera de la tienda y de la lista normal; se guarda por sus pedidos.
+  archivadoEn     DateTime?
   creadoEn        DateTime         @default(now())
   actualizadoEn   DateTime         @updatedAt
   categoria       Categoria?       @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
@@ -505,4 +508,27 @@ model EventoPedido {
 
   @@index([pedidoId, creadoEn])
   @@map("eventos_pedido")
+}
+
+enum EntidadCatalogo {
+  producto
+  categoria
+}
+
+/// Auditoría del panel de catálogo: quién cambió qué y cuándo.
+model CambioCatalogo {
+  id        String          @id @default(cuid())
+  entidad   EntidadCatalogo
+  /// Sin FK: el registro queda aunque se borre el producto o la categoría. Vacío al reordenar.
+  entidadId String
+  accion    String
+  detalle   String
+  /// Si se borra la cuenta, queda el email.
+  usuarioId String?
+  email     String
+  creadoEn  DateTime        @default(now())
+  usuario   User?           @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([entidad, entidadId, creadoEn])
+  @@map("cambios_catalogo")
 }
