@@ -9,7 +9,7 @@ import { ListaPedidos } from "@/app/panel/pedidos/ListaPedidos";
 import { ListaProductos } from "@/app/panel/productos/ListaProductos";
 import { filtrarProductos, leerVistaProductos } from "@/app/panel/productos/vista";
 import { ListaEdiciones } from "@/app/panel/mail-club/ListaEdiciones";
-import { ahoraDePrueba, diaCorteDePrueba, edicionesDePrueba } from "./mail-club";
+import { edicionesDePrueba } from "./mail-club";
 import { EdicionDePrueba } from "./PantallasMailClub";
 import { CategoriasDePrueba, FormularioDePrueba, OrdenDePrueba } from "./PantallasProductos";
 import { categoriasDePrueba, productoDePrueba, productosDePrueba } from "./productos";
@@ -58,20 +58,16 @@ function Pantalla({ p }: { p: Parametros }) {
     );
   }
   if (pantalla === "mail-club") {
-    return (
-      <ListaEdiciones
-        ediciones={p.vacia !== undefined ? [] : edicionesDePrueba}
-        ahora={ahoraDePrueba}
-        diaCorte={diaCorteDePrueba}
-      />
-    );
+    return <ListaEdiciones ediciones={p.vacia !== undefined ? [] : edicionesDePrueba} />;
   }
   if (pantalla === "edicion" || pantalla === "edicion-nueva") {
     return (
       <EdicionDePrueba
-        edicion={pantalla === "edicion" ? edicionesDePrueba[2] : null}
-        ahora={ahoraDePrueba}
-        diaCorte={diaCorteDePrueba}
+        edicion={
+          pantalla === "edicion"
+            ? (edicionesDePrueba.find((e) => e.id === p.id) ?? edicionesDePrueba[0])
+            : null
+        }
       />
     );
   }

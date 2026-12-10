@@ -1,43 +1,28 @@
-import type { Centavos } from "@/core/compartido/dinero";
-import type { Mes } from "@/core/compartido/fechas";
+import type {
+  DatosEdicionEntrada,
+  ErrorEdicionPanel,
+  ResultadoEdicionPanel,
+} from "@/app/acciones/tipos";
 
-/*
- * Forma provisoria de las ediciones del mail club en el panel, mientras el Backend arma el
- * contrato. Cuando esté, estos tipos pasan a salir de app/acciones/tipos.ts.
- */
+export type { DatosEdicionEntrada, EdicionPanel, EstadoEdicion } from "@/app/acciones/tipos";
 
-export interface EdicionPanel {
-  id: string;
-  /** AAAA-MM. */
-  mes: Mes;
-  /** Vacía si es sorpresa. */
-  tematica: string;
-  textoBanner: string;
-  /** URL de la imagen del banner, o null. */
-  banner: string | null;
-  /** Null si no se vende en ese formato. */
-  precioPapel: Centavos | null;
-  precioDigital: Centavos | null;
-  publicada: boolean;
-  /** Unidades vendidas de esta edición. */
-  vendidas: number;
-}
+export type CampoEdicion = "mes" | "tematica" | "textoBanner" | "precioFisico" | "precioDigital";
 
-export type DatosEdicion = Omit<EdicionPanel, "id" | "vendidas" | "banner"> & {
-  /** Solo si se subió una imagen nueva: su ruta. Sin el campo, la imagen queda como estaba. */
-  rutaBanner?: string;
+/** En qué campo se muestra cada error del servidor. */
+export const CAMPO_DEL_ERROR: Partial<Record<ErrorEdicionPanel, CampoEdicion>> = {
+  mes_invalido: "mes",
+  mes_repetido: "mes",
+  mes_cerrado: "mes",
+  tematica_larga: "tematica",
+  texto_banner_largo: "textoBanner",
+  precio_invalido: "precioFisico",
+  sin_formatos: "precioFisico",
 };
 
-export type CampoEdicion = "mes" | "tematica" | "textoBanner" | "precioPapel" | "precioDigital";
-
-export type ResultadoEdicion =
-  { ok: true; edicion: EdicionPanel } | { ok: false; mensaje: string; campo?: CampoEdicion };
-
+/** Las acciones de app/acciones/panel/mail-club.ts (la vista previa pasa unas simuladas). */
 export interface AccionesMailClub {
-  crear: (datos: DatosEdicion) => Promise<ResultadoEdicion>;
-  editar: (id: string, datos: DatosEdicion) => Promise<ResultadoEdicion>;
-  /** Sube la imagen del banner y devuelve su ruta y URL. */
-  subirBanner: (
-    archivo: File,
-  ) => Promise<{ ok: true; ruta: string; url: string } | { ok: false; mensaje: string }>;
+  crear: (datos: DatosEdicionEntrada) => Promise<ResultadoEdicionPanel>;
+  editar: (id: string, cambios: Partial<DatosEdicionEntrada>) => Promise<ResultadoEdicionPanel>;
+  publicar: (id: string) => Promise<ResultadoEdicionPanel>;
+  despublicar: (id: string) => Promise<ResultadoEdicionPanel>;
 }

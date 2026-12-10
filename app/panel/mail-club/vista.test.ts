@@ -1,57 +1,41 @@
 import { describe, expect, it } from "vitest";
-import type { EdicionPanel } from "./tipos";
-import {
-  detalleEdicion,
-  estadoEdicion,
-  mesConAnio,
-  mesesParaElegir,
-  ventanaDeVenta,
-} from "./vista";
+import { detalleEdicion, diaYMes, digitalSinArchivo, mesConAnio, mesesParaElegir } from "./vista";
 
-// 10 de diciembre de 2026 al mediodía en Argentina; corte el 20.
-const ahora = new Date("2026-12-10T15:00:00Z");
-const despuesDelCorte = new Date("2026-12-21T15:00:00Z");
+const periodo = { desde: "2026-12-21", hasta: "2027-01-20" };
 
-const edicion = (mes: string, publicada: boolean, vendidas = 0) =>
-  ({ mes, publicada, vendidas }) as EdicionPanel;
-
-describe("estadoEdicion", () => {
-  it("la del mes, publicada, está a la venta hasta el corte", () => {
-    expect(estadoEdicion(edicion("2026-12", true), ahora, 20)).toBe("a_la_venta");
-    expect(estadoEdicion(edicion("2026-12", true), despuesDelCorte, 20)).toBe("cerrada");
-  });
-
-  it("después del corte, la del mes siguiente pasa a estar a la venta", () => {
-    expect(estadoEdicion(edicion("2027-01", true), ahora, 20)).toBe("proxima");
-    expect(estadoEdicion(edicion("2027-01", true), despuesDelCorte, 20)).toBe("a_la_venta");
-  });
-
-  it("sin publicar queda oculta, salvo que ya haya pasado", () => {
-    expect(estadoEdicion(edicion("2027-01", false), ahora, 20)).toBe("oculta");
-    expect(estadoEdicion(edicion("2026-11", false), ahora, 20)).toBe("cerrada");
+describe("detalleEdicion", () => {
+  it("sigue las maquetas en cada estado", () => {
+    expect(detalleEdicion({ estado: "a_la_venta", periodo, vendidas: 18 })).toBe(
+      "Hasta el 20 de enero · 18 vendidas",
+    );
+    expect(detalleEdicion({ estado: "publicada", periodo, vendidas: 0 })).toBe(
+      "Sale a la venta el 21 de diciembre",
+    );
+    expect(detalleEdicion({ estado: "oculta", periodo, vendidas: 0 })).toBe(
+      "Sale a la venta el 21 de diciembre si la publicás",
+    );
+    expect(detalleEdicion({ estado: "cerrada", periodo, vendidas: 1 })).toBe("1 vendida");
   });
 });
 
-describe("textos", () => {
-  it("la ventana de venta va del día siguiente al corte del mes anterior al corte del mes", () => {
-    expect(ventanaDeVenta("2027-01", 20)).toEqual({
-      desde: "21 de diciembre",
-      hasta: "20 de enero",
-    });
-  });
-
-  it("el detalle sigue las maquetas", () => {
-    expect(detalleEdicion(edicion("2026-12", true, 18), "a_la_venta", 20)).toBe(
-      "Hasta el 20 de diciembre · 18 vendidas",
-    );
-    expect(detalleEdicion(edicion("2027-01", false), "oculta", 20)).toBe(
-      "Sale a la venta el 21 de diciembre si la publicás",
-    );
-    expect(detalleEdicion(edicion("2026-11", true, 1), "cerrada", 20)).toBe("1 vendida");
-  });
-
-  it("mesConAnio y mesesParaElegir", () => {
+describe("textos y meses", () => {
+  it("diaYMes y mesConAnio", () => {
+    expect(diaYMes("2027-01-05")).toBe("5 de enero");
     expect(mesConAnio("2027-01")).toBe("Enero 2027");
-    expect(mesesParaElegir(despuesDelCorte, 20, 3)).toEqual(["2027-01", "2027-02", "2027-03"]);
+  });
+
+  it("los meses para elegir arrancan en el de entrega", () => {
+    expect(mesesParaElegir(new Date("2026-12-21T15:00:00Z"), 20, 3)).toEqual([
+      "2027-01",
+      "2027-02",
+      "2027-03",
+    ]);
+    expect(mesesParaElegir(new Date("2026-12-10T15:00:00Z"), 20, 1)).toEqual(["2026-12"]);
+  });
+
+  it("avisa del digital sin archivo", () => {
+    expect(digitalSinArchivo({ precioDigital: 220000, archivosDigitales: 0 })).toBe(true);
+    expect(digitalSinArchivo({ precioDigital: null, archivosDigitales: 0 })).toBe(false);
+    expect(digitalSinArchivo({ precioDigital: 220000, archivosDigitales: 1 })).toBe(false);
   });
 });
