@@ -230,6 +230,22 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 - **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.
 - **Historial:** tabla `eventos_pedido`. Cada cambio de estado guarda quién lo hizo y cuándo, en la misma transacción.
 
+## Configuración de la tienda (admin)
+
+Acciones en `app/acciones/panel/configuracion.ts`; el contrato está en `app/acciones/tipos.ts`. Los datos viven en `ConfigTienda`, una sola fila.
+
+- **Transferencias:**
+  - Alias, CBU o CVU y titular van los tres o ninguno. Sin ellos, la tienda no ofrece transferencia.
+  - El CBU se valida con sus dos dígitos verificadores (algoritmo del BCRA). El banco es opcional.
+- **Stock bajo y mail club:** el umbral de stock bajo (0 a 999) y el día de corte del mail club (1 a 28).
+- **Avisos a Noah:** email (si está cargado) y WhatsApp, con su interruptor y su número. Todavía no se manda ningún aviso: los usa la tarea de avisos.
+- **Roles:** se muestra quiénes son admin. Para asignar el rol se sigue usando `npm run admin:asignar`.
+- **Auditoría:** la tabla `cambios_configuracion` guarda quién cambió qué y cuándo.
+  - El CBU queda solo con sus últimos 4 dígitos.
+  - Alias, titular y banco no se escriben: solo consta que cambiaron.
+- **Email de respuesta:** sigue en la variable `EMAIL_RESPONDER_A`, porque va atado al dominio configurado en Resend.
+- **Lógica:** `core/configuracion`.
+
 ## Panel de catálogo (admin)
 
 Acciones en `app/acciones/panel/catalogo.ts`; el contrato está en `app/acciones/tipos.ts`.

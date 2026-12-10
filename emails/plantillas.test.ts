@@ -120,3 +120,23 @@ describe("plantillas de emails", () => {
     expect(e.texto).toContain("12 de diciembre, 15:30");
   });
 });
+
+describe("banco en los datos para transferir", () => {
+  it("aparece si está cargado y no aparece si no", () => {
+    const con = plantillasPedido.pedido_recibido(
+      datos({
+        transferencia: {
+          alias: "noah.space",
+          cbu: "0000003100000000000001",
+          titular: "Noah",
+          banco: "Macro",
+        },
+      }),
+    );
+    expect(con.texto).toContain("Banco: Macro");
+    expect(con.html).toContain("Macro");
+    const sin = plantillasPedido.pedido_recibido(datos());
+    expect(sin.texto).not.toContain("Banco");
+    expect(sin.html).not.toContain("Banco");
+  });
+});

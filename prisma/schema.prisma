@@ -23,23 +23,24 @@ enum Rol {
 }
 
 model User {
-  id                String            @id @default(cuid())
-  email             String            @unique
-  name              String?
-  emailVerified     DateTime?
-  image             String?
+  id                   String                @id @default(cuid())
+  email                String                @unique
+  name                 String?
+  emailVerified        DateTime?
+  image                String?
   /// Hash de la contraseña; vacío si solo entra con Google.
-  passwordHash      String?
-  rol               Rol               @default(cliente)
-  creadoEn          DateTime          @default(now())
-  actualizadoEn     DateTime          @updatedAt
-  accounts          Account[]
-  sessions          Session[]
-  pedidos           Pedido[]
-  eventosPedido     EventoPedido[]
-  cambiosCatalogo   CambioCatalogo[]
-  resenas           Resena[]
-  suscripcionesPush SuscripcionPush[]
+  passwordHash         String?
+  rol                  Rol                   @default(cliente)
+  creadoEn             DateTime              @default(now())
+  actualizadoEn        DateTime              @updatedAt
+  accounts             Account[]
+  sessions             Session[]
+  pedidos              Pedido[]
+  eventosPedido        EventoPedido[]
+  cambiosConfiguracion CambioConfiguracion[]
+  cambiosCatalogo      CambioCatalogo[]
+  resenas              Resena[]
+  suscripcionesPush    SuscripcionPush[]
 
   @@map("usuarios")
 }
@@ -477,8 +478,12 @@ model ConfigTienda {
   aliasTransferencia String   @default("")
   cbu                String   @default("")
   titularCuenta      String   @default("")
+  /// Opcional: el banco o la billetera de la cuenta.
+  banco              String   @default("")
   emailAvisos        String   @default("")
   telefonoAvisos     String   @default("")
+  /// Interruptor de los avisos de pedidos por WhatsApp (CallMeBot) a Noah.
+  avisosWhatsapp     Boolean  @default(false)
   diasDespacho       String[] @default([])
   /// Día del mes hasta el cual una compra del mail club entra en la carta de ese mes.
   diaCorteMailClub   Int      @default(20)
@@ -487,6 +492,20 @@ model ConfigTienda {
   actualizadoEn      DateTime @updatedAt
 
   @@map("config_tienda")
+}
+
+/// Auditoría de la configuración: quién cambió qué y cuándo. Los datos bancarios van enmascarados.
+model CambioConfiguracion {
+  id        String   @id @default(cuid())
+  detalle   String
+  /// Si se borra la cuenta, queda el email.
+  usuarioId String?
+  email     String
+  creadoEn  DateTime @default(now())
+  usuario   User?    @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([creadoEn])
+  @@map("cambios_configuracion")
 }
 
 /// Historial de estados de un pedido, con quién hizo cada cambio y cuándo (panel de Noah).

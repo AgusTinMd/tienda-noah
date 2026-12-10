@@ -146,11 +146,19 @@ describe("verTransferencia", () => {
         alias: "EJEMPLO.FALSO.ALIAS",
         cbu: "0000000000000000000000",
         titular: "Titular",
+        banco: null,
         comprobanteSubido: false,
         comprobante: COMPROBANTE,
       },
     });
     expect(PLAZOS.reservaTransferenciaMs).toBe(48 * HORA);
+  });
+
+  it("suma el banco si la tienda lo cargó", async () => {
+    const pedido = await pedidoDeTransferencia();
+    bancarios = { ...bancarios, banco: " Macro " };
+    const r = await verTransferencia(deps(), pedido.tokenSeguimiento);
+    expect(r.ok && r.transferencia.banco).toBe("Macro");
   });
 
   it("no existe si el token no es de ningún pedido", async () => {
