@@ -36,6 +36,8 @@ function datosDePrueba(origen: string, cambios: Partial<DatosEmailPedido> = {}):
     tieneDigitales: true,
     tieneFisicos: true,
     numeroSeguimiento: null,
+    cancelacion: null,
+    motivoRechazo: null,
     ...cambios,
   };
 }
@@ -75,6 +77,12 @@ const ejemplos: {
     titulo: "Comprobante recibido",
     tipo: "comprobante_recibido",
     cambios: { venceEn: null, transferencia: null },
+  },
+  {
+    clave: "pago-no-confirmado",
+    titulo: "Pago no confirmado (comprobante rechazado)",
+    tipo: "pago_no_confirmado",
+    cambios: { motivoRechazo: "El monto del comprobante no coincide con el total." },
   },
   {
     clave: "pago-digital",

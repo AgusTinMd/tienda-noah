@@ -1,11 +1,12 @@
-import type { CambiosPedido, RepositorioPedidos, ResultadoGuardado } from "../puertos";
-import type { EstadoPedido, MovimientoStock, NuevoPedido, Pedido } from "../tipos";
+import type { CambiosPedido, Registro, RepositorioPedidos, ResultadoGuardado } from "../puertos";
+import type { EstadoPedido, EventoPedido, MovimientoStock, NuevoPedido, Pedido } from "../tipos";
 
 /** Doble de prueba: pedidos y stock en memoria, con las mismas garantías que el puerto. */
 export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
   pedidos = new Map<string, Pedido>();
   /** Stock por producto. Null = ilimitado. */
   stock = new Map<string, number | null>();
+  eventos = new Map<string, EventoPedido[]>();
   private siguienteNumero = 1;
 
   constructor(stockInicial: Record<string, number | null> = {}) {
@@ -36,7 +37,27 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
     }
   }
 
-  async crear(nuevo: NuevoPedido, reservar: MovimientoStock[]): Promise<ResultadoGuardado> {
+  private ultimoEvento = 0;
+
+  private registrar(id: string, de: EstadoPedido | null, a: EstadoPedido, r?: Registro) {
+    if (!r) return;
+    const evento = {
+      id: `ev${++this.ultimoEvento}`,
+      de,
+      a,
+      actor: r.actor,
+      detalle: r.detalle ?? null,
+      comprobanteRuta: r.comprobanteRuta ?? null,
+      en: r.en,
+    };
+    this.eventos.set(id, [...(this.eventos.get(id) ?? []), evento]);
+  }
+
+  async crear(
+    nuevo: NuevoPedido,
+    reservar: MovimientoStock[],
+    registro?: Registro,
+  ): Promise<ResultadoGuardado> {
     const faltantes = this.reservar(reservar);
     if (faltantes.length) return { ok: false, motivo: "sin_stock", productoIds: faltantes };
     const numero = this.siguienteNumero++;
@@ -51,12 +72,16 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
       numeroSeguimiento: null,
       requiereRevision: false,
       motivoCancelacion: null,
+      causaCancelacion: null,
+      motivoRechazo: null,
+      rechazosComprobante: 0,
       pagadoEn: null,
       despachadoEn: null,
       entregadoEn: null,
       canceladoEn: null,
     };
     this.pedidos.set(pedido.id, pedido);
+    this.registrar(pedido.id, null, pedido.estado, registro);
     return { ok: true, pedido };
   }
 
@@ -65,6 +90,7 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
     estadoEsperado: EstadoPedido,
     cambios: CambiosPedido,
     stock: { reservar?: MovimientoStock[]; devolver?: MovimientoStock[] } = {},
+    registro?: Registro,
   ): Promise<ResultadoGuardado> {
     const actual = this.pedidos.get(id);
     if (!actual || actual.estado !== estadoEsperado) return { ok: false, motivo: "conflicto" };
@@ -75,7 +101,12 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
     if (stock.devolver?.length) this.devolver(stock.devolver);
     const pedido = { ...actual, ...cambios };
     this.pedidos.set(id, pedido);
+    this.registrar(id, estadoEsperado, cambios.estado ?? estadoEsperado, registro);
     return { ok: true, pedido };
+  }
+
+  async historial(pedidoId: string) {
+    return this.eventos.get(pedidoId) ?? [];
   }
 
   async obtenerPorId(id: string) {

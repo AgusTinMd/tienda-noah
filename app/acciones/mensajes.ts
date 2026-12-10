@@ -30,6 +30,10 @@ export const MENSAJES = {
   sin_archivo: "No nos llegó el archivo. Probá subirlo de nuevo.",
   ruta_invalida: "No pudimos registrar el comprobante. Probá subirlo de nuevo.",
   conflicto: "El pedido cambió mientras tanto. Recargá la página.",
+  // Panel
+  no_autorizado: "Esta acción es solo para la cuenta de administración. Ingresá con esa cuenta.",
+  falta_motivo: "Escribí el motivo: le llega al comprador por email.",
+  sin_comprobante: "Este pedido no tiene comprobante.",
   // Cuenta
   credenciales_invalidas: "El email o la contraseña no son correctos.",
   demasiados_intentos: "Hubo demasiados intentos. Esperá unos minutos y probá de nuevo.",

@@ -86,7 +86,8 @@ export async function procesarNotificacionPago(
   if (!pedido) return { resultado: "sin_pedido" };
 
   if (pago.monto !== pedido.total || pago.moneda !== MONEDA) {
-    if (!pedido.requiereRevision || pedido.mercadoPagoPago !== pago.id) {
+    // Se marca una sola vez por pago: si Noah ya lo revisó, el mismo pago repetido no lo remarca.
+    if (pedido.mercadoPagoPago !== pago.id) {
       const r = await deps.pedidos.repositorio.actualizar(pedido.id, pedido.estado, {
         requiereRevision: true,
         mercadoPagoPago: pago.id,

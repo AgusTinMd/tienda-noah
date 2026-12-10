@@ -81,3 +81,85 @@ export const LogoGoogle = ({ tamano = 18 }: { tamano?: number }) => (
     />
   </svg>
 );
+
+/* Íconos del panel de la tienda. */
+type PropsIcono = { tamano?: number };
+export const IconoInicio = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M4 11l8-6.5 8 6.5" />
+    <path d="M6 10v9h12v-9" />
+  </Icono>
+);
+export const IconoPedidos = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+    <path d="M9 8h6M9 12h6" />
+  </Icono>
+);
+export const IconoProductos = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M3 12l9-9h8v8l-9 9z" />
+    <circle cx="15.5" cy="8.5" r="1.4" />
+  </Icono>
+);
+export const IconoMas = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <circle cx="5" cy="12" r="1.2" />
+    <circle cx="12" cy="12" r="1.2" />
+    <circle cx="19" cy="12" r="1.2" />
+  </Icono>
+);
+export const IconoCarpeta = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M3 6h6l2 2h10v11H3z" />
+  </Icono>
+);
+export const IconoSobre = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <rect x="3" y="5.5" width="18" height="13" rx="2" />
+    <path d="M3.5 7l8.5 6 8.5-6" />
+  </Icono>
+);
+export const IconoMapa = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" />
+    <circle cx="12" cy="10" r="2.3" />
+  </Icono>
+);
+export const IconoAjustes = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
+  </Icono>
+);
+export const IconoTienda = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M4 9h16l-1 11H5z" />
+    <path d="M8 9a4 4 0 0 1 8 0" />
+  </Icono>
+);
+export const IconoArchivo = ({ tamano = 24 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M7 3h7l4 4v14H7z" />
+    <path d="M14 3v4h4" />
+  </Icono>
+);
+export const IconoCamion = ({ tamano = 24 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" />
+    <circle cx="7" cy="17.5" r="1.8" />
+    <circle cx="17" cy="17.5" r="1.8" />
+  </Icono>
+);
+export const IconoAlerta = ({ tamano = 24 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M12 4l9 16H3z" />
+    <path d="M12 10v4M12 17h.01" />
+  </Icono>
+);
+export const IconoReloj = ({ tamano = 24 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 8v4l3 2" />
+  </Icono>
+);

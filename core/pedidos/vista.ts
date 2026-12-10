@@ -31,6 +31,8 @@ export interface VistaPedidoCliente {
   puedePagarConMercadoPago: boolean;
   puedeSubirComprobante: boolean;
   comprobanteSubido: boolean;
+  /** Motivo por el que Noah rechazó el último comprobante, mientras se espera otro. */
+  comprobanteRechazado: string | null;
   /** Links firmados de los archivos digitales (solo si está pago). */
   descargas: DescargasDelPedido["descargas"];
   /** Pagó un digital que no tiene archivo cargado: Noah lo tiene que mandar a mano. */
@@ -88,6 +90,7 @@ export function vistaDelPedido(
     puedePagarConMercadoPago: pagable && pedido.medioPago === "mercadopago",
     puedeSubirComprobante: pagable && pedido.medioPago === "transferencia",
     comprobanteSubido: pedido.comprobanteRuta !== null,
+    comprobanteRechazado: pendiente ? pedido.motivoRechazo : null,
     descargas: descargas.descargas,
     descargaPendiente: descargas.descargaPendiente,
   };

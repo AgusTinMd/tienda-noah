@@ -190,6 +190,38 @@ export const plantillasPedido: PlantillasEmailPedido = {
     });
   },
 
+  // El comprobante se rechazó: el motivo que escribió Noah va destacado y el pedido sigue reservado.
+  pago_no_confirmado(d) {
+    const banco = datosBancarios(d);
+    const motivo = d.motivoRechazo?.trim() || null;
+    const cajaMotivo = motivo
+      ? caja(
+          subtitulo("Lo que nos dijo Noah") +
+            `<p style="margin:0;font-family:${FUENTE_TEXTO};font-size:16px;line-height:1.55;color:${COLORES.trazo};white-space:pre-line;overflow-wrap:anywhere">${esc(motivo)}</p>`,
+        )
+      : "";
+    return armar(d, `No pudimos confirmar tu pago: pedido ${d.numero}`, {
+      titulo: "No pudimos confirmar tu pago",
+      resumen: "Revisá el motivo y subí otro comprobante antes de que venza la reserva.",
+      gato: "negro",
+      parrafos: [`Revisamos el comprobante del pedido ${d.numero} y no pudimos confirmar el pago.`],
+      extra:
+        cajaMotivo +
+        parrafo(
+          "Tu pedido sigue reservado: podés subir otro comprobante desde el link del pedido. Si no llega a tiempo, la reserva se cancela. Si tenés dudas, respondé este email.",
+        ) +
+        banco.html,
+      extraTexto: [
+        motivo ? `Motivo: ${motivo}` : "",
+        "Tu pedido sigue reservado: podés subir otro comprobante desde el link del pedido. Si no llega a tiempo, la reserva se cancela. Si tenés dudas, respondé este email.",
+        banco.texto,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      boton: "Subir otro comprobante",
+    });
+  },
+
   pago_confirmado(d) {
     const parrafos = [`Tu pedido ${d.numero} ya está pago.`];
     if (d.tieneDigitales) {
@@ -213,13 +245,27 @@ export const plantillasPedido: PlantillasEmailPedido = {
   },
 
   pedido_cancelado(d) {
+    // La causa la manda core (DatosEmailPedido.cancelacion); sin causa, es un vencimiento.
+    const causa = d.cancelacion?.causa ?? "vencimiento";
+    const motivo = d.cancelacion?.motivo ? `Motivo: ${d.cancelacion.motivo}` : null;
+    const porQue = {
+      vencimiento: {
+        resumen: "Venció la reserva sin que se acreditara el pago.",
+        parrafo: `Tu pedido ${d.numero} se canceló porque venció la reserva sin que se acreditara el pago.`,
+      },
+      panel: {
+        resumen: "Cancelamos tu pedido.",
+        parrafo: `Cancelamos tu pedido ${d.numero}.`,
+      },
+    }[causa];
     return armar(d, `Tu pedido ${d.numero} se canceló`, {
       titulo: "Tu pedido se canceló",
-      resumen: "Venció la reserva sin que se acreditara el pago.",
+      resumen: porQue.resumen,
       gato: "gris",
       parrafos: [
-        `Tu pedido ${d.numero} se canceló porque venció la reserva sin que se acreditara el pago.`,
-        `Si todavía lo querés, podés volver a hacer el pedido en la tienda. Si ya pagaste, respondé este email y lo resolvemos.`,
+        porQue.parrafo,
+        ...(motivo ? [motivo] : []),
+        `Si todavía lo querés, podés volver a hacer el pedido en la tienda. Si ya pagaste o tenés dudas, respondé este email y lo resolvemos.`,
       ],
     });
   },

@@ -5,6 +5,7 @@ import { avisarPedido, type DependenciasEmails } from "@/core/emails/casos-de-us
 import type { EnviadorEmails } from "@/core/emails/puertos";
 import { CotizadorPorZonas } from "@/core/envios/casos-de-uso";
 import type { DependenciasPedidos } from "@/core/pedidos/casos-de-uso";
+import type { DependenciasPanel } from "@/core/pedidos/panel";
 import {
   ConfiguracionCatalogoPrisma,
   RepositorioCatalogoPrisma,
@@ -16,6 +17,7 @@ import { cliente } from "@/cliente";
 import { plantillasPedido } from "@/emails/plantillas";
 import { enviadorDelEntorno } from "./emails/enviadores";
 import { ColaEmailsPrisma } from "./prisma/cola-emails";
+import { ConsultasPanelPrisma } from "./prisma/consultas-panel";
 import { ConfiguracionTransferenciaPrisma } from "./prisma/configuracion-transferencia";
 import { RUTAS, urlPublica } from "./rutas";
 import { generadorTokens, relojDelSistema } from "./sistema";
@@ -58,5 +60,11 @@ export function crearDependencias(db: PrismaClient, opciones: { enviador?: Envia
     // Emails al comprador: se encolan y se intentan mandar en el momento (ver core/emails).
     avisar: (pedido, tipo) => avisarPedido(emails, pedido, tipo),
   };
-  return { catalogo, cotizador, pedidos, descargas, emails };
+  const panel: DependenciasPanel = {
+    consultas: new ConsultasPanelPrisma(db),
+    repositorio: repositorioPedidos,
+    reloj: relojDelSistema,
+    prefijoPedido: cliente.prefijoPedido,
+  };
+  return { catalogo, cotizador, pedidos, descargas, emails, panel };
 }

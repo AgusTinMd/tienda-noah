@@ -207,7 +207,8 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
    - A las 24 horas sin comprobante, el cliente recibe un recordatorio **(decisión de Agustín)**. Supabase Cron corre cada 15 minutos, así que el aviso sale a las 24 horas (más 15 minutos como mucho). Mientras solo existía el cron diario el umbral fue de 12 horas. El umbral es la constante `PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`.
    - A las 48 horas sin comprobante, el pedido se cancela y se devuelve el stock.
    - Si el comprobante se subió a tiempo, el pedido **no se cancela solo**: espera a que Noah confirme o rechace **(criterio propio)**.
-   - Noah confirma (pasa a `pagado`) o rechaza (pasa a `cancelado`, se devuelve el stock y se avisa al cliente).
+   - Noah confirma (pasa a `pagado`) o rechaza con un motivo (vuelve a `pendiente_pago`).
+   - **Rechazo (decisión de Agustín):** el motivo es obligatorio. El pedido vuelve a `pendiente_pago` dentro del mismo plazo de 48 h desde la compra, sin extenderlo; el stock sigue reservado. El comprobante rechazado queda guardado en el historial y el comprador puede subir otro. Le llega el email "No pudimos confirmar tu pago" (`pago_no_confirmado`) con el motivo, los datos para transferir y el link al pedido. Si no paga a tiempo, el vencimiento automático lo cancela como a cualquier reserva. Cada comprobante rechazado abre otra ronda de emails de comprobante (`emails_pedido.ronda`), así el segundo comprobante también recibe su "Recibimos tu comprobante".
 6. **Al pasar a `pagado`:**
    - Email de confirmación al cliente.
    - Se habilitan las descargas digitales.
@@ -270,10 +271,16 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 **Acceso:** rol `admin`. El panel se puede instalar como PWA para recibir los avisos push.
 
 **Secciones:**
+- **Inicio:** comprobantes por revisar, pedidos pagados para despachar, transferencias que vencen en las próximas 24 horas, pagos de Mercado Pago para revisar (monto distinto al total, o pago aprobado sobre un pedido cancelado que ya no tenía stock) y productos con stock bajo. **Stock bajo (decisión de Agustín):** 3 unidades o menos, configurable en `ConfigTienda.umbralStockBajo` (un solo número, 3 por defecto).
 - **Pedidos:**
-  - Lista con filtros por estado.
-  - Detalle con comprobante.
-  - Acciones: confirmar o rechazar transferencia, despachar con número de seguimiento, marcar entregado, cancelar.
+  - Lista con filtros por estado, búsqueda por número, email o nombre, y paginación (20 por página).
+  - Detalle con ítems, envío, comprobante (link firmado de 5 minutos) e historial de estados.
+  - Acciones: confirmar o rechazar transferencia, despachar con número de seguimiento, marcar entregado, cancelar. Rechazar y cancelar piden un motivo, que le llega al comprador por email.
+  - **Cancelar a mano (decisión de Agustín):** solo antes del pago (`pendiente_pago` o `en_revision`). Libera el stock y manda el email de cancelado con el motivo. Por ahora no hay devoluciones de pedidos pagados.
+  - **Marcar entregado a mano (decisión de Agustín):** para pedidos despachados, además del automático a los 15 días.
+  - **Pago de Mercado Pago revisado (decisión de Agustín):** cuando Noah resuelve un pago marcado para revisar, lo marca revisado con una nota opcional. Se le saca la marca (deja de contar en el inicio) y queda un evento en el historial con autor y nota, sin cambiar el estado. Si el mismo pago vuelve a notificarse, no se marca de nuevo.
+  - **Comprobantes rechazados (decisión de Agustín):** el detalle los lista con su motivo, fecha y un link firmado de 5 minutos; el link se renueva con la misma acción que el del comprobante actual.
+  - **Historial con auditoría (criterio propio):** cada cambio de estado queda en `eventos_pedido`, en la misma transacción que el cambio, con quién lo hizo (comprador, Mercado Pago, automático o el admin con su email) y cuándo.
 - **Productos:** alta, edición, fotos (arrastrar para ordenar), formatos, precio, stock, visible, destacado y orden.
 - **Categorías.**
 - **Mail club:** ediciones (cargar, publicar u ocultar) y banner.

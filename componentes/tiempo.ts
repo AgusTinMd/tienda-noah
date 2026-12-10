@@ -47,3 +47,16 @@ export function fechaConHora(fecha: Date): string {
     timeZone: "America/Argentina/Buenos_Aires",
   }).format(fecha);
 }
+
+/** "Miércoles 9 de diciembre" (hora de Argentina), para encabezar el día. */
+export function diaConFecha(fecha: Date): string {
+  const texto = new Intl.DateTimeFormat("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "America/Argentina/Buenos_Aires",
+  })
+    .format(fecha)
+    .replace(",", "");
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}

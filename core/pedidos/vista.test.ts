@@ -49,6 +49,9 @@ function pedido(cambios: Partial<Pedido> = {}): Pedido {
     numeroSeguimiento: null,
     requiereRevision: false,
     motivoCancelacion: null,
+    causaCancelacion: null,
+    motivoRechazo: null,
+    rechazosComprobante: 0,
     pagadoEn: null,
     despachadoEn: null,
     entregadoEn: null,
@@ -84,6 +87,7 @@ describe("vistaDelPedido", () => {
       puedePagarConMercadoPago: true,
       puedeSubirComprobante: false,
       comprobanteSubido: false,
+      comprobanteRechazado: null,
       descargas: [],
       descargaPendiente: false,
     });
@@ -157,5 +161,20 @@ describe("vistaDelPedido", () => {
       AHORA,
     );
     expect(v).toMatchObject({ comprobanteSubido: true, puedeSubirComprobante: false });
+  });
+
+  it("después de un rechazo muestra el motivo y deja subir otro comprobante", () => {
+    const v = vistaDelPedido(
+      pedido({ medioPago: "transferencia", motivoRechazo: "Ilegible", rechazosComprobante: 1 }),
+      "NS",
+      AHORA,
+    );
+    expect(v).toMatchObject({ comprobanteRechazado: "Ilegible", puedeSubirComprobante: true });
+    const pago = vistaDelPedido(
+      pedido({ estado: "pagado", venceEn: null, motivoRechazo: "Ilegible" }),
+      "NS",
+      AHORA,
+    );
+    expect(pago.comprobanteRechazado).toBeNull();
   });
 });

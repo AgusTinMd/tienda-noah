@@ -57,6 +57,12 @@ export interface Pedido extends NuevoPedido {
   numeroSeguimiento: string | null;
   requiereRevision: boolean;
   motivoCancelacion: string | null;
+  /** Por qué se canceló: decide el texto del email al comprador. */
+  causaCancelacion: CausaCancelacion | null;
+  /** Motivo del último comprobante rechazado (va en el email "No pudimos confirmar tu pago"). */
+  motivoRechazo: string | null;
+  /** Cuántos comprobantes se rechazaron: cada rechazo y cada comprobante nuevo es otra ronda de emails. */
+  rechazosComprobante: number;
   pagadoEn: Date | null;
   despachadoEn: Date | null;
   entregadoEn: Date | null;
@@ -67,4 +73,36 @@ export interface Pedido extends NuevoPedido {
 export interface MovimientoStock {
   productoId: string;
   cantidad: number;
+}
+
+/**
+ * - `vencimiento`: venció la reserva sin pago (cron).
+ * - `panel`: Noah lo canceló a mano.
+ * Un comprobante rechazado no cancela: el pedido vuelve a pendiente de pago.
+ */
+export type CausaCancelacion = "vencimiento" | "panel";
+
+/** Quién hizo un cambio en el pedido (auditoría del historial). */
+export type Actor =
+  | { tipo: "comprador" }
+  | { tipo: "mercadopago" }
+  | { tipo: "sistema" }
+  | { tipo: "admin"; usuarioId: string; email: string };
+
+export const COMPRADOR: Actor = { tipo: "comprador" };
+export const MERCADO_PAGO: Actor = { tipo: "mercadopago" };
+export const SISTEMA: Actor = { tipo: "sistema" };
+
+/** Un cambio de estado del pedido: el historial que ve Noah en el panel. */
+export interface EventoPedido {
+  id: string;
+  /** Null en la creación. Igual a `a` si no cambió el estado (pago de Mercado Pago revisado). */
+  de: EstadoPedido | null;
+  a: EstadoPedido;
+  actor: Actor;
+  /** Motivo de un rechazo o una cancelación; número de seguimiento al despachar. */
+  detalle: string | null;
+  /** Al rechazar: el comprobante rechazado (ruta en el bucket privado), que queda guardado. */
+  comprobanteRuta: string | null;
+  en: Date;
 }

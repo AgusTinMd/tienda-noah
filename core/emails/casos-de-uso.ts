@@ -5,8 +5,8 @@ import type { RepositorioPedidos } from "../pedidos/puertos";
 import type { Pedido } from "../pedidos/tipos";
 import type { Reloj } from "../puertos/reloj";
 import type { ColaEmails, EnviadorEmails } from "./puertos";
-import { EMAILS, emailCorresponde } from "./reglas";
-import type { DatosEmailPedido, PlantillasEmailPedido, TipoEmailPedido } from "./tipos";
+import { EMAILS, emailCorresponde, rondaDelEmail } from "./reglas";
+import type { ClaveEmail, DatosEmailPedido, PlantillasEmailPedido, TipoEmailPedido } from "./tipos";
 
 export interface DependenciasEmails {
   cola: ColaEmails;
@@ -30,7 +30,9 @@ async function datosDelEmail(
   const transferenciaPendiente =
     pedido.medioPago === "transferencia" &&
     pedido.estado === "pendiente_pago" &&
-    (tipo === "pedido_recibido" || tipo === "recordatorio_transferencia");
+    (tipo === "pedido_recibido" ||
+      tipo === "recordatorio_transferencia" ||
+      tipo === "pago_no_confirmado");
   return {
     tienda: deps.tienda.nombre,
     numero: numeroLegible(deps.tienda.prefijoPedido, pedido.numero),
@@ -51,6 +53,14 @@ async function datosDelEmail(
     tieneDigitales: pedido.items.some((i) => i.formato === "digital"),
     tieneFisicos: pedido.items.some((i) => i.formato === "fisico"),
     numeroSeguimiento: pedido.numeroSeguimiento,
+    cancelacion:
+      pedido.estado === "cancelado" && pedido.causaCancelacion
+        ? {
+            causa: pedido.causaCancelacion,
+            motivo: pedido.causaCancelacion === "vencimiento" ? null : pedido.motivoCancelacion,
+          }
+        : null,
+    motivoRechazo: tipo === "pago_no_confirmado" ? pedido.motivoRechazo : null,
   };
 }
 
@@ -60,19 +70,23 @@ async function datosDelEmail(
  */
 async function mandarEncolado(
   deps: DependenciasEmails,
-  pedidoId: string,
-  tipo: TipoEmailPedido,
+  clave: ClaveEmail,
   recienGuardado?: Pedido,
 ): Promise<Resultado> {
+  const { pedidoId, tipo, ronda } = clave;
   const ahora = deps.reloj.ahora();
   const liberarAntesDe = new Date(ahora.getTime() - EMAILS.reclamoMs);
-  const email = await deps.cola.reclamar(pedidoId, tipo, ahora, liberarAntesDe);
+  const email = await deps.cola.reclamar(clave, ahora, liberarAntesDe);
   if (!email) return "ocupado";
 
   try {
     const pedido = recienGuardado ?? (await deps.pedidos.obtenerPorId(pedidoId));
     if (!pedido) {
       await deps.cola.descartar(email.id, "el pedido no existe");
+      return "descartado";
+    }
+    if (ronda !== rondaDelEmail(tipo, pedido)) {
+      await deps.cola.descartar(email.id, "es de un comprobante anterior");
       return "descartado";
     }
     if (!emailCorresponde(tipo, pedido)) {
@@ -83,7 +97,7 @@ async function mandarEncolado(
     const r = await deps.enviador.enviar({
       para: pedido.comprador.email,
       ...contenido,
-      claveIdempotencia: `pedido-${pedido.id}-${tipo}`,
+      claveIdempotencia: `pedido-${pedido.id}-${tipo}${ronda ? `-${ronda}` : ""}`,
     });
     if (r.ok) {
       await deps.cola.marcarEnviado(email.id, deps.reloj.ahora());
@@ -118,8 +132,9 @@ export async function avisarPedido(
   tipo: TipoEmailPedido,
 ): Promise<void> {
   try {
-    await deps.cola.encolar(pedido.id, tipo, deps.reloj.ahora());
-    await mandarEncolado(deps, pedido.id, tipo, pedido);
+    const clave = { pedidoId: pedido.id, tipo, ronda: rondaDelEmail(tipo, pedido) };
+    await deps.cola.encolar(clave, deps.reloj.ahora());
+    await mandarEncolado(deps, clave, pedido);
   } catch {
     // Se reintenta desde el cron (si llegó a encolarse).
   }
@@ -131,8 +146,8 @@ export async function reintentarEmails(
 ): Promise<{ enviados: number; fallidos: number; descartados: number }> {
   const liberarAntesDe = new Date(deps.reloj.ahora().getTime() - EMAILS.reclamoMs);
   const cuenta = { enviados: 0, fallidos: 0, descartados: 0 };
-  for (const { pedidoId, tipo } of await deps.cola.pendientes(liberarAntesDe, EMAILS.porCorrida)) {
-    const r = await mandarEncolado(deps, pedidoId, tipo);
+  for (const clave of await deps.cola.pendientes(liberarAntesDe, EMAILS.porCorrida)) {
+    const r = await mandarEncolado(deps, clave);
     if (r === "enviado") cuenta.enviados += 1;
     if (r === "fallido") cuenta.fallidos += 1;
     if (r === "descartado") cuenta.descartados += 1;

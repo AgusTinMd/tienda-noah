@@ -102,7 +102,7 @@ Core: `core/pagos/` (puerto `PasarelaMercadoPago`, casos de uso `iniciarPagoMerc
   - Manda nombre y apellido del comprador y el resumen de tarjeta con el nombre de la tienda (`statement_descriptor`, desde `cliente/`), como pide el checklist de calidad de Mercado Pago.
   - Excluye efectivo (`not_allowed_types: ticket, atm`), usa `capture_mode: automatic` (aprobado o rechazado en el momento) y su `expiration_time` termina con la reserva de 30 minutos.
   - Al volver, Mercado Pago redirige a `/pedido/<token>?pago=aprobado|pendiente|rechazado` (la página es del chat Visual; ver `infra/rutas.ts`).
-- **Webhook:** `POST /api/webhooks/mercadopago`. Las orders no tienen URL de notificación propia: vale la que se configura en el panel.
+- **Webhook:** `POST /api/webhooks/mercadopago`. La API de Orders no acepta una URL de notificación por order: vale la que se configura en la aplicación de Mercado Pago (una por aplicación y modo). Por eso producción y `DEV` usan **aplicaciones distintas**, cada una con su URL, su access token y su clave secreta (ver los pasos).
   - Verifica `x-signature` con `MP_WEBHOOK_SECRET` (validador del SDK; prueba el `data.id` tal cual y en minúsculas); lo que no valida → 401.
   - Solo procesa `type=order` y consulta la order a la API: el cuerpo del aviso no se usa.
   - Aprobada por el total → `registrarPagoAprobado` (idempotente; reactiva un pedido vencido si hay stock o lo marca para revisión).
@@ -120,8 +120,9 @@ Core: `core/pagos/` (puerto `PasarelaMercadoPago`, casos de uso `iniciarPagoMerc
    - En **Producción** (para Mercado Pago, las credenciales del vendedor de prueba son de producción), URL: `https://tienda-noah-swart.vercel.app/api/webhooks/mercadopago`.
    - Evento: **Order (Mercado Pago)**.
    - Guardar y copiar la **Clave secreta**: va a `MP_WEBHOOK_SECRET`.
-5. Cargar `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en el `.env` local y en Vercel (Production y Preview) y hacer Redeploy de `DEV`.
-6. Para pagar en las pruebas: entrar a Checkout Pro **con el usuario comprador de prueba** y usar las [tarjetas de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test-introduction) (titular `APRO` para aprobado, `OTHE` para rechazado).
+5. Cargar `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en el `.env` local y en Vercel (**Production**) y hacer Redeploy de `main`.
+6. **Para `DEV`:** con el mismo usuario vendedor de prueba, crear otra aplicación igual (por ejemplo `tienda-noah-dev`). En su **Webhooks → Producción**, URL: `https://<URL de la rama DEV>/api/webhooks/mercadopago?x-vercel-protection-bypass=<secreto de Protection Bypass for Automation>` (el parámetro deja pasar el aviso por la protección de las previsualizaciones; no cambia la firma). Su access token y su clave secreta van a `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en Vercel, entorno **Preview**, limitadas a la rama `DEV`.
+7. Para pagar en las pruebas: entrar a Checkout Pro **con el usuario comprador de prueba** y usar las [tarjetas de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test-introduction) (titular `APRO` para aprobado, `OTHE` para rechazado).
 
 ## Pago por transferencia
 
@@ -156,8 +157,8 @@ Auth.js (`next-auth` 4, la versión estable) con sesión en una cookie JWT cifra
    - alcances: los básicos (`openid`, `email`, `profile`), que no necesitan verificación de Google.
 3. En **Audience**, pasala a **En producción** para que entre cualquier cuenta de Google. En modo prueba solo entran los usuarios de prueba que agregues.
 4. **Clients → Crear cliente → Aplicación web**:
-   - **Orígenes de JavaScript autorizados:** `http://localhost:3000` y `https://tienda-noah-swart.vercel.app`.
-   - **URIs de redireccionamiento autorizados:** `http://localhost:3000/api/auth/callback/google` y `https://tienda-noah-swart.vercel.app/api/auth/callback/google`.
+   - **Orígenes de JavaScript autorizados:** `http://localhost:3000`, `https://tienda-noah-swart.vercel.app` y `https://<URL de la rama DEV>`.
+   - **URIs de redireccionamiento autorizados:** `http://localhost:3000/api/auth/callback/google`, `https://tienda-noah-swart.vercel.app/api/auth/callback/google` y el de la rama `DEV`: `https://<URL de la rama DEV>/api/auth/callback/google`.
 5. Copiá el ID de cliente en `AUTH_GOOGLE_ID` y el secreto en `AUTH_GOOGLE_SECRET`, en el `.env` y en Vercel (Production y Preview).
 6. Generá `AUTH_SECRET` (comando en `.env.example`): uno para el `.env` y otro para Vercel.
 
@@ -199,16 +200,28 @@ npm run digital:archivos -- quitar <id del archivo>
 | `comprobante_recibido`       | Al subir el comprobante                                                                                                                          |
 | `recordatorio_transferencia` | A las 24 h sin comprobante (cron)                                                                                                                |
 | `pago_confirmado`            | Al pagarse (Mercado Pago o transferencia confirmada). Con digitales, manda a descargar desde `/pedido/<token>`, donde se arman los links de 24 h |
-| `pedido_cancelado`           | Al vencer la reserva                                                                                                                             |
+| `pago_no_confirmado`         | Al rechazar el comprobante desde el panel. Lleva el motivo y los datos para transferir: el comprador puede subir otro dentro del plazo           |
+| `pedido_cancelado`           | Al vencer la reserva o al cancelar desde el panel (con el motivo que escribió Noah)                                                              |
 | `pedido_despachado`          | Al despachar con número de seguimiento (lo va a usar el panel)                                                                                   |
 
 - **Lógica:** `core/emails`. El puerto `EnviadorEmails` sirve también para los emails de cuenta (recuperar contraseña, verificar email).
 - **Adaptadores:** `infra/emails/enviadores.ts` tiene el de Resend (API con `fetch`) y el de log, que se usa si falta `RESEND_API_KEY`.
 - **Plantillas:** todo el texto y el HTML están en `emails/plantillas.ts`. Para cambiar el diseño se reemplaza ese archivo, sin tocar la lógica.
 - **Nunca frena un pedido:** el email se manda después de guardar el cambio, y un error de envío no revierte nada.
-- **Sin duplicados:** la tabla `emails_pedido` tiene un registro por pedido y tipo, así que aunque el webhook llegue dos veces sale un solo email. Además se usa el `Idempotency-Key` de Resend.
+- **Sin duplicados:** la tabla `emails_pedido` tiene un registro por pedido, tipo y ronda, así que aunque el webhook llegue dos veces sale un solo email. La ronda solo cambia en los emails de comprobante: cada comprobante rechazado abre una nueva. Además se usa el `Idempotency-Key` de Resend.
 - **Reintentos:** si falla, queda pendiente y el cron (`/api/cron/emails`, incluido en `todas`) lo reintenta hasta 5 veces. Los errores que no se arreglan solos no se reintentan, por ejemplo un 403 por remitente de prueba o una dirección inválida. Antes de cada envío se chequea que el email siga correspondiendo: no se recuerda una transferencia que ya tiene comprobante.
 - **Sin dominio propio:** con `onboarding@resend.dev`, Resend solo entrega al email del dueño de la cuenta. Para mandarles a los clientes hay que verificar un dominio en resend.com/domains y cambiar `EMAIL_REMITENTE`.
+
+## Panel de pedidos (admin)
+
+Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/tipos.ts`.
+
+- **Lectura:** resumen del inicio, lista con filtros y búsqueda, detalle con historial, link al comprobante y links a los comprobantes rechazados.
+- **Cambios:** confirmar o rechazar transferencia, cancelar (solo antes del pago), marcar entregado y marcar revisado un pago de Mercado Pago marcado para revisar (con nota opcional, sin cambiar el estado). Rechazar vuelve el pedido a pendiente de pago dentro del plazo original, con el stock reservado.
+- **Stock bajo:** el umbral es `ConfigTienda.umbralStockBajo` (3 por defecto).
+- **Permisos:** cada acción lee el rol de la base. Sin sesión de admin devuelve `no_autorizado` y no hace nada. Las páginas del panel igual tienen que llamar a `requerirAdmin()`.
+- **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.
+- **Historial:** tabla `eventos_pedido`. Cada cambio de estado guarda quién lo hizo y cuándo, en la misma transacción.
 
 ## Tareas programadas (crons)
 
@@ -251,7 +264,7 @@ de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de c
 | `SUPABASE_URL`                          | `.env` y Vercel (obligatoria) | URLs públicas de las imágenes. No es secreta                                                                                                                                               |
 | `SUPABASE_SERVICE_ROLE_KEY`             | `.env` y Vercel (obligatoria) | Clave secreta de Supabase (`sb_secret_...`, de Project Settings → API Keys → Secret keys; no la legacy de service_role): subidas a Storage y links firmados. Saltea RLS: **solo servidor** |
 | `AUTH_SECRET`                           | `.env` y Vercel (obligatoria) | Firma y cifra la cookie de sesión. Distinto en local y en Vercel                                                                                                                           |
-| `NEXTAUTH_URL`                          | Solo `.env` local             | `http://localhost:3000`. En Vercel no va                                                                                                                                                   |
+| `NEXTAUTH_URL`                          | Solo `.env` local             | `http://localhost:3000`. En Vercel no va (ni en Production ni en Preview): Auth.js usa el dominio con el que se entra                                                                      |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | `.env` y Vercel               | Cliente OAuth de Google. Sin ellas no aparece el ingreso con Google                                                                                                                        |
 | `ADMIN_EMAILS`                          | Solo `.env` local             | Emails a los que `npm run admin:asignar` les da el rol admin                                                                                                                               |
 | `RESEND_API_KEY`                        | `.env` y Vercel               | Emails al comprador. Sin ella los emails solo van al log                                                                                                                                   |
@@ -259,26 +272,32 @@ de desarrollo y corre ahí los tests de `infra/`. Vacían ese esquema antes de c
 | `EMAIL_RESPONDER_A`                     | `.env` y Vercel (opcional)    | Adonde llegan las respuestas de los clientes                                                                                                                                               |
 | `CRON_SECRET`                           | `.env` y Vercel (obligatoria) | Protege `/api/cron/*`. **El mismo valor** en los dos lados (Supabase Cron lo lee de Vault)                                                                                                 |
 | `DB_POOL_MAX`                           | Opcional                      | Conexiones por instancia hacia el pooler. Por defecto 3                                                                                                                                    |
-| `URL_PUBLICA`                           | `.env` (en Vercel, opcional)  | URL del sitio para las URLs de Mercado Pago. En Vercel, si falta, se usa el dominio de producción                                                                                          |
+| `URL_PUBLICA`                           | Solo `.env` local             | URL del sitio para los links de los emails y las URLs de Mercado Pago. En Vercel no hace falta: Production usa el dominio de producción y Preview la URL de la rama                        |
 | `MP_ACCESS_TOKEN`                       | `.env` y Vercel (obligatoria) | Access token de Mercado Pago (de prueba mientras tanto). Solo servidor                                                                                                                     |
 | `MP_WEBHOOK_SECRET`                     | `.env` y Vercel (obligatoria) | Clave secreta de webhooks de Mercado Pago: verifica la firma de los avisos                                                                                                                 |
 
 ## Despliegue en Vercel
 
-Previsualización para desarrollo y demos, plan Hobby. El build no necesita la base ni secretos
-(el cliente de Prisma se crea en el primer uso) y **no aplica migraciones**.
+Plan Hobby. El build no necesita la base ni secretos (el cliente de Prisma se crea en el primer
+uso) y **no aplica migraciones**.
 
+- **Producción: rama `main`.** Dominio de producción (hoy `https://tienda-noah-swart.vercel.app`). Vercel Cron corre solo acá, y es la URL que llama Supabase Cron.
+- **Prueba: rama `DEV`**, en su URL fija de rama (`https://tienda-noah-git-dev-<equipo>.vercel.app`), con las variables del entorno **Preview** limitadas a `DEV`. Tiene la protección de acceso de Vercel: para entrar hay que tener sesión en Vercel.
+- **URLs absolutas** (links de los emails, URLs de retorno de Mercado Pago): `urlPublica()` en `infra/rutas.ts` usa la URL de la rama en Preview y el dominio de producción en Production. No hace falta cargar `URL_PUBLICA` en Vercel; si se carga, manda en ese entorno.
+- **Ingreso con Google:** en Vercel, Auth.js arma la URL de vuelta con el dominio con el que se entró, así que no hace falta `NEXTAUTH_URL` en ningún entorno de Vercel. Sí hay que dar de alta en Google la URL de vuelta de cada entorno.
+- **Crons en `DEV`:** no corren (Vercel Cron es solo de producción y Supabase Cron llama a producción). Las reservas igual vencen solas al leer el catálogo o crear un pedido; los recordatorios, los reintentos de emails y las entregas automáticas se prueban llamando a `/api/cron/<tarea>` a mano.
 - Región de las funciones: `gru1` (São Paulo, al lado de la base en `sa-east-1`), fijada en `vercel.json`.
 - La app se conecta por el pooler en modo transacción (6543): es el que corresponde para funciones serverless, que abren y cierran conexiones todo el tiempo. Cada instancia usa como mucho `DB_POOL_MAX` conexiones.
-- Vercel Cron solo corre en el despliegue de producción, y los despliegues de previsualización tienen protección de acceso. Por eso, mientras esto sea solo para demos, la **rama de producción de Vercel es `DEV`**: su URL fija es la que llama Supabase Cron.
 
-### Pasos (los hace Agustín, una sola vez)
+### Pasos (los hace Agustín)
 
-1. En Vercel: **Add New → Project** e importar el repo de GitHub. Framework: Next.js (lo detecta solo). No hace falta tocar el comando de build ni el de instalación.
-2. **Settings → Environments → Production → Branch Tracking** (en la interfaz vieja, **Settings → Git → Production Branch**): rama `DEV`.
-3. **Settings → Environment Variables**, para Production y Preview: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `RESEND_API_KEY`, `EMAIL_REMITENTE`, `EMAIL_RESPONDER_A`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, copiadas del `.env` local (`DIRECT_URL` no hace falta).
-4. Redeploy de `DEV` para que tome las variables.
-5. Pasar la URL de producción (`https://<proyecto>.vercel.app`) para programar Supabase Cron.
+1. **Settings → Environments → Production → Branch Tracking** (en la interfaz vieja, **Settings → Git → Production Branch**): rama `main`.
+2. **Settings → Environment Variables**, entorno **Production**: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `RESEND_API_KEY`, `EMAIL_REMITENTE`, `EMAIL_RESPONDER_A`, `CRON_SECRET`, `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` (`DIRECT_URL` no hace falta).
+3. Entorno **Preview**, limitadas a la rama `DEV` (**Preview → Select Custom Branch → DEV**): las mismas doce. `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` son las de la aplicación de Mercado Pago de `DEV` (ver [Pagos con Mercado Pago](#pagos-con-mercado-pago)). No cargar `URL_PUBLICA` ni `NEXTAUTH_URL`.
+4. **Settings → Deployment Protection → Protection Bypass for Automation:** generar el secreto (va en la URL del webhook de Mercado Pago de `DEV`). Dejar activado **Settings → Environment Variables → Automatically expose System Environment Variables** (lo usa `urlPublica()`).
+5. **Google Cloud → Credenciales → el cliente OAuth:** en **URI de redireccionamiento autorizados**, sumar `https://<URL de la rama DEV>/api/auth/callback/google` (además del de producción).
+6. Redeploy de `main` y de `DEV` para que tomen las variables.
+7. Si cambia el dominio de producción, volver a programar Supabase Cron con la URL nueva.
 
 ### Cada vez que haya migraciones nuevas
 
