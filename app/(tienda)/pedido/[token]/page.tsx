@@ -9,6 +9,7 @@ import { ilustraciones } from "@/cliente/ilustraciones";
 import { Boton } from "@/componentes/Boton";
 import { CuentaRegresiva } from "@/componentes/CuentaRegresiva";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
+import { EnlaceSeguimiento } from "@/componentes/EnlaceSeguimiento";
 import { formatearPrecio } from "@/componentes/formato";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import { IconoDescargar } from "@/componentes/iconos";
@@ -203,20 +204,35 @@ function AvisoRechazo({ motivo }: { motivo: string }) {
 }
 
 /** El número para seguir el envío, a la vista y para copiar. */
-function Seguimiento({ numero, empresa }: { numero: string; empresa: string | null }) {
+function Seguimiento({
+  numero,
+  empresa,
+  url,
+}: {
+  numero: string;
+  empresa: string | null;
+  url: string | null;
+}) {
   const nombre = empresa ?? "Andreani";
   return (
     <section
       aria-labelledby="titulo-seguimiento"
-      className="max-w-md rounded-tarjeta bg-banda px-5 py-4 contorno"
+      className="flex max-w-md flex-col gap-1 rounded-tarjeta bg-banda px-5 py-4 contorno"
     >
       <h2 id="titulo-seguimiento" className="text-xl">
         Seguí tu envío
       </h2>
       <DatoCopiable etiqueta={`Número de seguimiento de ${nombre}`} valor={numero} />
-      <p className="text-sm leading-relaxed">
-        Pegalo en la página de {nombre} para ver por dónde va. Puede tardar un día en aparecer.
-      </p>
+      {url ? (
+        <>
+          <EnlaceSeguimiento url={url} empresa={nombre} />
+          <p className="mt-1 text-sm leading-relaxed">Puede tardar un día en aparecer.</p>
+        </>
+      ) : (
+        <p className="text-sm leading-relaxed">
+          Pegalo en la página de {nombre} para ver por dónde va. Puede tardar un día en aparecer.
+        </p>
+      )}
     </section>
   );
 }
@@ -319,7 +335,11 @@ async function Contenido({
         {esperandoMercadoPago && vuelta === "aprobado" ? <ConfirmandoPago /> : null}
 
         {pedido.estado === "despachado" && pedido.numeroSeguimiento ? (
-          <Seguimiento numero={pedido.numeroSeguimiento} empresa={pedido.empresaEnvio} />
+          <Seguimiento
+            numero={pedido.numeroSeguimiento}
+            empresa={pedido.empresaEnvio}
+            url={pedido.urlSeguimiento}
+          />
         ) : null}
 
         {pedido.descargas.length > 0 || pedido.descargaPendiente ? (

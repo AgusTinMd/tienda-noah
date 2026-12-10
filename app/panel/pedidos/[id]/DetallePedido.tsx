@@ -13,6 +13,7 @@ import {
 import type { DetallePedidoPanel, ResultadoAccionPanel } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
+import { EnlaceSeguimiento } from "@/componentes/EnlaceSeguimiento";
 import { formatearPrecio } from "@/componentes/formato";
 import { Campo, CampoSelector } from "@/componentes/Campo";
 import { IconoAlerta, IconoArchivo, IconoCamion } from "@/componentes/iconos";
@@ -373,6 +374,9 @@ export function DetallePedido({
                   etiqueta={`Número de ${p.empresaEnvio ?? "Andreani"}`}
                   valor={p.numeroSeguimiento}
                 />
+              ) : null}
+              {p.urlSeguimiento ? (
+                <EnlaceSeguimiento url={p.urlSeguimiento} empresa={p.empresaEnvio ?? "Andreani"} />
               ) : null}
               {p.despachadoEn ? (
                 <p className="text-sm text-texto-suave">Despachado el {fecha(p.despachadoEn)}.</p>
