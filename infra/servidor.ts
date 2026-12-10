@@ -7,7 +7,15 @@ import { crearDependencias } from "./dependencias";
 import { crearPasarelaMercadoPago } from "./mercadopago/pasarela";
 import { ConfiguracionTransferenciaPrisma } from "./prisma/configuracion-transferencia";
 import { obtenerPrisma } from "./prisma/cliente";
-import { almacenComprobantes, crearClienteStorage, firmadorDescargas } from "./storage/supabase";
+import { randomBytes } from "node:crypto";
+import type { DependenciasPanelCatalogo } from "@/core/catalogo/panel-tipos";
+import { RepositorioPanelCatalogoPrisma } from "./prisma/repositorio-panel-catalogo";
+import {
+  almacenCatalogo,
+  almacenComprobantes,
+  crearClienteStorage,
+  firmadorDescargas,
+} from "./storage/supabase";
 import { urlPublica } from "./rutas";
 import { relojDelSistema } from "./sistema";
 
@@ -69,4 +77,12 @@ export const dependenciasDescargas = () => ({
   repositorio: dependencias().descargas,
   firmador: firmadorDescargas(clienteStorage()),
   reloj: relojDelSistema,
+});
+
+/** Dependencias del panel de catálogo (productos, fotos, archivos digitales y categorías). */
+export const dependenciasPanelCatalogo = (): DependenciasPanelCatalogo => ({
+  repositorio: new RepositorioPanelCatalogoPrisma(obtenerPrisma()),
+  almacen: almacenCatalogo(clienteStorage()),
+  reloj: relojDelSistema,
+  aleatorio: () => randomBytes(9).toString("base64url"),
 });

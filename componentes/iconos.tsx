@@ -163,3 +163,18 @@ export const IconoReloj = ({ tamano = 24 }: PropsIcono) => (
     <path d="M12 8v4l3 2" />
   </Icono>
 );
+export const IconoSumar = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M12 5v14M5 12h14" />
+  </Icono>
+);
+export const IconoArrastrar = ({ tamano = 22 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <circle cx="9" cy="6" r="1.2" />
+    <circle cx="15" cy="6" r="1.2" />
+    <circle cx="9" cy="12" r="1.2" />
+    <circle cx="15" cy="12" r="1.2" />
+    <circle cx="9" cy="18" r="1.2" />
+    <circle cx="15" cy="18" r="1.2" />
+  </Icono>
+);
