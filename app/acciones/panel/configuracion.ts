@@ -6,6 +6,8 @@ import { usuarioAdmin } from "@/infra/sesion";
 import { MENSAJES_CONFIGURACION } from "../mensajes";
 import type {
   CambiosConfiguracionEntrada,
+  CampoConfiguracion,
+  FalloConfiguracion,
   ErrorConfiguracionPanel,
   Fallo,
   ResultadoGuardarConfiguracion,
@@ -23,9 +25,14 @@ const fallo = (error: ErrorConfiguracionPanel): Fallo<ErrorConfiguracionPanel> =
   mensaje: MENSAJES_CONFIGURACION[error],
 });
 
+const falloEnCampo = (
+  error: ErrorConfiguracionPanel,
+  campo: CampoConfiguracion,
+): FalloConfiguracion => ({ ...fallo(error), campo });
+
 const TEXTOS = ["alias", "cbu", "titular", "banco", "emailAvisos", "telefonoAvisos"] as const;
 const NUMEROS = ["umbralStockBajo", "diaCorteMailClub"] as const;
-const INTERRUPTORES = ["avisosEmail", "avisosWhatsapp"] as const;
+const INTERRUPTORES = ["avisosWhatsapp"] as const;
 
 /** Solo los campos conocidos; un texto se corta a 200, un número que no es número queda NaN. */
 function limpiar(entrada: CambiosConfiguracionEntrada): CambiosConfiguracion {
@@ -54,5 +61,5 @@ export async function guardarConfiguracionPanel(
     usuarioId: admin.id,
     email: admin.email,
   });
-  return r.ok ? { ok: true, configuracion: r.configuracion } : fallo(r.error);
+  return r.ok ? { ok: true, configuracion: r.configuracion } : falloEnCampo(r.error, r.campo);
 }

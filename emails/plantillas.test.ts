@@ -21,6 +21,7 @@ function datos(cambios: Partial<DatosEmailPedido> = {}): DatosEmailPedido {
     tieneDigitales: true,
     tieneFisicos: true,
     numeroSeguimiento: null,
+    empresaEnvio: null,
     cancelacion: null,
     motivoRechazo: null,
     ...cambios,
@@ -80,6 +81,18 @@ describe("plantillas de emails", () => {
     ).toContain("AND123");
   });
 
+  it("el despacho nombra la empresa: Andreani si no hay otra", () => {
+    const andreani = plantillasPedido.pedido_despachado(datos({ numeroSeguimiento: "AND123" }));
+    expect(andreani.texto).toContain("Número de seguimiento de Andreani: AND123");
+    const otra = plantillasPedido.pedido_despachado(
+      datos({ numeroSeguimiento: "CA999", empresaEnvio: "Correo <Argentino>" }),
+    );
+    expect(otra.texto).toContain("ya salió por Correo <Argentino>");
+    expect(otra.texto).not.toContain("Andreani");
+    expect(otra.html).toContain("Correo &lt;Argentino&gt;");
+    expect(otra.html).not.toContain("<Argentino>");
+  });
+
   it("la cancelación explica la causa y muestra el motivo que escribió Noah", () => {
     const vencido = plantillasPedido.pedido_cancelado(datos());
     expect(vencido.texto).toContain("venció la reserva");
@@ -105,5 +118,25 @@ describe("plantillas de emails", () => {
     expect(e.html).toContain("El monto no &lt;coincide&gt;");
     expect(e.texto).toContain("Alias: noah.mp");
     expect(e.texto).toContain("12 de diciembre, 15:30");
+  });
+});
+
+describe("banco en los datos para transferir", () => {
+  it("aparece si está cargado y no aparece si no", () => {
+    const con = plantillasPedido.pedido_recibido(
+      datos({
+        transferencia: {
+          alias: "noah.space",
+          cbu: "0000003100000000000001",
+          titular: "Noah",
+          banco: "Macro",
+        },
+      }),
+    );
+    expect(con.texto).toContain("Banco: Macro");
+    expect(con.html).toContain("Macro");
+    const sin = plantillasPedido.pedido_recibido(datos());
+    expect(sin.texto).not.toContain("Banco");
+    expect(sin.html).not.toContain("Banco");
   });
 });

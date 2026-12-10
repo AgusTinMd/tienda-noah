@@ -41,7 +41,8 @@ describe("configuración con Prisma", () => {
         umbralStockBajo: 5,
         diaCorteMailClub: 15,
         emailAvisos: "noah@example.com",
-        avisosEmail: true,
+        telefonoAvisos: "381 555-0100",
+        avisosWhatsapp: true,
       },
       admin,
     );
@@ -50,6 +51,7 @@ describe("configuración con Prisma", () => {
       alias: "noahs.space.mp",
       cbu: "2850590940090418135201",
       titular: "Noah Pérez",
+      banco: "Macro",
     });
     expect(await new ConfiguracionCatalogoPrisma(db).diaCorteMailClub()).toBe(15);
     expect(await new ConsultasPanelPrisma(db).umbralStockBajo()).toBe(5);
@@ -60,8 +62,8 @@ describe("configuración con Prisma", () => {
     expect(cambios[0].detalle).toContain("…5201");
     expect(cambios[0].detalle).not.toContain("2850590940090418135201");
 
-    await guardarConfiguracion(deps, { avisosEmail: false }, admin);
-    expect((await deps.repositorio.leer()).avisosEmail).toBe(false);
+    await guardarConfiguracion(deps, { avisosWhatsapp: false }, admin);
+    expect((await deps.repositorio.leer()).avisosWhatsapp).toBe(false);
     expect(await db.cambioConfiguracion.count()).toBe(2);
   });
 });

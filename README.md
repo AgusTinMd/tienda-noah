@@ -204,7 +204,7 @@ npm run digital:archivos -- quitar <id del archivo>
 | `pago_confirmado`            | Al pagarse (Mercado Pago o transferencia confirmada). Con digitales, manda a descargar desde `/pedido/<token>`, donde se arman los links de 24 h |
 | `pago_no_confirmado`         | Al rechazar el comprobante desde el panel. Lleva el motivo y los datos para transferir: el comprador puede subir otro dentro del plazo           |
 | `pedido_cancelado`           | Al vencer la reserva o al cancelar desde el panel (con el motivo que escribió Noah)                                                              |
-| `pedido_despachado`          | Al despachar con número de seguimiento (lo va a usar el panel)                                                                                   |
+| `pedido_despachado`          | Al despachar desde el panel, con el número de seguimiento                                                                                        |
 
 - **Lógica:** `core/emails`. El puerto `EnviadorEmails` sirve también para los emails de cuenta (recuperar contraseña, verificar email).
 - **Adaptadores:** `infra/emails/enviadores.ts` tiene el de Resend (API con `fetch`) y el de log, que se usa si falta `RESEND_API_KEY`.
@@ -220,6 +220,11 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 
 - **Lectura:** resumen del inicio, lista con filtros y búsqueda, detalle con historial, link al comprobante y links a los comprobantes rechazados.
 - **Cambios:** confirmar o rechazar transferencia, cancelar (solo antes del pago), marcar entregado y marcar revisado un pago de Mercado Pago marcado para revisar (con nota opcional, sin cambiar el estado). Rechazar vuelve el pedido a pendiente de pago dentro del plazo original, con el stock reservado.
+- **Despacho:** `despacharPedido(id, numeroSeguimiento, empresa?)`, solo para pedidos pagados con productos físicos.
+  - El pedido pasa a despachado ("En camino") y el comprador recibe el email con el número.
+  - `empresa` se indica solo si no es Andreani.
+  - Se marca entregado solo a los 15 días contados desde el despacho (`despachadoEn`), o antes desde el panel.
+  - Las descargas de un pedido mixto se registran al pagarse y no cambian.
 - **Stock bajo:** el umbral es `ConfigTienda.umbralStockBajo` (3 por defecto).
 - **Permisos:** cada acción lee el rol de la base. Sin sesión de admin devuelve `no_autorizado` y no hace nada. Las páginas del panel igual tienen que llamar a `requerirAdmin()`.
 - **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.
@@ -233,7 +238,7 @@ Acciones en `app/acciones/panel/configuracion.ts`; el contrato está en `app/acc
   - Alias, CBU o CVU y titular van los tres o ninguno. Sin ellos, la tienda no ofrece transferencia.
   - El CBU se valida con sus dos dígitos verificadores (algoritmo del BCRA). El banco es opcional.
 - **Stock bajo y mail club:** el umbral de stock bajo (0 a 999) y el día de corte del mail club (1 a 28).
-- **Avisos a Noah:** email y WhatsApp, cada uno con su interruptor. Un aviso encendido necesita su dato. Todavía no se manda ningún aviso: los usa la tarea de avisos.
+- **Avisos a Noah:** email (si está cargado) y WhatsApp, con su interruptor y su número. Todavía no se manda ningún aviso: los usa la tarea de avisos.
 - **Roles:** se muestra quiénes son admin. Para asignar el rol se sigue usando `npm run admin:asignar`.
 - **Auditoría:** la tabla `cambios_configuracion` guarda quién cambió qué y cuándo.
   - El CBU queda solo con sus últimos 4 dígitos.

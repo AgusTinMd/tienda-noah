@@ -28,6 +28,8 @@ export interface VistaPedidoCliente {
   comprador: { nombre: string; email: string };
   direccion: Direccion | null;
   numeroSeguimiento: string | null;
+  /** Empresa del envío si Noah la indicó al despachar; null: Andreani. */
+  empresaEnvio: string | null;
   puedePagarConMercadoPago: boolean;
   puedeSubirComprobante: boolean;
   comprobanteSubido: boolean;
@@ -87,6 +89,7 @@ export function vistaDelPedido(
     comprador: { nombre: pedido.comprador.nombre, email: pedido.comprador.email },
     direccion: pedido.direccion,
     numeroSeguimiento: pedido.numeroSeguimiento,
+    empresaEnvio: pedido.empresaEnvio,
     puedePagarConMercadoPago: pagable && pedido.medioPago === "mercadopago",
     puedeSubirComprobante: pagable && pedido.medioPago === "transferencia",
     comprobanteSubido: pedido.comprobanteRuta !== null,

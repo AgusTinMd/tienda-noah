@@ -15,7 +15,6 @@ type Fila = {
   umbralStockBajo: number;
   diaCorteMailClub: number;
   emailAvisos: string;
-  avisosEmail: boolean;
   telefonoAvisos: string;
   avisosWhatsapp: boolean;
 };
@@ -28,7 +27,6 @@ const aConfiguracion = (f: Fila): Configuracion => ({
   umbralStockBajo: f.umbralStockBajo,
   diaCorteMailClub: f.diaCorteMailClub,
   emailAvisos: f.emailAvisos,
-  avisosEmail: f.avisosEmail,
   telefonoAvisos: f.telefonoAvisos,
   avisosWhatsapp: f.avisosWhatsapp,
 });
@@ -42,7 +40,6 @@ function aColumnas(c: CambiosConfiguracion) {
     umbralStockBajo: c.umbralStockBajo,
     diaCorteMailClub: c.diaCorteMailClub,
     emailAvisos: c.emailAvisos,
-    avisosEmail: c.avisosEmail,
     telefonoAvisos: c.telefonoAvisos,
     avisosWhatsapp: c.avisosWhatsapp,
   };

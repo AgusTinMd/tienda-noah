@@ -5,6 +5,7 @@ import {
   emailValido,
   enmascararCbu,
   telefonoValido,
+  campoDelProblema,
   validarConfiguracion,
 } from "./reglas";
 import type { Configuracion } from "./tipos";
@@ -69,7 +70,6 @@ describe("validarConfiguracion", () => {
     umbralStockBajo: 3,
     diaCorteMailClub: 20,
     emailAvisos: "noah@example.com",
-    avisosEmail: true,
     telefonoAvisos: "381 555-0100",
     avisosWhatsapp: false,
   };
@@ -101,13 +101,21 @@ describe("validarConfiguracion", () => {
     expect(validarConfiguracion({ ...base, telefonoAvisos: "12" })).toBe("telefono_invalido");
   });
 
-  it("un aviso encendido necesita su dato", () => {
-    expect(validarConfiguracion({ ...base, emailAvisos: "", avisosEmail: true })).toBe(
-      "falta_email_avisos",
-    );
-    expect(validarConfiguracion({ ...base, emailAvisos: "", avisosEmail: false })).toBeNull();
+  it("el WhatsApp encendido necesita el número; el email de avisos es opcional", () => {
+    expect(validarConfiguracion({ ...base, emailAvisos: "" })).toBeNull();
     expect(validarConfiguracion({ ...base, telefonoAvisos: "", avisosWhatsapp: true })).toBe(
       "falta_telefono_avisos",
     );
+  });
+});
+
+describe("campoDelProblema", () => {
+  it("dice qué campo marcar en el formulario", () => {
+    const c = { alias: "noahs.space.mp", cbu: "", titular: "Noah" };
+    expect(campoDelProblema("datos_bancarios_incompletos", c)).toBe("cbu");
+    expect(campoDelProblema("datos_bancarios_incompletos", { ...c, alias: "" })).toBe("alias");
+    expect(campoDelProblema("cbu_invalido", c)).toBe("cbu");
+    expect(campoDelProblema("umbral_invalido", c)).toBe("umbralStockBajo");
+    expect(campoDelProblema("falta_telefono_avisos", c)).toBe("telefonoAvisos");
   });
 });

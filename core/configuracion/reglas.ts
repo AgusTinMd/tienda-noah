@@ -10,7 +10,6 @@ export const CONFIGURACION = {
     umbralStockBajo: 3,
     diaCorteMailClub: 20,
     emailAvisos: "",
-    avisosEmail: false,
     telefonoAvisos: "",
     avisosWhatsapp: false,
   } satisfies Configuracion,
@@ -73,7 +72,6 @@ export type ProblemaConfiguracion =
   | "dia_corte_invalido"
   | "email_invalido"
   | "telefono_invalido"
-  | "falta_email_avisos"
   | "falta_telefono_avisos";
 
 const enteroEntre = (n: number, min: number, max: number) =>
@@ -94,7 +92,34 @@ export function validarConfiguracion(c: Configuracion): ProblemaConfiguracion | 
   if (!enteroEntre(c.diaCorteMailClub, 1, CONFIGURACION.maxDiaCorte)) return "dia_corte_invalido";
   if (c.emailAvisos && !emailValido(c.emailAvisos)) return "email_invalido";
   if (c.telefonoAvisos && !telefonoValido(c.telefonoAvisos)) return "telefono_invalido";
-  if (c.avisosEmail && !c.emailAvisos) return "falta_email_avisos";
   if (c.avisosWhatsapp && !c.telefonoAvisos) return "falta_telefono_avisos";
   return null;
+}
+
+/** Qué campo del formulario marcar para cada problema. */
+export function campoDelProblema(
+  problema: ProblemaConfiguracion,
+  c: Pick<Configuracion, "alias" | "cbu" | "titular">,
+): keyof Configuracion {
+  switch (problema) {
+    case "datos_bancarios_incompletos":
+      return !c.alias ? "alias" : !c.cbu ? "cbu" : "titular";
+    case "alias_invalido":
+      return "alias";
+    case "cbu_invalido":
+      return "cbu";
+    case "titular_invalido":
+      return "titular";
+    case "banco_invalido":
+      return "banco";
+    case "umbral_invalido":
+      return "umbralStockBajo";
+    case "dia_corte_invalido":
+      return "diaCorteMailClub";
+    case "email_invalido":
+      return "emailAvisos";
+    case "telefono_invalido":
+    case "falta_telefono_avisos":
+      return "telefonoAvisos";
+  }
 }
