@@ -243,8 +243,10 @@ export interface VistaPedido {
   direccion: { calle: string; ciudad: string; provincia: string; codigoPostal: string } | null;
   /** Número de seguimiento del envío, cuando se despacha. */
   numeroSeguimiento: string | null;
-  /** Empresa del envío si Noah la indicó al despachar; null: Andreani. */
+  /** Empresa del envío (null en pedidos despachados antes de guardarla: Andreani). */
   empresaEnvio: string | null;
+  /** Link para seguir el envío, o null si la empresa no tiene uno conocido (por ahora, siempre). */
+  urlSeguimiento: string | null;
   /** Mostrar el botón "Pagar con Mercado Pago" (pendiente, de Mercado Pago y sin vencer). */
   puedePagarConMercadoPago: boolean;
   /** Mostrar los datos de transferencia y la subida (pendiente, transferencia y sin vencer). */
@@ -367,7 +369,7 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //     (solo antes del pago: devuelve el stock y avisa al comprador con el motivo)
 //   despacharPedido(id: string, numeroSeguimiento: string, empresa?: string): Promise<ResultadoAccionPanel>
 //     (pedido pagado con productos físicos → despachado, "En camino" para el comprador. Número
-//     obligatorio, hasta 60 caracteres. `empresa` solo si no es Andreani, hasta 40. El comprador
+//     obligatorio, hasta 60 caracteres. `empresa` vacía guarda "Andreani"; hasta 40. El comprador
 //     recibe el email de pedido despachado con el número; el número y la empresa se ven en
 //     /pedido/<token>. Botón según `acciones.despachar`. Se marca entregado solo a los 15 días
 //     del despacho, o antes con marcarEntregado. Las descargas de un pedido mixto siguen igual)

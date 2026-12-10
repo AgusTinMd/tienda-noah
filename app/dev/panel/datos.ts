@@ -154,6 +154,7 @@ function detalle(base: FilaPedidoPanel, cambios: Partial<DetallePedidoPanel>): D
     token: "token-de-prueba",
     numeroSeguimiento: null,
     empresaEnvio: null,
+    urlSeguimiento: null,
     mercadoPagoPago: null,
     causaCancelacion: null,
     motivoCancelacion: null,
