@@ -1,0 +1,136 @@
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import type {
+  AdminMailClub,
+  DatosEdicion,
+  EdicionGuardada,
+  RepositorioPanelMailClub,
+} from "@/core/catalogo/panel-mail-club";
+
+const incluir = {
+  edicionMailClub: true,
+  formatoFisico: true,
+  formatoDigital: { include: { _count: { select: { archivos: true } } } },
+  _count: { select: { itemsPedido: true } },
+} satisfies Prisma.ProductoInclude;
+
+type Fila = Prisma.ProductoGetPayload<{ include: typeof incluir }>;
+
+const PAGADOS = ["pagado", "despachado", "entregado"] as const;
+
+/** Ediciones del mail club: productos de tipo mail_club con su EdicionMailClub. */
+export class RepositorioPanelMailClubPrisma implements RepositorioPanelMailClub {
+  constructor(private readonly db: PrismaClient) {}
+
+  private async vendidas(ids: string[]): Promise<Map<string, number>> {
+    if (ids.length === 0) return new Map();
+    const filas = await this.db.itemPedido.groupBy({
+      by: ["productoId"],
+      where: { productoId: { in: ids }, pedido: { estado: { in: [...PAGADOS] } } },
+      _sum: { cantidad: true },
+    });
+    return new Map(filas.map((f) => [f.productoId, f._sum.cantidad ?? 0]));
+  }
+
+  private aEdicion(f: Fila, vendidas: Map<string, number>): EdicionGuardada {
+    const e = f.edicionMailClub!;
+    return {
+      id: f.id,
+      slug: f.slug,
+      nombre: f.nombre,
+      mes: e.mes,
+      tematica: e.tematica,
+      textoBanner: e.textoBanner,
+      imagenBanner: e.imagenBanner,
+      activa: e.activa,
+      visible: f.visible,
+      precioFisico: f.formatoFisico?.precio ?? null,
+      precioDigital: f.formatoDigital?.precio ?? null,
+      archivosDigitales: f.formatoDigital?._count.archivos ?? 0,
+      vendidas: vendidas.get(f.id) ?? 0,
+      enPedidos: f._count.itemsPedido,
+    };
+  }
+
+  async listar() {
+    const filas = await this.db.producto.findMany({
+      where: { tipo: "mail_club", edicionMailClub: { isNot: null } },
+      include: incluir,
+    });
+    const vendidas = await this.vendidas(filas.map((f) => f.id));
+    return filas.map((f) => this.aEdicion(f, vendidas));
+  }
+
+  async obtener(id: string) {
+    const f = await this.db.producto.findFirst({
+      where: { id, tipo: "mail_club", edicionMailClub: { isNot: null } },
+      include: incluir,
+    });
+    return f ? this.aEdicion(f, await this.vendidas([f.id])) : null;
+  }
+
+  async crear(d: DatosEdicion & { nombre: string; slug: string }) {
+    const f = await this.db.producto.create({
+      data: {
+        slug: d.slug,
+        nombre: d.nombre,
+        tipo: "mail_club",
+        visible: true,
+        edicionMailClub: {
+          create: { mes: d.mes, tematica: d.tematica, textoBanner: d.textoBanner, activa: false },
+        },
+        formatoFisico:
+          d.precioFisico !== null ? { create: { precio: d.precioFisico, stock: null } } : undefined,
+        formatoDigital:
+          d.precioDigital !== null ? { create: { precio: d.precioDigital } } : undefined,
+      },
+      include: incluir,
+    });
+    return this.aEdicion(f, new Map());
+  }
+
+  async actualizar(
+    id: string,
+    c: Partial<DatosEdicion & { nombre: string; slug: string; activa: boolean }>,
+  ) {
+    await this.db.$transaction(async (tx) => {
+      await tx.edicionMailClub.update({
+        where: { productoId: id },
+        data: { mes: c.mes, tematica: c.tematica, textoBanner: c.textoBanner, activa: c.activa },
+      });
+      if (c.nombre !== undefined || c.slug !== undefined) {
+        await tx.producto.update({ where: { id }, data: { nombre: c.nombre, slug: c.slug } });
+      }
+      if (c.precioFisico === null) await tx.formatoFisico.deleteMany({ where: { productoId: id } });
+      if (typeof c.precioFisico === "number") {
+        await tx.formatoFisico.upsert({
+          where: { productoId: id },
+          create: { productoId: id, precio: c.precioFisico, stock: null },
+          update: { precio: c.precioFisico },
+        });
+      }
+      // Quitar el digital borra sus archivos (cascade). Solo si la edición no tiene pedidos.
+      if (c.precioDigital === null) {
+        await tx.formatoDigital.deleteMany({ where: { productoId: id } });
+      }
+      if (typeof c.precioDigital === "number") {
+        await tx.formatoDigital.upsert({
+          where: { productoId: id },
+          create: { productoId: id, precio: c.precioDigital },
+          update: { precio: c.precioDigital },
+        });
+      }
+    });
+    return (await this.obtener(id))!;
+  }
+
+  async registrarCambio(c: { detalle: string; admin: AdminMailClub; en: Date }) {
+    await this.db.cambioConfiguracion.create({
+      data: {
+        detalle: c.detalle.slice(0, 1000),
+        usuarioId: c.admin.usuarioId,
+        email: c.admin.email,
+        creadoEn: c.en,
+      },
+    });
+  }
+}

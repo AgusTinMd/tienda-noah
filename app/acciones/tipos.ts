@@ -17,6 +17,7 @@ import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
 import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
 import type { Configuracion } from "@/core/configuracion/tipos";
+import type { EdicionPanel } from "@/core/catalogo/panel-mail-club";
 import type { ResumenPanel } from "@/core/pedidos/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
 import type { DetallePedidoPanel, FilaPedidoPanel } from "@/core/pedidos/vista-panel";
@@ -641,3 +642,60 @@ export type FalloConfiguracion = Fallo<ErrorConfiguracionPanel> & { campo?: Camp
 
 export type ResultadoGuardarConfiguracion =
   { ok: true; configuracion: Configuracion } | FalloConfiguracion;
+
+// ─────────────────────────────── Panel: mail club (app/acciones/panel/mail-club.ts) ───────────────────────────────
+//
+//   listarEdiciones(): Promise<ResultadoListaEdiciones>   (de la más nueva a la más vieja)
+//   verEdicion(id): Promise<ResultadoEdicionPanel>
+//   crearEdicion(datos: DatosEdicionEntrada): Promise<ResultadoEdicionPanel>
+//     (queda oculta; nombre "Mail club de enero 2027" y slug "mail-club-2027-01" salen del mes.
+//     Una por mes, y no de un mes que ya cerró)
+//   editarEdicion(id, cambios: Partial<DatosEdicionEntrada>): Promise<ResultadoEdicionPanel>
+//     (solo lo que se manda. El mes se cambia solo sin pedidos; con pedidos tampoco se saca un
+//     formato. Una edición cerrada no se edita)
+//   publicarEdicion(id) / despublicarEdicion(id): Promise<ResultadoEdicionPanel>
+//
+// Reglas (corte: ConfigTienda.diaCorteMailClub, 20 por defecto):
+// - La carta de un mes se vende desde el día después del corte del mes anterior hasta el corte
+//   (`periodo`, fechas AAAA-MM-DD). Ej.: enero 2027, del 21/12 al 20/01.
+// - Pueden estar publicadas varias a la vez: se vende solo la que le toca por fecha.
+// - `estado`: "a_la_venta" (se puede comprar hoy), "publicada" (lista, abre el `periodo.desde`),
+//   "oculta" (sin publicar) o "cerrada" (ya pasó su corte; `vendidas` queda como registro).
+// - Precios en centavos; null = no se vende en ese formato (al menos uno). El papel no tiene
+//   límite de stock. Para vender el digital hace falta cargar su archivo: todavía no hay acción
+//   para eso en el mail club (ver `archivosDigitales`). El banner de portada va en otra tarea.
+// Solo para admin. Cada cambio queda registrado con el email del admin.
+
+export type { EdicionPanel, EstadoEdicion } from "@/core/catalogo/panel-mail-club";
+
+export interface DatosEdicionEntrada {
+  /** AAAA-MM. */
+  mes: string;
+  /** Vacía si es sorpresa. */
+  tematica: string;
+  textoBanner: string;
+  precioFisico: Centavos | null;
+  precioDigital: Centavos | null;
+}
+
+export type ErrorEdicionPanel =
+  | "no_autorizado"
+  | "no_existe"
+  | "mes_invalido"
+  /** Ya hay una edición para ese mes. */
+  | "mes_repetido"
+  /** Crear o mover una edición a un mes que ya cerró. */
+  | "mes_cerrado"
+  /** Publicar o editar una edición cerrada. */
+  | "edicion_cerrada"
+  | "tematica_larga"
+  | "texto_banner_largo"
+  | "precio_invalido"
+  /** Sin precio en papel ni digital. */
+  | "sin_formatos"
+  /** Cambiar el mes o sacar un formato de una edición con pedidos. */
+  | "tiene_pedidos";
+
+export type ResultadoListaEdiciones = { ok: true; ediciones: EdicionPanel[] } | NoAutorizado;
+
+export type ResultadoEdicionPanel = { ok: true; edicion: EdicionPanel } | Fallo<ErrorEdicionPanel>;

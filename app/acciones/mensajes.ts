@@ -108,3 +108,19 @@ export const MENSAJES_CONFIGURACION = {
     "Revisá el número de WhatsApp: con característica, sin el 15 (por ejemplo, 381 555-0100).",
   falta_telefono_avisos: "Escribí tu número para activar los avisos por WhatsApp.",
 } as const;
+
+/** Textos de las ediciones del mail club. */
+export const MENSAJES_MAIL_CLUB = {
+  no_autorizado: MENSAJES.no_autorizado,
+  no_existe: "No encontramos esa edición. Recargá la página.",
+  mes_invalido: "Elegí el mes de la edición.",
+  mes_repetido: "Ya hay una edición para ese mes. Editá esa en vez de crear otra.",
+  mes_cerrado: "Ese mes ya cerró: elegí el mes que se está vendiendo o uno que viene.",
+  edicion_cerrada: "Esta edición ya cerró: no se puede publicar ni cambiar.",
+  tematica_larga: "La temática es demasiado larga: hasta 120 caracteres.",
+  texto_banner_largo: "El texto del banner es demasiado largo: hasta 200 caracteres.",
+  precio_invalido: "El precio tiene que ser mayor que cero.",
+  sin_formatos: "Poné al menos un precio: en papel o digital.",
+  tiene_pedidos:
+    "Esta edición ya tiene pedidos: no se le puede cambiar el mes ni sacar un formato.",
+} as const;
