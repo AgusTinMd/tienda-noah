@@ -18,6 +18,7 @@ describe("esSeccionActiva", () => {
     expect(esSeccionActiva("/panel/mas", secciones.mas)).toBe(true);
     expect(esSeccionActiva("/panel/zonas", secciones.mas)).toBe(true);
     expect(esSeccionActiva("/panel/configuracion", secciones.mas)).toBe(true);
+    expect(esSeccionActiva("/panel/resenas", secciones.mas)).toBe(true);
     expect(esSeccionActiva("/panel/pedidos", secciones.mas)).toBe(false);
   });
 });
