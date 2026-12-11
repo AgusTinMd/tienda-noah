@@ -17,6 +17,7 @@ import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
 import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
 import type { Configuracion } from "@/core/configuracion/tipos";
+import type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
 import type { CampoEdicion, EdicionPanel } from "@/core/catalogo/panel-mail-club";
 import type { ResumenPanel } from "@/core/pedidos/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
@@ -642,6 +643,70 @@ export type FalloConfiguracion = Fallo<ErrorConfiguracionPanel> & { campo?: Camp
 
 export type ResultadoGuardarConfiguracion =
   { ok: true; configuracion: Configuracion } | FalloConfiguracion;
+
+// ─────────────────────────────── Panel: zonas de envío (app/acciones/panel/zonas.ts) ───────────────────────────────
+//
+//   listarZonas(): Promise<ResultadoListaZonas>
+//     (todas, activas y pausadas, en orden; y `provinciasSinZona`: las provincias que no tienen
+//     ninguna zona activa, para el aviso de la maqueta)
+//   crearZona(datos: DatosZonaEntrada): Promise<ResultadoZonaPanel>   (queda última)
+//   editarZona(id, cambios: Partial<DatosZonaEntrada>): Promise<ResultadoZonaPanel>
+//     (cambia solo lo que se manda)
+//   activarZona(id) / pausarZona(id): Promise<ResultadoZonaPanel>
+//     (pausada no cotiza: sus provincias no pueden comprar con envío)
+//   borrarZona(id): Promise<ResultadoAccionZona>
+//     (solo si ningún pedido la usó; si no, "tiene_pedidos" y se ofrece pausar)
+//   ordenarZonas(ids: string[]): Promise<ResultadoAccionZona>   (todas, en el orden nuevo)
+//
+// Reglas:
+// - Provincias: las 24 de PROVINCIAS (se aceptan sin tildes o con nombres comunes como "CABA";
+//   vuelven con el nombre oficial). Una provincia puede estar en dos zonas: gana la de más arriba.
+// - Códigos postales: sueltos ("4000", o el CPA "T4000ABC") o rangos ("4000-4199"). Vuelven
+//   normalizados. El código gana sobre la provincia. Un mismo código (o rangos que se
+//   pisan) no puede estar en dos zonas activas: "codigo_en_otra_zona" trae `conflicto`.
+// - Al menos una provincia o un código. Precio en centavos, de 0 para arriba (0 = gratis).
+// Solo para admin. Cada cambio queda registrado con el email del admin.
+
+export type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
+
+export interface DatosZonaEntrada {
+  nombre: string;
+  provincias: string[];
+  codigosPostales: string[];
+  precio: Centavos;
+  plazoEstimado: string;
+  /** Por defecto true al crear. */
+  activa?: boolean;
+}
+
+export type ErrorZonaPanel =
+  | "no_autorizado"
+  | "no_existe"
+  | "falta_nombre"
+  | "nombre_largo"
+  | "precio_invalido"
+  | "plazo_largo"
+  | "provincia_invalida"
+  | "codigo_invalido"
+  /** Ni provincias ni códigos postales. */
+  | "sin_cobertura"
+  /** Un código o rango ya está en otra zona activa: ver `conflicto`. */
+  | "codigo_en_otra_zona"
+  /** Borrar una zona que usó algún pedido: pausarla. */
+  | "tiene_pedidos"
+  | "lista_invalida";
+
+export type FalloZona = Fallo<ErrorZonaPanel> & {
+  /** Solo en "codigo_en_otra_zona": el código o rango de esta zona y la zona con la que choca. */
+  conflicto?: { codigo: string; zona: string };
+};
+
+export type ResultadoListaZonas =
+  { ok: true; zonas: ZonaPanel[]; provinciasSinZona: string[] } | NoAutorizado;
+
+export type ResultadoZonaPanel = { ok: true; zona: ZonaPanel } | FalloZona;
+
+export type ResultadoAccionZona = { ok: true } | FalloZona;
 
 // ─────────────────────────────── Panel: mail club (app/acciones/panel/mail-club.ts) ───────────────────────────────
 //

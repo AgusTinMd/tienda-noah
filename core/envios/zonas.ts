@@ -55,12 +55,42 @@ export function normalizarCodigoPostal(codigo: string): string | null {
   return coincidencia ? coincidencia[1] : null;
 }
 
+/**
+ * Una entrada de la lista de códigos de una zona, normalizada: un código ("4000", también desde
+ * el CPA "T4000ABC") o un rango ("4000-4199", inclusive). Null si no se entiende.
+ */
+export function normalizarEntradaCodigo(entrada: string): string | null {
+  const partes = entrada.split("-").map((p) => p.trim());
+  if (partes.length === 1) return normalizarCodigoPostal(partes[0]);
+  if (partes.length !== 2) return null;
+  const [desde, hasta] = partes.map(normalizarCodigoPostal);
+  if (!desde || !hasta || desde > hasta) return null;
+  return desde === hasta ? desde : `${desde}-${hasta}`;
+}
+
+/** Desde y hasta de una entrada normalizada. */
+export function rangoDe(entrada: string): [string, string] {
+  const [desde, hasta = desde] = entrada.split("-");
+  return [desde, hasta];
+}
+
+/** Si el código (4 dígitos) está en la lista, como código suelto o dentro de un rango. */
+export function codigoEnLista(codigo: string, lista: readonly string[]): boolean {
+  return lista.some((entrada) => {
+    const normal = normalizarEntradaCodigo(entrada);
+    if (!normal) return false;
+    const [desde, hasta] = rangoDe(normal);
+    return codigo >= desde && codigo <= hasta;
+  });
+}
+
 const porOrden = (a: ZonaEnvio, b: ZonaEnvio) =>
   a.orden - b.orden || a.nombre.localeCompare(b.nombre);
 
 /**
  * Zona de envío para un destino, entre las zonas activas:
- * 1. Si el código postal está en la lista de alguna zona, esa (es lo más específico).
+ * 1. Si el código postal está en la lista de alguna zona (suelto o en un rango), esa (es lo
+ *    más específico).
  * 2. Si no, la zona que tiene la provincia.
  * Si hay empate, gana la de menor orden. Una zona sin provincias ni códigos no cubre nada.
  */
@@ -68,9 +98,7 @@ export function zonaPara(zonas: readonly ZonaEnvio[], destino: Destino): ZonaEnv
   const activas = zonas.filter((z) => z.activa).sort(porOrden);
   const codigo = normalizarCodigoPostal(destino.codigoPostal);
   if (codigo) {
-    const porCodigo = activas.find((z) =>
-      z.codigosPostales.some((c) => normalizarCodigoPostal(c) === codigo),
-    );
+    const porCodigo = activas.find((z) => codigoEnLista(codigo, z.codigosPostales));
     if (porCodigo) return porCodigo;
   }
   const provincia = claveProvincia(destino.provincia);
