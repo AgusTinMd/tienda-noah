@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Boton } from "@/componentes/Boton";
 import { pedirVerificacionEmail } from "@/app/acciones/cuenta";
-import type { UsuarioActual } from "@/app/acciones/tipos";
 import { BotonSalir } from "../_cuenta/BotonSalir";
 import { AvisoConfirmarEmail } from "../_cuenta/Recuperar";
 import { leerSesion } from "../datos";
@@ -19,9 +18,6 @@ const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] || nombre
 async function Contenido() {
   const usuario = await leerSesion();
   if (!usuario) redirect(hrefIngresar);
-  // emailVerificado todavía no está en UsuarioActual: hasta que el Backend lo sume, el aviso
-  // no aparece (solo se muestra cuando el dato llega y es false).
-  const { emailVerificado } = usuario as UsuarioActual & { emailVerificado?: boolean };
 
   return (
     <>
@@ -45,7 +41,7 @@ async function Contenido() {
         <div className="flex flex-col gap-3">
           <BotonSalir />
         </div>
-        {emailVerificado === false ? (
+        {!usuario.emailVerificado ? (
           <AvisoConfirmarEmail usuario={usuario} pedir={pedirVerificacionEmail} />
         ) : null}
         <section
