@@ -1,4 +1,10 @@
 import type { Centavos } from "../compartido/dinero";
+import {
+  productosParaResenar,
+  type PedidoParaResenar,
+  type ProductoParaResenar,
+  type Resena,
+} from "../resenas/resenas";
 import { estaPago } from "../pedidos/estados";
 import type { EstadoPedido, MedioPago, Pedido } from "../pedidos/tipos";
 import { vistaDelPedido } from "../pedidos/vista";
@@ -28,7 +34,11 @@ export interface DependenciasMiCuenta extends DependenciasCuentas {
   pedidos: PedidosDeCuenta;
   /** "NS": prefijo del número de pedido. */
   prefijoPedido: string;
+  /** Las reseñas de la persona, para marcar qué productos ya reseñó. */
+  resenas: { delUsuario(usuarioId: string): Promise<ResenaPropia[]> };
 }
+
+type ResenaPropia = Pick<Resena, "productoId" | "estado" | "puntaje">;
 
 /** Un pedido en la lista de "Mis pedidos". */
 export interface PedidoDeCuenta {
@@ -46,6 +56,11 @@ export interface PedidoDeCuenta {
   unidades: number;
   /** Nombres de los productos, sin repetir, en el orden del pedido. */
   productos: string[];
+  /**
+   * Los productos que ya se pueden reseñar (pedido entregado, o pago si se compró en digital),
+   * cada uno una vez, con la reseña propia si ya la dejó. Vacío si el pedido todavía no habilita.
+   */
+  productosParaResenar: ProductoParaResenar[];
 }
 
 /** Vincula los pedidos de invitado con el email (verificado) de la cuenta. Devuelve cuántos. */
@@ -68,7 +83,11 @@ export async function listarMisPedidos(
 ): Promise<PedidoDeCuenta[]> {
   await vincularPedidosDeInvitado(deps, usuarioId);
   const ahora = deps.reloj.ahora();
-  return (await deps.pedidos.deUsuario(usuarioId))
+  const [pedidos, propias] = await Promise.all([
+    deps.pedidos.deUsuario(usuarioId),
+    deps.resenas.delUsuario(usuarioId),
+  ]);
+  return pedidos
     .sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime())
     .map((p) => {
       const v = vistaDelPedido(p, deps.prefijoPedido, ahora);
@@ -82,6 +101,7 @@ export async function listarMisPedidos(
         total: p.total,
         unidades: p.items.reduce((n, i) => n + i.cantidad, 0),
         productos: [...new Set(p.items.map((i) => i.nombreProducto))],
+        productosParaResenar: productosParaResenar(paraResenar(p), propias),
       };
     });
 }
@@ -174,4 +194,21 @@ export async function cambiarContrasenia(
   });
   await deps.intentos.limpiar(claveCambio(usuarioId));
   return { ok: true };
+}
+
+/** Lo que mira core/resenas de un pedido de la cuenta. */
+function paraResenar(p: Pedido): PedidoParaResenar {
+  return {
+    id: p.id,
+    numero: p.numero,
+    token: p.tokenSeguimiento,
+    usuarioId: p.usuarioId,
+    emailComprador: p.comprador.email,
+    estado: p.estado,
+    items: p.items.map((i) => ({
+      productoId: i.productoId,
+      nombre: i.nombreProducto,
+      formato: i.formato,
+    })),
+  };
 }

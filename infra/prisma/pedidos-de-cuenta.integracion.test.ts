@@ -3,6 +3,7 @@ import { listarMisPedidos } from "@/core/cuentas/mi-cuenta";
 import { crearDependenciasCuentas } from "../cuentas/dependencias";
 import { PedidosDeCuentaPrisma } from "./pedidos-de-cuenta";
 import { clienteDePruebas, vaciarEsquemaDePruebas } from "./pruebas/base-de-pruebas";
+import { RepositorioResenasPrisma } from "./resenas";
 
 const db = clienteDePruebas();
 afterAll(() => db.$disconnect());
@@ -11,6 +12,7 @@ const deps = () => ({
   ...crearDependenciasCuentas(db),
   pedidos: new PedidosDeCuentaPrisma(db),
   prefijoPedido: "NS",
+  resenas: new RepositorioResenasPrisma(db),
 });
 
 async function pedido(token: string, email: string, usuarioId: string | null = null) {
