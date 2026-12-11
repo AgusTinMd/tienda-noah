@@ -764,6 +764,18 @@ export type ResultadoAccionZona = { ok: true } | FalloZona;
 //   3. `rutaBanner: ruta` en crearEdicion o editarEdicion: se valida al guardar (por el
 //      contenido) y reemplaza al anterior, que se borra. Sin `rutaBanner`, queda como estaba.
 //
+// Archivo digital de la edición, en tres pasos como el de los productos (PNG, JPG, WebP, PDF o
+// ZIP de hasta 50 MB, al bucket privado). La edición tiene que tener precio digital:
+//   1. prepararArchivoMailClub(id, nombre): Promise<ResultadoArchivoMailClub>   → { ruta, urlSubida }
+//   2. En el navegador: fetch(urlSubida, { method: "PUT", body: archivo,
+//      headers: { "content-type": archivo.type } }).
+//   3. confirmarArchivoMailClub(id, ruta, nombre): Promise<ResultadoEdicionPanel>
+//      (lo valida por el contenido; confirmar dos veces la misma ruta no lo duplica)
+//   quitarArchivoMailClub(id, archivoId): Promise<ResultadoEdicionPanel>
+//      (si ya está en un pedido, error archivo_en_pedidos; si no, se borra también del bucket)
+// La edición trae `archivos` (id, nombre, tamanioBytes, enPedidos) y `archivosDigitales`.
+// Sacarle el precio digital (sin pedidos) borra sus archivos.
+//
 // Reglas (corte: ConfigTienda.diaCorteMailClub, 20 por defecto):
 // - La carta de un mes se vende desde el día después del corte del mes anterior hasta el corte
 //   (`periodo`, fechas AAAA-MM-DD). Ej.: enero 2027, del 21/12 al 20/01.
@@ -772,8 +784,8 @@ export type ResultadoAccionZona = { ok: true } | FalloZona;
 //   `periodo.desde`), "oculta" (sin publicar) o "cerrada" (ya pasó su corte).
 // - `vendidas`: unidades en pedidos pagos.
 // - Precios en centavos; null = no se vende en ese formato (al menos uno). El papel no tiene
-//   límite de stock. Para vender el digital hace falta cargar su archivo: todavía no hay acción
-//   para eso en el mail club (ver `archivosDigitales`).
+//   límite de stock. El digital se vende solo con al menos un archivo cargado.
+// - Cada cambio que sale bien renueva el banner de la portada (catalogo.portadaMailClub()).
 // - Los errores traen `campo` para marcar el dato del formulario.
 // Solo para admin. Cada cambio queda registrado con el email del admin.
 
@@ -811,13 +823,33 @@ export type ErrorEdicionPanel =
   /** Cambiar el mes o sacar un formato de una edición con pedidos. */
   | "tiene_pedidos"
   /** El banner no es JPG, PNG o WebP de hasta 5 MB, o no llegó. */
-  | "banner_invalido";
+  | "banner_invalido"
+  /** Subir un archivo a una edición sin precio digital. */
+  | "sin_formato_digital"
+  | "nombre_invalido"
+  /** La ruta no es de prepararArchivoMailClub para esa edición. */
+  | "ruta_invalida"
+  /** El archivo no llegó al bucket. */
+  | "sin_archivo"
+  | "tipo_invalido"
+  | "muy_grande"
+  /** Quitar un archivo que ya está en un pedido. */
+  | "archivo_en_pedidos";
 
 export type FalloEdicionPanel = Fallo<ErrorEdicionPanel> & { campo?: CampoEdicion };
 
 export type ResultadoListaEdiciones = { ok: true; ediciones: EdicionPanel[] } | NoAutorizado;
 
 export type ResultadoEdicionPanel = { ok: true; edicion: EdicionPanel } | FalloEdicionPanel;
+
+export type ResultadoArchivoMailClub =
+  | {
+      ok: true;
+      ruta: string;
+      urlSubida: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | FalloEdicionPanel;
 
 export type ResultadoBannerMailClub =
   | {
