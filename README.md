@@ -146,7 +146,14 @@ Auth.js (`next-auth` 4, la versión estable) con sesión en una cookie JWT cifra
 - **Google:** desde el navegador, `signIn("google")` de `next-auth/react`. Si el email de Google coincide con una cuenta existente, entra a esa cuenta. Si esa cuenta no tenía el email verificado, se le borra la contraseña, porque pudo crearla otra persona con ese email.
 - **Roles:** `cliente`, `admin` y `desarrollador`. El admin nunca se obtiene desde la web: `npm run admin:asignar` (o el seed) se lo da a los emails de `ADMIN_EMAILS` que ya tengan cuenta y hayan entrado con Google.
 - **Panel:** `requerirAdmin()` de `infra/sesion.ts`, en páginas y acciones del panel. Sin sesión redirige a `/ingresar` y sin rol admin responde 404. El rol se lee de la base en cada llamada.
-- Todavía no hay recuperación de contraseña ni verificación de email: necesitan Resend.
+- **Recuperar contraseña y confirmar email:** `pedirRecuperacionContrasenia`, `restablecerContrasenia`, `pedirVerificacionEmail` y `confirmarEmail` (lógica en `core/cuentas/tokens.ts`).
+  - El link va por email, con Resend, y es de un solo uso.
+  - El de recuperación dura 1 hora y lleva a `/recuperar/<token>`. El de confirmación dura 24 horas y lleva a `/verificar-email/<token>`.
+  - En la tabla `tokens_verificacion` se guarda solo el SHA-256 del token. Un link nuevo anula el anterior del mismo tipo.
+  - Pedir recuperación responde igual exista o no la cuenta. Hay límite de 3 pedidos por hora por email y 10 por IP.
+  - Cambiar la contraseña con el link también confirma el email.
+  - Las sesiones abiertas en otros dispositivos siguen hasta que vencen: con sesión JWT no hay cómo cerrarlas desde el servidor.
+  - Las plantillas están en `emails/plantillas-cuenta.ts`.
 
 ### Google OAuth (lo hace Agustín, una vez)
 

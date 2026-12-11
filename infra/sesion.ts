@@ -7,10 +7,11 @@ import { esAdmin } from "@/core/cuentas/casos-de-uso";
 import type { UsuarioSesion } from "@/core/cuentas/tipos";
 import { authOptions, DURACION_SESION_S, secretoAuth } from "./auth";
 import { cookieSesion } from "./cookie-sesion";
-import { crearDependenciasCuentas } from "./cuentas/dependencias";
+import { crearDependenciasCuentas, crearDependenciasTokensCuenta } from "./cuentas/dependencias";
 import { obtenerPrisma } from "./prisma/cliente";
 
 export const dependenciasCuentas = () => crearDependenciasCuentas(obtenerPrisma());
+export const dependenciasTokensCuenta = () => crearDependenciasTokensCuenta(obtenerPrisma());
 
 /** Usuario de la sesión (según la cookie), o null si no hay sesión. */
 export async function sesionActual(): Promise<UsuarioSesion | null> {
