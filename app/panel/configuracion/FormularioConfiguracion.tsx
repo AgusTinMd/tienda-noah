@@ -202,6 +202,9 @@ export function FormularioConfiguracion({
               activo={c.avisosWhatsapp}
               cambiar={(v) => setC((x) => ({ ...x, avisosWhatsapp: v }))}
             />
+            <p className="rounded-campo bg-banda px-3 py-2 text-sm leading-relaxed font-bold">
+              Próximamente: por ahora los avisos llegan solo por email.
+            </p>
             {c.avisosWhatsapp || c.telefonoAvisos ? (
               <>
                 <Campo

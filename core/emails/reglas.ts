@@ -52,10 +52,28 @@ export function emailCorresponde(tipo: TipoEmailPedido | TipoAviso, pedido: Pedi
 }
 
 /**
+ * Número estable de 1 a 2^31 - 1 para un texto (FNV-1a de 32 bits): entra en la columna Int de
+ * la ronda y no es 0 (la ronda de "una sola vez").
+ */
+function rondaDeTexto(texto: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texto.length; i++) {
+    h ^= texto.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return (h % 0x7ffffffe) + 1;
+}
+
+/**
  * Ronda del email para el pedido tal como está: los de comprobante se repiten una vez por cada
- * comprobante rechazado; el resto sale una sola vez (ronda 0).
+ * comprobante rechazado; el de pago a revisar, una vez por cada pago de Mercado Pago distinto
+ * (la ronda sale del id del pago, así el mismo pago repetido no vuelve a avisar); el resto sale
+ * una sola vez (ronda 0).
  */
 export function rondaDelEmail(tipo: TipoEmailPedido | TipoAviso, pedido: Pedido): number {
+  if (tipo === "aviso_pago_revisar") {
+    return pedido.mercadoPagoPago ? rondaDeTexto(pedido.mercadoPagoPago) : 0;
+  }
   return tipo === "comprobante_recibido" ||
     tipo === "pago_no_confirmado" ||
     tipo === "aviso_comprobante"

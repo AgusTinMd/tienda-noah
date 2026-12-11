@@ -194,6 +194,20 @@ describe("avisos por email a Noah", () => {
     expect(enviador.enviados[0].asunto).toBe("aviso_pago_revisar NS-0012");
   });
 
+  it("pago para revisar: otro pago distinto del mismo pedido vuelve a avisar; el mismo, no", async () => {
+    const marcado = (pago: string) =>
+      guardar(pedido({ estado: "pendiente_pago", requiereRevision: true, mercadoPagoPago: pago }));
+    await avisarNoahPorEmail(deps, marcado("111"), "aviso_pago_revisar");
+    await avisarNoahPorEmail(deps, marcado("111"), "aviso_pago_revisar");
+    await avisarNoahPorEmail(deps, marcado("222"), "aviso_pago_revisar");
+    expect(enviador.enviados).toHaveLength(2);
+    const rondas = cola.registros.map((r) => r.ronda);
+    expect(new Set(rondas).size).toBe(2);
+    for (const ronda of rondas) {
+      expect(Number.isInteger(ronda) && ronda > 0 && ronda < 2 ** 31).toBe(true);
+    }
+  });
+
   it("stock bajo: solo si el pedido hizo cruzar el umbral, con los productos que quedaron bajos", async () => {
     // Print quedó en 3 (tenía 5): cruzó. Pin quedó en 10: no.
     await avisarNoahPorEmail(deps, guardar(pedido()), "aviso_stock_bajo");
