@@ -1,4 +1,8 @@
-import { registrarPagoAprobado, type DependenciasPedidos } from "../pedidos/casos-de-uso";
+import {
+  avisarNoah,
+  registrarPagoAprobado,
+  type DependenciasPedidos,
+} from "../pedidos/casos-de-uso";
 import type { Pedido } from "../pedidos/tipos";
 import type { EstadoPagoInformado, ItemCobro, PasarelaMercadoPago } from "./puertos";
 
@@ -93,6 +97,7 @@ export async function procesarNotificacionPago(
         mercadoPagoPago: pago.id,
       });
       if (!r.ok) return { resultado: "reintentar" };
+      await avisarNoah(deps.pedidos, r.pedido, "aviso_pago_revisar");
     }
     return { resultado: "monto_distinto", pedidoId: pedido.id };
   }

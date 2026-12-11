@@ -6,6 +6,8 @@ export const RUTAS = {
   /** Seguimiento del pedido, con el token del link. Mercado Pago agrega `?pago=...` al volver. */
   seguimiento: (token: string) => `/pedido/${encodeURIComponent(token)}`,
   webhookMercadoPago: "/api/webhooks/mercadopago",
+  /** Detalle del pedido en el panel (links de los avisos a Noah). */
+  panelPedido: (id: string) => `/panel/pedidos/${encodeURIComponent(id)}`,
   /** Elegir una contraseña nueva, con el token del email. */
   recuperarContrasenia: (token: string) => `/recuperar/${encodeURIComponent(token)}`,
   /** Confirmar el email, con el token del email. */

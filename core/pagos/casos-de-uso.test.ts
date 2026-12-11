@@ -251,6 +251,16 @@ describe("procesarNotificacionPago", () => {
     expect(guardado?.mercadoPagoPago).toBe("pago-1");
   });
 
+  it("al marcarlo para revisar le avisa a Noah", async () => {
+    const avisos: string[] = [];
+    pedidos.avisarNoah = async (p, tipo) => void avisos.push(`${tipo}:${p.id}`);
+    const pedido = await pedidoNuevo();
+    avisos.length = 0;
+    pasarela.pagos.set("pago-1", pagoInformado(pedido, { monto: pedido.total - 100 }));
+    await procesarNotificacionPago(deps(), "pago-1");
+    expect(avisos).toEqual([`aviso_pago_revisar:${pedido.id}`]);
+  });
+
   it("una vez revisado por Noah, el mismo pago repetido no lo vuelve a marcar", async () => {
     const pedido = await pedidoNuevo();
     pasarela.pagos.set("pago-1", pagoInformado(pedido, { monto: pedido.total - 100 }));

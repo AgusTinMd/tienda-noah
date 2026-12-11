@@ -907,3 +907,53 @@ describe("historial del pedido (auditoría)", () => {
     expect(await historial(pedido.id)).toHaveLength(1);
   });
 });
+
+describe("avisos a Noah", () => {
+  let avisos: string[];
+  beforeEach(() => {
+    avisos = [];
+    deps.avisarNoah = async (p, tipo) => void avisos.push(`${tipo}:${p.id}`);
+  });
+
+  it("al crear un pedido, avisa por si dejó algún producto en stock bajo", async () => {
+    const pedido = await pedidoCreado();
+    expect(avisos).toEqual([`aviso_stock_bajo:${pedido.id}`]);
+  });
+
+  it("cuando entra un pago, aprobado o transferencia confirmada", async () => {
+    const mp = await pedidoCreado();
+    await registrarPagoAprobado(deps, mp.id, "pago-1");
+    const transferencia = await pedidoEnRevision();
+    await confirmarTransferencia(deps, transferencia.id, NOAH);
+    expect(avisos.filter((a) => a.startsWith("aviso_pedido_pagado"))).toEqual([
+      `aviso_pedido_pagado:${mp.id}`,
+      `aviso_pedido_pagado:${transferencia.id}`,
+    ]);
+  });
+
+  it("cuando un comprador sube el comprobante", async () => {
+    const pedido = await pedidoEnRevision();
+    expect(avisos).toContain(`aviso_comprobante:${pedido.id}`);
+  });
+
+  it("cuando un pago tardío queda para revisar", async () => {
+    const pedido = await pedidoCreado({
+      items: [{ productoId: "pin", formato: "fisico", cantidad: 1 }],
+    });
+    avanzar(31 * MINUTO);
+    await vencerReservas(deps);
+    repositorio.stock.set("pin", 0);
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(avisos).toContain(`aviso_pago_revisar:${pedido.id}`);
+    expect(avisos).not.toContain(`aviso_pedido_pagado:${pedido.id}`);
+  });
+
+  it("si el aviso falla, el pedido sigue igual", async () => {
+    deps.avisarNoah = async () => {
+      throw new Error("caído");
+    };
+    const pedido = await pedidoCreado();
+    const r = await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(r.ok && r.pedido.estado).toBe("pagado");
+  });
+});

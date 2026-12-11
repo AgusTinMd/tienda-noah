@@ -1,3 +1,4 @@
+import type { TipoAviso } from "../emails/tipos";
 import type {
   Actor,
   EstadoPedido,
@@ -70,4 +71,21 @@ export interface RepositorioPedidos {
 /** Genera el token aleatorio del link de seguimiento. */
 export interface GeneradorTokens {
   token(): string;
+}
+
+/**
+ * Un canal para avisarle a Noah (la dueña) de algo que pasó con un pedido. Hoy hay uno, el email
+ * (core/emails: `avisarNoahPorEmail`); WhatsApp y push se suman implementando lo mismo.
+ */
+export interface CanalAvisos {
+  avisar(pedido: Pedido, tipo: TipoAviso): Promise<void>;
+}
+
+/** Junta varios canales en uno: avisa por todos, y si uno falla siguen los demás. */
+export function variosCanales(...canales: CanalAvisos[]): CanalAvisos {
+  return {
+    async avisar(pedido, tipo) {
+      await Promise.all(canales.map((c) => c.avisar(pedido, tipo).catch(() => {})));
+    },
+  };
 }

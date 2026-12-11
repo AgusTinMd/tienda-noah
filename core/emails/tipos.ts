@@ -82,9 +82,47 @@ export type PlantillasEmailPedido = Record<
  * mismo pedido: cada comprobante rechazado abre una ronda nueva de "comprobante recibido" y
  * "pago no confirmado" (ver `rondaDelEmail`). El resto va siempre en la ronda 0.
  */
+/**
+ * Avisos a Noah (la dueña), no al comprador. Van por la misma cola, con el pedido que los generó.
+ * - aviso_pedido_pagado: entró un pago (Mercado Pago o transferencia confirmada).
+ * - aviso_comprobante: un comprador subió el comprobante (uno por comprobante).
+ * - aviso_pago_revisar: un pago de Mercado Pago quedó para revisar.
+ * - aviso_stock_bajo: el pedido hizo que algún producto llegara al umbral de stock bajo.
+ */
+export type TipoAviso =
+  "aviso_pedido_pagado" | "aviso_comprobante" | "aviso_pago_revisar" | "aviso_stock_bajo";
+
+export const TIPOS_AVISO: readonly TipoAviso[] = [
+  "aviso_pedido_pagado",
+  "aviso_comprobante",
+  "aviso_pago_revisar",
+  "aviso_stock_bajo",
+];
+
+export const esAviso = (tipo: TipoEmailPedido | TipoAviso): tipo is TipoAviso =>
+  (TIPOS_AVISO as readonly string[]).includes(tipo);
+
+/** Lo que llega a las plantillas de avisos. Sin datos de pago (ni tarjeta ni comprobante). */
+export interface DatosAviso {
+  tienda: string;
+  /** "NS-0012". */
+  numero: string;
+  /** Link al pedido en el panel. */
+  linkPanel: string;
+  /** Nombre del comprador. */
+  comprador: string;
+  total: Centavos;
+  medioPago: MedioPago;
+  items: { nombre: string; formato: Formato; cantidad: number }[];
+  /** Solo en aviso_stock_bajo: los productos del pedido que quedaron en el umbral o menos. */
+  stockBajo: { nombre: string; stock: number }[];
+}
+
+export type PlantillasAvisos = Record<TipoAviso, (datos: DatosAviso) => ContenidoEmail>;
+
 export interface ClaveEmail {
   pedidoId: string;
-  tipo: TipoEmailPedido;
+  tipo: TipoEmailPedido | TipoAviso;
   ronda: number;
 }
 

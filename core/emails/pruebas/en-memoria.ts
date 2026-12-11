@@ -4,6 +4,7 @@ import type {
   EmailSaliente,
   PlantillasEmailPedido,
   ResultadoEnvio,
+  TipoAviso,
   TipoEmailPedido,
 } from "../tipos";
 
@@ -12,7 +13,7 @@ export type EstadoEmail = "pendiente" | "enviado" | "fallido" | "descartado";
 export interface RegistroEmail {
   id: string;
   pedidoId: string;
-  tipo: TipoEmailPedido;
+  tipo: TipoEmailPedido | TipoAviso;
   ronda: number;
   estado: EstadoEmail;
   intentos: number;
@@ -25,7 +26,7 @@ export interface RegistroEmail {
 export class ColaEmailsEnMemoria implements ColaEmails {
   registros: RegistroEmail[] = [];
 
-  de(pedidoId: string, tipo: TipoEmailPedido, ronda = 0) {
+  de(pedidoId: string, tipo: TipoEmailPedido | TipoAviso, ronda = 0) {
     return this.registros.find(
       (r) => r.pedidoId === pedidoId && r.tipo === tipo && r.ronda === ronda,
     );

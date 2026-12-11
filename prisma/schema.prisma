@@ -359,6 +359,11 @@ enum TipoEmailPedido {
   pago_confirmado
   pedido_cancelado
   pedido_despachado
+  /// Avisos a Noah (a ConfigTienda.emailAvisos), no al comprador.
+  aviso_pedido_pagado
+  aviso_comprobante
+  aviso_pago_revisar
+  aviso_stock_bajo
 }
 
 enum EstadoEmail {
