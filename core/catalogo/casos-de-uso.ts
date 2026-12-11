@@ -38,7 +38,42 @@ export interface FiltrosProductos {
   formato?: Formato;
   /** Oculta los agotados. Por defecto se muestran, marcados como agotados. */
   soloDisponibles?: boolean;
+  /** Precio mínimo y máximo, en centavos (incluidos). Con `formato`, cuenta el de ese formato. */
+  precioMin?: Centavos;
+  precioMax?: Centavos;
   orden?: OrdenProductos;
+}
+
+/** Minúsculas y sin tildes, para comparar textos como los escribe la gente. */
+const normalizar = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/** Todas las palabras buscadas aparecen en el nombre, la descripción o la categoría. */
+function coincideTexto(producto: Producto, texto: string): boolean {
+  const palabras = normalizar(texto).split(/\s+/).filter(Boolean);
+  if (palabras.length === 0) return true;
+  const donde = normalizar(
+    [producto.nombre, producto.descripcion, producto.categoria?.nombre ?? ""].join(" "),
+  );
+  return palabras.every((palabra) => donde.includes(palabra));
+}
+
+/** Algún formato a la venta (o el elegido) tiene precio dentro del rango. */
+function enRangoDePrecio(producto: Producto, filtros: FiltrosProductos): boolean {
+  const { precioMin, precioMax } = filtros;
+  if (precioMin === undefined && precioMax === undefined) return true;
+  const [min, max] =
+    precioMin !== undefined && precioMax !== undefined && precioMin > precioMax
+      ? [precioMax, precioMin]
+      : [precioMin ?? -Infinity, precioMax ?? Infinity];
+  const formatos: Formato[] = filtros.formato ? [filtros.formato] : ["fisico", "digital"];
+  return formatos.some((formato) => {
+    const precio = precioDe(producto, formato);
+    return precio !== null && precio >= min && precio <= max;
+  });
 }
 
 function aPublico(producto: Producto): ProductoPublico {
@@ -93,19 +128,23 @@ export async function listarCategorias(deps: DependenciasCatalogo): Promise<Cate
 
 /**
  * Productos del catálogo. El mail club no aparece acá: se muestra con `verMailClub`.
+ * Búsqueda por texto (todas las palabras, sin tildes ni mayúsculas, en nombre, descripción y
+ * categoría), filtros por categoría, formato, precio y disponibles, y orden.
  */
 export async function listarProductos(
   deps: DependenciasCatalogo,
   filtros: FiltrosProductos = {},
 ): Promise<ProductoPublico[]> {
+  // El texto se filtra acá (sin tildes ni mayúsculas), no en la base: el catálogo es chico.
   const encontrados = await deps.repositorio.buscarProductos({
     categoriaSlug: filtros.categoriaSlug,
-    texto: filtros.texto?.trim() || undefined,
     tipo: "normal",
   });
   return encontrados
     .filter((p) => esVisible(p) && !digitalSinArchivo(p))
+    .filter((p) => coincideTexto(p, filtros.texto ?? ""))
     .filter((p) => !filtros.formato || disponibilidadDe(p, filtros.formato) !== null)
+    .filter((p) => enRangoDePrecio(p, filtros))
     .map(aPublico)
     .filter((p) => !filtros.soloDisponibles || !p.agotado)
     .sort(comparadores[filtros.orden ?? "destacados"]);

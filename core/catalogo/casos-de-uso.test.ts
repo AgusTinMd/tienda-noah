@@ -88,6 +88,52 @@ describe("listarProductos", () => {
     expect(resultado.map((p) => p.slug)).toEqual(["gato"]);
   });
 
+  it("busca sin importar tildes ni mayúsculas, en nombre, descripción y categoría", async () => {
+    const lamina = categoriaDePrueba({ slug: "laminas", nombre: "Láminas" });
+    repositorio.productos = [
+      productoDePrueba({ slug: "cafe", nombre: "Print Café con gatos" }),
+      productoDePrueba({ slug: "taza", nombre: "Taza", descripcion: "Ideal para el CAFÉ" }),
+      productoDePrueba({ slug: "bosque", nombre: "Bosque", categoria: lamina }),
+      productoDePrueba({ slug: "otro", nombre: "Pin luna" }),
+    ];
+    const buscar = async (texto: string) =>
+      (await listarProductos(deps, { texto })).map((p) => p.slug).sort();
+    expect(await buscar("cafe")).toEqual(["cafe", "taza"]);
+    expect(await buscar("  Café  ")).toEqual(["cafe", "taza"]);
+    expect(await buscar("lamina")).toEqual(["bosque"]);
+    // Varias palabras: tienen que estar todas, en cualquier orden.
+    expect(await buscar("gatos print")).toEqual(["cafe"]);
+    expect(await buscar("gatos luna")).toEqual([]);
+    expect(await buscar("   ")).toEqual(["bosque", "cafe", "otro", "taza"]);
+  });
+
+  it("filtra por precio: algún formato a la venta dentro del rango (en centavos)", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "barato", formatoFisico: { precio: 1000, stock: 3 } }),
+      productoDePrueba({
+        slug: "mixto",
+        formatoFisico: { precio: 9000, stock: 3 },
+        formatoDigital: { precio: 2000, tieneArchivo: true },
+      }),
+      productoDePrueba({ slug: "caro", formatoFisico: { precio: 9000, stock: 3 } }),
+      // El digital sin archivo no se vende: su precio no cuenta.
+      productoDePrueba({
+        slug: "sin-archivo",
+        formatoFisico: { precio: 9500, stock: 3 },
+        formatoDigital: { precio: 1500, tieneArchivo: false },
+      }),
+    ];
+    const slugs = async (f: Parameters<typeof listarProductos>[1]) =>
+      (await listarProductos(deps, f)).map((p) => p.slug).sort();
+    expect(await slugs({ precioMin: 1500, precioMax: 5000 })).toEqual(["mixto"]);
+    expect(await slugs({ precioMax: 2000 })).toEqual(["barato", "mixto"]);
+    expect(await slugs({ precioMin: 9000 })).toEqual(["caro", "mixto", "sin-archivo"]);
+    // Con formato elegido, cuenta el precio de ese formato.
+    expect(await slugs({ formato: "fisico", precioMax: 2000 })).toEqual(["barato"]);
+    // Un rango invertido se da vuelta.
+    expect(await slugs({ precioMin: 5000, precioMax: 1500 })).toEqual(["mixto"]);
+  });
+
   it("filtra por formato y por disponibles", async () => {
     repositorio.productos = [
       productoDePrueba({ slug: "solo-fisico", formatoFisico: { precio: 100, stock: 2 } }),
