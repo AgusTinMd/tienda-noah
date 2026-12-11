@@ -14,11 +14,14 @@ export function MenuMovil({
   nombre,
   enlaces,
   cuenta,
+  panel,
   salir,
 }: {
   nombre: string;
   enlaces: EnlaceNav[];
   cuenta?: EnlaceCuenta;
+  /** Enlace al panel: solo para una cuenta de administración. */
+  panel?: EnlaceCuenta;
   salir?: ReactNode;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -74,6 +77,15 @@ export function MenuMovil({
         </nav>
         {cuenta ? (
           <div className="flex flex-col items-center gap-2 p-4">
+            {panel ? (
+              <Link
+                href={panel.href}
+                onClick={cerrar}
+                className="flex min-h-12 w-full items-center justify-center rounded-full bg-oscuro font-extrabold text-sobre-oscuro no-underline"
+              >
+                {panel.texto}
+              </Link>
+            ) : null}
             <Link
               href={cuenta.href}
               onClick={cerrar}
