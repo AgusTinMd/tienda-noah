@@ -1,6 +1,7 @@
 "use client";
 
 import { ConfirmarEmail } from "@/app/(tienda)/_cuenta/ConfirmarEmail";
+import { FormMisDatos } from "@/app/(tienda)/_cuenta/FormMisDatos";
 import {
   AvisoConfirmarEmail,
   FormPedirRecuperacion,
@@ -76,5 +77,74 @@ export function AvisoDePrueba() {
         )}
       />
     </div>
+  );
+}
+
+/**
+ * "Mis datos" con acciones simuladas. La contraseña actual "incorrecta" da ese error; con
+ * `google`, la cuenta no tiene contraseña (y cambiarla respondería sin_contrasenia); con ?falla,
+ * guardar el nombre responde que no es válido.
+ */
+export function MisDatosDePrueba({ google }: { google: boolean }) {
+  return (
+    <FormMisDatos
+      nombre="Camila Ruiz"
+      email="cami@ejemplo.com"
+      tieneContrasenia={!google}
+      acciones={{
+        cambiarNombre: async ({ nombre }) => (
+          await esperar(),
+          falla()
+            ? {
+                ok: false,
+                error: "nombre_invalido",
+                mensaje: "Ese nombre no se puede usar. Probá con otro.",
+              }
+            : {
+                ok: true,
+                usuario: {
+                  nombre,
+                  email: "cami@ejemplo.com",
+                  rol: "cliente",
+                  imagen: null,
+                  esAdmin: false,
+                  emailVerificado: true,
+                  tieneContrasenia: !google,
+                },
+              }
+        ),
+        cambiarContrasenia: async ({ actual }) => {
+          await esperar();
+          if (google) {
+            return {
+              ok: false,
+              error: "sin_contrasenia",
+              mensaje: "Tu cuenta entra con Google y no tiene contraseña.",
+            };
+          }
+          return actual === "incorrecta"
+            ? {
+                ok: false,
+                error: "contrasenia_incorrecta",
+                campo: "actual",
+                mensaje: "La contraseña actual no es esa. Revisala y probá de nuevo.",
+              }
+            : { ok: true };
+        },
+      }}
+    />
+  );
+}
+
+/** El aviso de "Mis pedidos" para quien todavía no confirmó el email. */
+export function AvisoPedidosDePrueba() {
+  return (
+    <AvisoConfirmarEmail
+      usuario={{ email: "cami@ejemplo.com" }}
+      titulo="¿Compraste sin cuenta?"
+      texto="Confirmá tu email para ver esos pedidos acá."
+      className=""
+      pedir={async () => (await esperar(), { ok: true })}
+    />
   );
 }
