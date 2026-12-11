@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  datosPortadaMailClub,
+  edicionDePortada,
   listarCategorias,
   listarProductos,
   verificarDisponibilidad,
@@ -202,6 +204,82 @@ describe("verMailClub", () => {
     const resultado = await verMailClub(deps);
     expect(resultado.edicion).toBeNull();
     expect(resultado.mesEntrega).toBe("2026-12");
+  });
+});
+
+describe("portada del mail club", () => {
+  it("devuelve la edición a la venta hoy con banner, textos y precios", async () => {
+    repositorio.productos = [
+      mailClub("2026-12", {
+        id: "dic",
+        nombre: "Mail club de diciembre 2026",
+        edicionMailClub: {
+          mes: "2026-12",
+          tematica: "Bosque",
+          textoBanner: "¡Unite!",
+          imagenBanner: "mail-club/abc",
+          activa: true,
+        },
+      }),
+      mailClub("2027-01"),
+    ];
+    const datos = await datosPortadaMailClub(deps);
+    expect(edicionDePortada(datos, AHORA)).toEqual({
+      id: "dic",
+      slug: "mail-club-2026-12",
+      nombre: "Mail club de diciembre 2026",
+      mes: "2026-12",
+      tematica: "Bosque",
+      textoBanner: "¡Unite!",
+      imagenBanner: "mail-club/abc",
+      precioPapel: 9000,
+      precioDigital: 4000,
+    });
+  });
+
+  it("pasado el corte cambia sola a la del mes siguiente, con los mismos datos", async () => {
+    repositorio.productos = [mailClub("2026-12"), mailClub("2027-01")];
+    const datos = await datosPortadaMailClub(deps);
+    const despuesDelCorte = new Date("2026-12-21T00:30:00-03:00");
+    expect(edicionDePortada(datos, despuesDelCorte)?.mes).toBe("2027-01");
+    expect(edicionDePortada(datos, new Date("2026-12-20T23:59:00-03:00"))?.mes).toBe("2026-12");
+  });
+
+  it("el digital sin archivo no tiene precio; sin edición vigente devuelve null", async () => {
+    repositorio.productos = [
+      mailClub("2026-12", { formatoDigital: { precio: 4000, tieneArchivo: false } }),
+    ];
+    const datos = await datosPortadaMailClub(deps);
+    expect(edicionDePortada(datos, AHORA)).toMatchObject({
+      precioPapel: 9000,
+      precioDigital: null,
+    });
+    expect(edicionDePortada(datos, new Date("2027-01-25T12:00:00-03:00"))).toBeNull();
+  });
+
+  it("no muestra ediciones sin publicar, ocultas ni sin un formato que se pueda comprar", async () => {
+    const sinPublicar = mailClub("2026-12");
+    sinPublicar.edicionMailClub!.activa = false;
+    repositorio.productos = [sinPublicar];
+    expect(edicionDePortada(await datosPortadaMailClub(deps), AHORA)).toBeNull();
+    repositorio.productos = [mailClub("2026-12", { visible: false })];
+    expect(edicionDePortada(await datosPortadaMailClub(deps), AHORA)).toBeNull();
+    repositorio.productos = [
+      mailClub("2026-12", {
+        formatoFisico: null,
+        formatoDigital: { precio: 4000, tieneArchivo: false },
+      }),
+    ];
+    expect(edicionDePortada(await datosPortadaMailClub(deps), AHORA)).toBeNull();
+  });
+
+  it("los datos para cachear traen el día de corte y solo las publicadas", async () => {
+    const sinPublicar = mailClub("2027-01");
+    sinPublicar.edicionMailClub!.activa = false;
+    repositorio.productos = [mailClub("2026-12"), sinPublicar];
+    const datos = await datosPortadaMailClub(deps);
+    expect(datos.diaCorte).toBe(20);
+    expect(datos.ediciones.map((e) => e.mes)).toEqual(["2026-12"]);
   });
 });
 

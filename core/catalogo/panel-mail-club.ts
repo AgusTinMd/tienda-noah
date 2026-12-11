@@ -2,7 +2,14 @@ import type { Centavos } from "../compartido/dinero";
 import { sumarMeses, type Mes } from "../compartido/fechas";
 import type { Reloj } from "../puertos/reloj";
 import { mesDeEntrega } from "./mail-club";
-import type { AlmacenCatalogo } from "./panel-tipos";
+import type { AlmacenCatalogo, ArchivoDigitalAdmin } from "./panel-tipos";
+import { rutaArchivoDigital } from "../descargas/reglas";
+import {
+  LIMITES_ARCHIVOS,
+  revisarArchivoSubido,
+  rutaDelProducto,
+  type ProblemaArchivoSubido,
+} from "./archivos-subidos";
 import { FOTOS, tipoDeFoto } from "./panel-reglas";
 import { BYTES_PARA_DETECTAR } from "../pagos/tipo-archivo";
 import type { ConfiguracionCatalogo } from "./puertos";
@@ -80,8 +87,10 @@ export interface EdicionGuardada {
   visible: boolean;
   precioPapel: Centavos | null;
   precioDigital: Centavos | null;
-  /** Archivos cargados del formato digital (sin archivo, el digital no se vende). */
+  /** Cuántos archivos tiene el formato digital (sin archivo, el digital no se vende). */
   archivosDigitales: number;
+  /** Los archivos del formato digital, por nombre. */
+  archivos: ArchivoDigitalAdmin[];
   /** Unidades en pedidos pagados (pagado, despachado o entregado). */
   vendidas: number;
   /** Pedidos de cualquier estado con esta edición. */
@@ -137,6 +146,12 @@ export interface RepositorioPanelMailClub {
     },
   ): Promise<EdicionGuardada>;
   actualizar(id: string, cambios: CambiosGuardados): Promise<EdicionGuardada>;
+  /** Suma un archivo al formato digital de la edición (que tiene que existir). */
+  agregarArchivo(
+    id: string,
+    archivo: { nombre: string; ruta: string; tamanioBytes: number },
+  ): Promise<void>;
+  quitarArchivo(archivoId: string): Promise<void>;
   registrarCambio(cambio: { detalle: string; admin: AdminMailClub; en: Date }): Promise<void>;
 }
 
@@ -162,11 +177,16 @@ export type ErrorEdicion =
   | "precio_invalido"
   | "sin_formatos"
   | "tiene_pedidos"
-  | "banner_invalido";
+  | "banner_invalido"
+  | "sin_formato_digital"
+  | "nombre_invalido"
+  | "ruta_invalida"
+  | ProblemaArchivoSubido
+  | "archivo_en_pedidos";
 
 /** El campo del formulario que hay que marcar. */
 export type CampoEdicion =
-  "mes" | "tematica" | "textoBanner" | "precioPapel" | "precioDigital" | "banner";
+  "mes" | "tematica" | "textoBanner" | "precioPapel" | "precioDigital" | "banner" | "archivo";
 
 export type FalloEdicion = { ok: false; error: ErrorEdicion; campo?: CampoEdicion };
 export type ResultadoEdicion = { ok: true; edicion: EdicionPanel } | FalloEdicion;
@@ -401,8 +421,104 @@ export async function editarEdicion(
 
   const e = await deps.repositorio.actualizar(id, { ...despues, ...extra });
   if (nuevoBanner !== null) await borrarBanner(deps, antes.imagenBanner);
+  // Sin el formato digital, sus archivos se borraron de la base: se borran también del bucket.
+  if (antes.precioDigital !== null && despues.precioDigital === null) {
+    for (const a of antes.archivos) await deps.almacen.borrar("privado", a.ruta).catch(() => {});
+  }
   await registrar(deps, admin, `${nombreDelMes(antes.mes)}: ${partes.join(", ")}`);
   return { ok: true, edicion: await vista(deps, e) };
+}
+
+// ───────────────────────────── Archivo digital ─────────────────────────────
+
+export type ResultadoPreparacionArchivo =
+  | {
+      ok: true;
+      ruta: string;
+      urlSubida: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | FalloEdicion;
+
+/** La edición, si existe y no cerró. */
+async function editable(
+  deps: DependenciasPanelMailClub,
+  id: string,
+): Promise<EdicionGuardada | FalloEdicion> {
+  const e = await deps.repositorio.obtener(id);
+  if (!e) return fallo("no_existe");
+  if (await mesCerrado(deps, e.mes)) return fallo("edicion_cerrada");
+  return e;
+}
+
+const esFallo = (r: EdicionGuardada | FalloEdicion): r is FalloEdicion => "ok" in r;
+
+/**
+ * Paso 1 del archivo digital: URL firmada para subirlo al bucket privado (PNG, JPG, WebP, PDF o
+ * ZIP de hasta 50 MB, como los de los productos). La edición tiene que tener precio digital.
+ */
+export async function prepararArchivoEdicion(
+  deps: DependenciasPanelMailClub,
+  id: string,
+  nombre: string,
+): Promise<ResultadoPreparacionArchivo> {
+  const e = await editable(deps, id);
+  if (esFallo(e)) return e;
+  if (e.precioDigital === null) return fallo("sin_formato_digital", "precioDigital");
+  if (!nombre.trim() || nombre.length > 200) return fallo("nombre_invalido", "archivo");
+  const ruta = rutaArchivoDigital(id, deps.aleatorio(), nombre);
+  return {
+    ok: true,
+    ruta,
+    urlSubida: await deps.almacen.urlDeSubida("privado", ruta),
+    limites: LIMITES_ARCHIVOS,
+  };
+}
+
+/**
+ * Paso 3: valida el archivo subido (tipo por el contenido y tamaño) y lo suma a la edición. Con al
+ * menos un archivo, el digital se puede vender. Confirmar dos veces la misma ruta no lo duplica.
+ */
+export async function confirmarArchivoEdicion(
+  deps: DependenciasPanelMailClub,
+  id: string,
+  ruta: string,
+  nombre: string,
+  admin: AdminMailClub,
+): Promise<ResultadoEdicion> {
+  const e = await editable(deps, id);
+  if (esFallo(e)) return e;
+  if (!rutaDelProducto(id, ruta)) return fallo("ruta_invalida", "archivo");
+  if (e.precioDigital === null) return fallo("sin_formato_digital", "precioDigital");
+  if (e.archivos.some((a) => a.ruta === ruta)) return { ok: true, edicion: await vista(deps, e) };
+
+  const archivo = await revisarArchivoSubido(deps.almacen, ruta, nombre);
+  if (!archivo.ok) return fallo(archivo.error, "archivo");
+  await deps.repositorio.agregarArchivo(id, {
+    nombre: nombre.trim(),
+    ruta,
+    tamanioBytes: archivo.tamanioBytes,
+  });
+  await registrar(deps, admin, `${nombreDelMes(e.mes)}: archivo ${nombre.trim()}`);
+  return verEdicion(deps, id);
+}
+
+/** Quita un archivo que todavía no está en ningún pedido, y lo borra del bucket. */
+export async function quitarArchivoEdicion(
+  deps: DependenciasPanelMailClub,
+  id: string,
+  archivoId: string,
+  admin: AdminMailClub,
+): Promise<ResultadoEdicion> {
+  const e = await editable(deps, id);
+  if (esFallo(e)) return e;
+  const archivo = e.archivos.find((a) => a.id === archivoId);
+  if (!archivo) return fallo("no_existe");
+  if (archivo.enPedidos > 0) return fallo("archivo_en_pedidos", "archivo");
+  await deps.repositorio.quitarArchivo(archivoId);
+  await deps.almacen.borrar("privado", archivo.ruta).catch(() => {});
+  await registrar(deps, admin, `${nombreDelMes(e.mes)}: quitó el archivo ${archivo.nombre}`);
+  return verEdicion(deps, id);
 }
 
 /**
