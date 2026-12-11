@@ -2,6 +2,8 @@
 
 import { ConfirmarEmail } from "@/app/(tienda)/_cuenta/ConfirmarEmail";
 import { FormMisDatos } from "@/app/(tienda)/_cuenta/FormMisDatos";
+import { ResenasDePedido } from "@/app/(tienda)/_resenas/ResenasDePedido";
+import type { ProductoParaResenar } from "@/componentes/resenas";
 import {
   AvisoConfirmarEmail,
   FormPedirRecuperacion,
@@ -145,6 +147,33 @@ export function AvisoPedidosDePrueba() {
       texto="Confirmá tu email para ver esos pedidos acá."
       className=""
       pedir={async () => (await esperar(), { ok: true })}
+    />
+  );
+}
+
+/** "Dejar una reseña" de un pedido, con la acción simulada. ?falla: el texto no es válido. */
+export function ResenasDePrueba({
+  pedidoToken,
+  productos,
+}: {
+  pedidoToken: string;
+  productos: ProductoParaResenar[];
+}) {
+  return (
+    <ResenasDePedido
+      pedidoToken={pedidoToken}
+      productos={productos}
+      dejar={async () => (
+        await esperar(),
+        falla()
+          ? {
+              ok: false,
+              error: "datos_invalidos",
+              campo: "texto",
+              mensaje: "Revisá el texto: tiene que tener entre 10 y 1000 caracteres.",
+            }
+          : { ok: true }
+      )}
     />
   );
 }

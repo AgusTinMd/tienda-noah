@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { pedirVerificacionEmail } from "@/app/acciones/cuenta";
 import { misDescargas, misPedidos } from "@/app/acciones/mi-cuenta";
 import { BotonSalir } from "../_cuenta/BotonSalir";
+import { dejarResena } from "@/app/acciones/resenas";
 import { MarcoCuenta, MisDescargas, MisPedidos } from "../_cuenta/MiCuenta";
+import { ResenasDePedido } from "../_resenas/ResenasDePedido";
 import { AvisoConfirmarEmail } from "../_cuenta/Recuperar";
 import { leerSesion } from "../datos";
 import { hrefIngresar } from "../navegacion";
@@ -38,7 +40,17 @@ async function Contenido() {
   return (
     <MarcoCuenta nombre={usuario.nombre} activa="pedidos" salir={<BotonSalir />}>
       {r?.ok ? (
-        <MisPedidos pedidos={pedidos} aviso={aviso} />
+        <MisPedidos
+          pedidos={pedidos}
+          aviso={aviso}
+          resenas={(p) => (
+            <ResenasDePedido
+              pedidoToken={p.token}
+              productos={p.productosParaResenar}
+              dejar={dejarResena}
+            />
+          )}
+        />
       ) : (
         <p
           role="alert"
