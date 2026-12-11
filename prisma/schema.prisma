@@ -407,12 +407,12 @@ model Resena {
   id            String       @id @default(cuid())
   productoId    String
   usuarioId     String
-  /// El pedido que habilitó la reseña.
+  /// El pedido desde el que se dejó.
   pedidoId      String
   puntaje       Int
   texto         String       @default("")
-  /// El nombre que se muestra en la tienda.
-  nombre        String       @default("")
+  /// Primer nombre de la cuenta, congelado al dejarla (lo que se muestra en la tienda).
+  autor         String       @default("")
   estado        EstadoResena @default(pendiente)
   creadoEn      DateTime     @default(now())
   /// Moderación (panel): motivo si se rechazó, cuándo y quién (email del admin).
