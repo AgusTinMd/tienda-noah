@@ -36,6 +36,7 @@ export function enviadorResend(config: ConfigResend): EnviadorEmails {
             html: email.html,
             text: email.texto,
             ...(config.responderA ? { reply_to: config.responderA } : {}),
+            ...(email.cabeceras ? { headers: email.cabeceras } : {}),
           }),
           signal: AbortSignal.timeout(config.timeoutMs ?? 10_000),
         });

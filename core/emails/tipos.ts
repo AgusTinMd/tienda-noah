@@ -22,6 +22,8 @@ export interface EmailSaliente {
   texto: string;
   /** Si se manda dos veces con la misma clave, el proveedor lo entrega una sola vez. */
   claveIdempotencia?: string;
+  /** Cabeceras extra del email (p. ej. List-Unsubscribe para la baja del newsletter). */
+  cabeceras?: Record<string, string>;
 }
 
 export type ResultadoEnvio =

@@ -15,6 +15,7 @@
  */
 import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
+import type { OrigenSuscripcion } from "@/core/newsletter/suscripciones";
 import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
 import type { Configuracion } from "@/core/configuracion/tipos";
 import type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
@@ -829,3 +830,51 @@ export type ResultadoBannerMailClub =
       limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
     }
   | FalloEdicionPanel;
+
+// ─────────────────────────────── Newsletter (app/acciones/newsletter.ts) ───────────────────────────────
+//
+// Alta con doble confirmación y baja con un clic. Nada pide sesión.
+//   suscribirNewsletter(datos | FormData): Promise<ResultadoSuscribirNewsletter>
+//     (sirve directo como `action` de un <form> con campos email, nombre (opcional) y origen
+//     (hidden: "portada", "checkout", "cuenta" o "mail_club"; por defecto "portada"). Responde
+//     ok exista o no el email: mostrar "Te mandamos un email para confirmar". El link dura
+//     48 horas y lleva a /newsletter/confirmar/<token>. Límite: 3 por hora por email y 10 por IP)
+//   revisarLinkNewsletter(token): Promise<ResultadoLinkNewsletter>
+//     (la página /newsletter/confirmar/[token] lo llama al abrirse: dice si el link sirve SIN
+//     gastarlo, para mostrar el botón "Confirmar" o el aviso de link vencido)
+//   confirmarNewsletter(token): Promise<ResultadoLinkNewsletter>
+//     (desde el botón "Confirmar": confirma el alta, una sola vez)
+//   verBajaNewsletter(token): Promise<ResultadoVerBajaNewsletter>
+//     (la página /newsletter/baja/[token] lo llama al abrirse: email enmascarado ("a**@gmail.com")
+//     y estado, para mostrar "¿Darte de baja?" o "Ya estás dado de baja". No da de baja)
+//   darDeBajaNewsletter(token): Promise<ResultadoBajaNewsletter>
+//     (desde el botón de la página de baja. Repetirla no falla)
+// Cada email del newsletter lleva el link a /newsletter/baja/<token> en el pie y las cabeceras
+// List-Unsubscribe y List-Unsubscribe-Post: Gmail y Yahoo muestran "Desuscribirse" y dan de baja
+// con un POST a /api/newsletter/baja?token=<token>, sin pasar por la página.
+// Se guarda el consentimiento: origen y fecha del alta.
+
+export type { OrigenSuscripcion } from "@/core/newsletter/suscripciones";
+
+export interface DatosSuscripcionNewsletter {
+  email: string;
+  nombre?: string | null;
+  /** Por defecto "portada". */
+  origen?: OrigenSuscripcion;
+}
+
+export type ResultadoSuscribirNewsletter =
+  { ok: true } | Fallo<"email_invalido" | "origen_invalido" | "demasiados_intentos">;
+
+export type ResultadoLinkNewsletter = { ok: true } | Fallo<"token_invalido">;
+
+export type ResultadoVerBajaNewsletter =
+  | {
+      ok: true;
+      /** Enmascarado, p. ej. "a**@gmail.com". */
+      email: string;
+      estado: "pendiente" | "confirmado" | "baja";
+    }
+  | Fallo<"token_invalido">;
+
+export type ResultadoBajaNewsletter = { ok: true } | Fallo<"token_invalido">;

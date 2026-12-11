@@ -48,6 +48,10 @@ export const MENSAJES = {
   ya_verificado: "Tu email ya está confirmado.",
   sin_sesion: "Ingresá a tu cuenta para pedir el link.",
   no_se_pudo_enviar: "No pudimos mandar el email. Probá de nuevo en un rato.",
+  // Newsletter
+  origen_invalido: "No pudimos anotarte. Recargá la página y probá de nuevo.",
+  token_newsletter_invalido: "Este link ya no sirve: venció o ya se usó. Anotate de nuevo.",
+  token_baja_invalido: "No encontramos esa suscripción. Revisá el link del email.",
 } as const;
 
 export type ClaveMensaje = keyof typeof MENSAJES;
