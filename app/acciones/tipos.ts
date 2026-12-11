@@ -326,6 +326,19 @@ export type ResultadoConfirmarComprobante =
 // a esa misma cuenta.
 //
 // Las pantallas de ingreso y registro van en /ingresar (Auth.js manda ahí).
+//
+// Recuperar la contraseña y confirmar el email (links por email de un solo uso):
+//   pedirRecuperacionContrasenia({ email }): Promise<ResultadoPedirLink>
+//     (responde ok exista o no la cuenta: mostrar "Si hay una cuenta con ese email, te mandamos
+//     un link". El link dura 1 hora y lleva a /recuperar/<token>)
+//   restablecerContrasenia({ token, contrasenia }): Promise<ResultadoRestablecer>
+//     (la página /recuperar/[token] pide la contraseña nueva; si sale bien, ya queda con la
+//     sesión iniciada y el email confirmado. Un link pedido después anula el anterior)
+//   pedirVerificacionEmail(): Promise<ResultadoPedirLink>
+//     (para la cuenta de la sesión; el link dura 24 horas y lleva a /verificar-email/<token>)
+//   confirmarEmail(token): Promise<ResultadoConfirmarEmail>
+//     (la página /verificar-email/[token] lo llama al abrir; no inicia sesión)
+// Los pedidos de link tienen límite: 3 por hora por email y 10 por IP.
 
 export type Rol = "cliente" | "admin" | "desarrollador";
 
@@ -346,6 +359,25 @@ export type ResultadoCuenta =
   | (Fallo<"datos_invalidos"> & { campo: CampoCuenta })
   /** No dice si el email existe: mismo error para email inexistente o contraseña mala. */
   | Fallo<"credenciales_invalidas" | "demasiados_intentos" | "no_se_pudo_registrar">;
+
+export type ResultadoPedirLink =
+  | { ok: true }
+  | Fallo<
+      | "email_invalido"
+      | "demasiados_intentos"
+      /** Pedir verificación sin sesión. */
+      | "sin_sesion"
+      | "ya_verificado"
+      /** El email de verificación no salió (el de recuperación no lo dice nunca). */
+      | "no_se_pudo_enviar"
+    >;
+
+export type ResultadoRestablecer =
+  | { ok: true; usuario: UsuarioActual }
+  /** token_invalido: venció, ya se usó o no existe. */
+  | Fallo<"token_invalido" | "contrasenia_invalida">;
+
+export type ResultadoConfirmarEmail = { ok: true } | Fallo<"token_invalido">;
 
 /** Reglas de la contraseña, para validar en el formulario antes de mandar. */
 export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
