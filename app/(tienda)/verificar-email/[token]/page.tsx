@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { confirmarEmail } from "@/app/acciones/cuenta";
-import { Boton } from "@/componentes/Boton";
-import { LinkVencido } from "../../_cuenta/Recuperar";
-import { hrefCuenta } from "../../navegacion";
+import { confirmarEmail, revisarLinkConfirmarEmail } from "@/app/acciones/cuenta";
+import { ConfirmacionVencida, ConfirmarEmail } from "../../_cuenta/ConfirmarEmail";
 
 export const metadata: Metadata = {
   title: "Confirmar el email",
@@ -12,43 +10,24 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-async function Resultado({ params }: Pick<PageProps<"/verificar-email/[token]">, "params">) {
+/**
+ * Al abrir solo se revisa el link, sin gastarlo: lo gasta el botón "Confirmar mi email". Así un
+ * escáner de links del correo que abra la página primero no lo invalida.
+ */
+async function Contenido({ params }: Pick<PageProps<"/verificar-email/[token]">, "params">) {
   const { token } = await params;
   await connection();
-  const r = await confirmarEmail(token);
-  if (!r.ok) {
-    return (
-      <>
-        <h1 className="text-[1.75rem] md:text-4xl">No pudimos confirmar tu email</h1>
-        <div className="mt-4">
-          <LinkVencido pedirOtro={false} />
-        </div>
-        <p className="mt-3 leading-relaxed">
-          Entrá a tu cuenta y pedí otro con “Mandarme el link”.
-        </p>
-        <Boton href={hrefCuenta} className="mt-4">
-          Ir a mi cuenta
-        </Boton>
-      </>
-    );
-  }
-  return (
-    <>
-      <h1 className="text-[1.75rem] md:text-4xl">Email confirmado</h1>
-      <p role="status" className="mt-2 mb-5 leading-relaxed">
-        Listo, ya sabemos que ese email es tuyo. Gracias.
-      </p>
-      <Boton href={hrefCuenta}>Ir a mi cuenta</Boton>
-    </>
-  );
+  const r = await revisarLinkConfirmarEmail(token);
+  if (!r.ok) return <ConfirmacionVencida />;
+  return <ConfirmarEmail token={token} confirmar={confirmarEmail} />;
 }
 
 export default function VerificarEmail({ params }: PageProps<"/verificar-email/[token]">) {
   return (
     <div className="mx-auto max-w-lg px-4 py-10 md:py-16">
       <section className="rounded-grande bg-fondo p-6 contorno md:p-8">
-        <Suspense fallback={<p aria-busy="true">Confirmando tu email…</p>}>
-          <Resultado params={params} />
+        <Suspense fallback={<p aria-busy="true">Revisando el link…</p>}>
+          <Contenido params={params} />
         </Suspense>
       </section>
     </div>

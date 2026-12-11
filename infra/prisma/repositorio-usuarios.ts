@@ -12,6 +12,7 @@ type FilaUsuario = {
   passwordHash: string | null;
   emailVerified: Date | null;
   image: string | null;
+  versionSesion: number;
 };
 
 const aUsuario = (u: FilaUsuario): Usuario => ({
@@ -22,6 +23,7 @@ const aUsuario = (u: FilaUsuario): Usuario => ({
   passwordHash: u.passwordHash,
   emailVerificado: u.emailVerified,
   imagen: u.image,
+  versionSesion: u.versionSesion,
 });
 
 const aFila = (c: CambiosUsuario) => ({
@@ -30,6 +32,7 @@ const aFila = (c: CambiosUsuario) => ({
   ...(c.passwordHash !== undefined && { passwordHash: c.passwordHash }),
   ...(c.emailVerificado !== undefined && { emailVerified: c.emailVerificado }),
   ...(c.imagen !== undefined && { image: c.imagen }),
+  ...(c.versionSesion !== undefined && { versionSesion: c.versionSesion }),
 });
 
 /** Usuarios (tabla usuarios) y cuentas de Google vinculadas (tabla cuentas_oauth). */

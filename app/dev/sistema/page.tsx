@@ -6,6 +6,8 @@ import { BannerMailClub } from "@/componentes/BannerMailClub";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoSelector } from "@/componentes/Campo";
 import { Encabezado, type EnlaceNav } from "@/componentes/Encabezado";
+import { FiltrosCatalogo } from "@/componentes/FiltrosCatalogo";
+import { leerFiltros } from "@/componentes/filtros-catalogo";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import { IconoDescargar } from "@/componentes/iconos";
@@ -305,12 +307,38 @@ export default function SistemaDeDiseno() {
           </ul>
         </Seccion>
 
+        <Seccion titulo="Filtros de la tienda">
+          <div className="max-w-xs">
+            <FiltrosCatalogo
+              categorias={[
+                { slug: "stickers", nombre: "Stickers" },
+                { slug: "prints", nombre: "Prints" },
+              ]}
+              filtros={leerFiltros({ precioMin: "1000", formato: "fisico" })}
+              accion="/dev/sistema"
+            />
+          </div>
+        </Seccion>
+
         <Seccion titulo="Banner del mail club">
           <div className="grid items-start gap-8 lg:grid-cols-2">
             <BannerMailClub
               edicion={{
                 nombre: "Carta de diciembre",
                 edicionMailClub: { textoBanner: "Una carta por mes con stickers y un print." },
+              }}
+              mesEntrega="2026-12"
+              diaCorte={20}
+              href="/mail-club"
+            />
+            <BannerMailClub
+              edicion={{
+                nombre: "Carta de diciembre",
+                edicionMailClub: {
+                  textoBanner: "Una carta por mes con stickers y un print.",
+                  tematica: "Gatos navideños",
+                  urlBanner: ilustraciones.retrato.src,
+                },
               }}
               mesEntrega="2026-12"
               diaCorte={20}

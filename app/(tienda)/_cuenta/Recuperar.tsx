@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { ResultadoPedirLink, ResultadoRestablecer, UsuarioActual } from "@/app/acciones/tipos";
 import { REGLAS_CONTRASENIA } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
@@ -177,9 +177,16 @@ export function LinkVencido({ pedirOtro = true }: { pedirOtro?: boolean }) {
 export function AvisoConfirmarEmail({
   usuario,
   pedir,
+  titulo = "Confirmá tu email",
+  texto,
+  className = "md:col-span-2",
 }: {
   usuario: Pick<UsuarioActual, "email">;
   pedir: () => Promise<ResultadoPedirLink>;
+  titulo?: string;
+  /** Reemplaza la explicación de por qué confirmarlo. */
+  texto?: ReactNode;
+  className?: string;
 }) {
   const [enviando, iniciar] = useTransition();
   const [enviado, setEnviado] = useState(false);
@@ -198,10 +205,10 @@ export function AvisoConfirmarEmail({
   return (
     <section
       aria-labelledby="titulo-confirmar-email"
-      className="rounded-grande bg-acento-claro p-6 contorno md:col-span-2"
+      className={`rounded-grande bg-acento-claro p-6 contorno ${className}`}
     >
       <h2 id="titulo-confirmar-email" className="text-2xl">
-        Confirmá tu email
+        {titulo}
       </h2>
       {enviado ? (
         <p role="status" className="mt-2 leading-relaxed">
@@ -211,8 +218,12 @@ export function AvisoConfirmarEmail({
       ) : (
         <>
           <p className="mt-2 mb-4 leading-relaxed">
-            Así sabemos que <strong className="break-all">{usuario.email}</strong> es tuyo y podés
-            recuperar la cuenta si te olvidás la contraseña.
+            {texto ?? (
+              <>
+                Así sabemos que <strong className="break-all">{usuario.email}</strong> es tuyo y
+                podés recuperar la cuenta si te olvidás la contraseña.
+              </>
+            )}
           </p>
           <Boton variante="oscuro" onClick={mandar} disabled={enviando}>
             {enviando ? "Mandando…" : "Mandarme el link"}

@@ -178,3 +178,8 @@ export const IconoArrastrar = ({ tamano = 22 }: PropsIcono) => (
     <circle cx="15" cy="18" r="1.2" />
   </Icono>
 );
+export const IconoEstrella = ({ tamano }: { tamano?: number }) => (
+  <Icono tamano={tamano}>
+    <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" />
+  </Icono>
+);

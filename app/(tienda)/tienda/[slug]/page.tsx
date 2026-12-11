@@ -6,6 +6,9 @@ import { formatearPrecio } from "@/componentes/formato";
 import { avisoStock, opcionesDeFormato } from "@/componentes/formato-producto";
 import { GaleriaProducto } from "@/componentes/GaleriaProducto";
 import { Insignia } from "@/componentes/Insignia";
+import { ResenasProducto, ResumenEnFicha } from "@/componentes/ResenasProducto";
+import { cliente } from "@/cliente";
+import { resenasDelProducto } from "@/app/acciones/resenas";
 import { urlTienda } from "@/componentes/filtros-catalogo";
 import { AgregarAlCarrito } from "../../_compra/AgregarAlCarrito";
 import { leerCatalogo, presentacionDe } from "../../datos";
@@ -30,6 +33,9 @@ async function Ficha({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) {
   if (producto.tipo === "mail_club") redirect("/mail-club");
 
   const opciones = opcionesDeFormato(producto);
+  const resenas = cliente.modulos.resenas
+    ? await resenasDelProducto(producto.id).catch(() => null)
+    : null;
   const aviso = avisoStock(producto);
   const variosPrecios =
     producto.formatoFisico &&
@@ -37,67 +43,73 @@ async function Ficha({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) {
     producto.formatoFisico.precio !== producto.formatoDigital.precio;
 
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-14">
-      <div className="relative pt-12 md:pt-14">
-        <GaleriaProducto
-          fotos={producto.imagenes}
-          presentacion={presentacionDe(producto)}
-          agotado={producto.agotado}
-        />
-        {producto.agotado ? (
-          <Insignia tono="agotado" className="absolute top-16 left-4 md:top-18">
-            Agotado
-          </Insignia>
-        ) : null}
-      </div>
-      <div className="px-1 md:pt-14">
-        <nav aria-label="Ruta" className="text-sm font-extrabold text-texto-suave">
-          <ol className="flex flex-wrap gap-1.5">
-            <li>
-              <Link href="/tienda" className="text-texto-suave">
-                Tienda
-              </Link>
-            </li>
-            {producto.categoria ? (
-              <li className="before:mr-1.5 before:content-['/']">
-                <Link
-                  href={urlTienda({ categoria: producto.categoria.slug })}
-                  className="text-texto-suave"
-                >
-                  {producto.categoria.nombre}
+    <>
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-14">
+        <div className="relative pt-12 md:pt-14">
+          <GaleriaProducto
+            fotos={producto.imagenes}
+            presentacion={presentacionDe(producto)}
+            agotado={producto.agotado}
+          />
+          {producto.agotado ? (
+            <Insignia tono="agotado" className="absolute top-16 left-4 md:top-18">
+              Agotado
+            </Insignia>
+          ) : null}
+        </div>
+        <div className="px-1 md:pt-14">
+          <nav aria-label="Ruta" className="text-sm font-extrabold text-texto-suave">
+            <ol className="flex flex-wrap gap-1.5">
+              <li>
+                <Link href="/tienda" className="text-texto-suave">
+                  Tienda
                 </Link>
               </li>
-            ) : null}
-          </ol>
-        </nav>
-        <h1 className="mt-2 text-[1.9rem] md:text-5xl">{producto.nombre}</h1>
-        {producto.precioDesde !== null ? (
-          <p className="mt-2 text-xl font-extrabold md:text-2xl">
-            {variosPrecios ? <span className="font-semibold text-texto-suave">Desde </span> : null}
-            {formatearPrecio(producto.precioDesde)}
-          </p>
-        ) : null}
-        {producto.descripcion ? (
-          <div className="mt-4 max-w-[520px] space-y-3 leading-relaxed md:text-lg">
-            {producto.descripcion
-              .split(/\n{2,}/)
-              .filter(Boolean)
-              .map((parrafo, indice) => (
-                <p key={indice}>{parrafo}</p>
-              ))}
+              {producto.categoria ? (
+                <li className="before:mr-1.5 before:content-['/']">
+                  <Link
+                    href={urlTienda({ categoria: producto.categoria.slug })}
+                    className="text-texto-suave"
+                  >
+                    {producto.categoria.nombre}
+                  </Link>
+                </li>
+              ) : null}
+            </ol>
+          </nav>
+          <h1 className="mt-2 text-[1.9rem] md:text-5xl">{producto.nombre}</h1>
+          {producto.precioDesde !== null ? (
+            <p className="mt-2 text-xl font-extrabold md:text-2xl">
+              {variosPrecios ? (
+                <span className="font-semibold text-texto-suave">Desde </span>
+              ) : null}
+              {formatearPrecio(producto.precioDesde)}
+            </p>
+          ) : null}
+          {resenas ? <ResumenEnFicha resumen={resenas.resumen} /> : null}
+          {producto.descripcion ? (
+            <div className="mt-4 max-w-[520px] space-y-3 leading-relaxed md:text-lg">
+              {producto.descripcion
+                .split(/\n{2,}/)
+                .filter(Boolean)
+                .map((parrafo, indice) => (
+                  <p key={indice}>{parrafo}</p>
+                ))}
+            </div>
+          ) : null}
+          <div className="mt-5">
+            <AgregarAlCarrito productoId={producto.id} opciones={opciones} />
           </div>
-        ) : null}
-        <div className="mt-5">
-          <AgregarAlCarrito productoId={producto.id} opciones={opciones} />
+          {aviso ? <p className="mt-3 max-w-[520px] text-sm text-texto-suave">{aviso}</p> : null}
+          {producto.formatoFisico ? (
+            <p className="mt-2 max-w-[520px] text-sm text-texto-suave">
+              El envío se calcula según tu provincia.
+            </p>
+          ) : null}
         </div>
-        {aviso ? <p className="mt-3 max-w-[520px] text-sm text-texto-suave">{aviso}</p> : null}
-        {producto.formatoFisico ? (
-          <p className="mt-2 max-w-[520px] text-sm text-texto-suave">
-            El envío se calcula según tu provincia.
-          </p>
-        ) : null}
       </div>
-    </div>
+      {resenas ? <ResenasProducto resumen={resenas.resumen} resenas={resenas.resenas} /> : null}
+    </>
   );
 }
 

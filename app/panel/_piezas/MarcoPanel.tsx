@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   IconoAjustes,
   IconoCarpeta,
+  IconoEstrella,
   IconoInicio,
   IconoMapa,
   IconoMas,
@@ -26,6 +27,7 @@ const iconos: Record<ClaveSeccion, (p: { tamano?: number }) => ReactNode> = {
   categorias: IconoCarpeta,
   "mail-club": IconoSobre,
   zonas: IconoMapa,
+  resenas: IconoEstrella,
   configuracion: IconoAjustes,
   mas: IconoMas,
 };

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Boton } from "@/componentes/Boton";
 import { pedirVerificacionEmail } from "@/app/acciones/cuenta";
+import { misDescargas, misPedidos } from "@/app/acciones/mi-cuenta";
 import { BotonSalir } from "../_cuenta/BotonSalir";
+import { dejarResena } from "@/app/acciones/resenas";
+import { MarcoCuenta, MisDescargas, MisPedidos } from "../_cuenta/MiCuenta";
+import { ResenasDePedido } from "../_resenas/ResenasDePedido";
 import { AvisoConfirmarEmail } from "../_cuenta/Recuperar";
 import { leerSesion } from "../datos";
 import { hrefIngresar } from "../navegacion";
@@ -13,57 +16,67 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] || nombre;
-
 async function Contenido() {
   const usuario = await leerSesion();
   if (!usuario) redirect(hrefIngresar);
+  const [r, d] = await Promise.all([
+    misPedidos().catch(() => null),
+    misDescargas().catch(() => null),
+  ]);
+  if (r && !r.ok && r.error === "sin_sesion") redirect(hrefIngresar);
+  const pedidos = r?.ok ? r.pedidos : [];
+
+  // Los pedidos hechos sin cuenta se suman recién con el email confirmado.
+  const aviso = !usuario.emailVerificado ? (
+    <AvisoConfirmarEmail
+      usuario={usuario}
+      pedir={pedirVerificacionEmail}
+      titulo="¿Compraste sin cuenta?"
+      texto="Confirmá tu email para ver esos pedidos acá."
+      className=""
+    />
+  ) : null;
 
   return (
-    <>
-      <h1 className="text-[1.75rem] md:text-5xl">Hola, {primerNombre(usuario.nombre)}</h1>
-      <div className="mt-8 grid gap-6 md:grid-cols-[1fr_16rem]">
-        <section aria-labelledby="titulo-datos" className="rounded-grande bg-fondo p-6 contorno">
-          <h2 id="titulo-datos" className="text-2xl">
-            Mis datos
-          </h2>
-          <dl className="mt-4 grid gap-3">
-            <div>
-              <dt className="text-sm font-extrabold">Nombre</dt>
-              <dd className="break-words">{usuario.nombre}</dd>
-            </div>
-            <div>
-              <dt className="text-sm font-extrabold">Email</dt>
-              <dd className="break-words">{usuario.email}</dd>
-            </div>
-          </dl>
-        </section>
-        <div className="flex flex-col gap-3">
-          <BotonSalir />
-        </div>
-        {!usuario.emailVerificado ? (
-          <AvisoConfirmarEmail usuario={usuario} pedir={pedirVerificacionEmail} />
-        ) : null}
-        <section
-          aria-labelledby="titulo-pedidos"
-          className="rounded-grande bg-banda p-6 contorno md:col-span-2"
+    <MarcoCuenta nombre={usuario.nombre} activa="pedidos" salir={<BotonSalir />}>
+      {r?.ok ? (
+        <MisPedidos
+          pedidos={pedidos}
+          aviso={aviso}
+          resenas={(p) => (
+            <ResenasDePedido
+              pedidoToken={p.token}
+              productos={p.productosParaResenar}
+              dejar={dejarResena}
+            />
+          )}
+        />
+      ) : (
+        <p
+          role="alert"
+          className="rounded-tarjeta bg-error-claro p-5 font-bold text-error contorno"
         >
-          <h2 id="titulo-pedidos" className="text-2xl">
-            Mis pedidos
-          </h2>
-          <p className="mt-2 mb-4">Por ahora, cada pedido se sigue con su link.</p>
-          <Boton href="/pedido" variante="contorno">
-            Seguir un pedido
-          </Boton>
-        </section>
-      </div>
-    </>
+          No pudimos cargar tus pedidos. Probá de nuevo en un rato.
+        </p>
+      )}
+      {d?.ok ? (
+        <MisDescargas descargas={d.descargas} />
+      ) : (
+        <p
+          role="alert"
+          className="rounded-tarjeta bg-error-claro p-5 font-bold text-error contorno"
+        >
+          No pudimos cargar tus descargas. Probá de nuevo en un rato; también están en la página de
+          cada pedido.
+        </p>
+      )}
+    </MarcoCuenta>
   );
 }
 
 export default function MiCuenta() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 md:px-8 md:py-16">
+    <div className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-12">
       <Suspense fallback={<div aria-busy="true" className="min-h-80" />}>
         <Contenido />
       </Suspense>

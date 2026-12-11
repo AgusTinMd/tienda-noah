@@ -31,6 +31,8 @@ model User {
   /// Hash de la contraseña; vacío si solo entra con Google.
   passwordHash         String?
   rol                  Rol                   @default(cliente)
+  /// Versión de las sesiones: va en la cookie. Subirla cierra las sesiones abiertas.
+  versionSesion        Int                   @default(0)
   creadoEn             DateTime              @default(now())
   actualizadoEn        DateTime              @updatedAt
   accounts             Account[]
@@ -404,20 +406,29 @@ enum EstadoResena {
 }
 
 model Resena {
-  id         String       @id @default(cuid())
-  productoId String
-  usuarioId  String
-  pedidoId   String
-  puntaje    Int
-  texto      String       @default("")
-  estado     EstadoResena @default(pendiente)
-  creadoEn   DateTime     @default(now())
-  producto   Producto     @relation(fields: [productoId], references: [id], onDelete: Cascade)
-  usuario    User         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  pedido     Pedido       @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  id            String       @id @default(cuid())
+  productoId    String
+  usuarioId     String
+  /// El pedido desde el que se dejó.
+  pedidoId      String
+  puntaje       Int
+  texto         String       @default("")
+  /// Primer nombre de la cuenta, congelado al dejarla (lo que se muestra en la tienda).
+  autor         String       @default("")
+  estado        EstadoResena @default(pendiente)
+  creadoEn      DateTime     @default(now())
+  /// Moderación (panel): motivo si se rechazó, cuándo y quién (email del admin).
+  motivoRechazo String?
+  moderadoEn    DateTime?
+  moderador     String?
+  producto      Producto     @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  usuario       User         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  pedido        Pedido       @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
 
-  @@unique([pedidoId, productoId])
+  /// Una por producto y por persona.
+  @@unique([usuarioId, productoId])
   @@index([productoId, estado])
+  @@index([estado, creadoEn])
   @@map("resenas")
 }
 
@@ -429,15 +440,31 @@ enum EstadoSuscriptor {
   baja
 }
 
+/// Desde dónde se pidió el alta al newsletter (consentimiento).
+enum OrigenSuscripcion {
+  portada
+  checkout
+  cuenta
+  mail_club
+}
+
 model Suscriptor {
-  id                String           @id @default(cuid())
-  email             String           @unique
-  estado            EstadoSuscriptor @default(pendiente)
-  tokenConfirmacion String?          @unique
-  tokenBaja         String           @unique
+  id                String             @id @default(cuid())
+  email             String             @unique
+  nombre            String?
+  estado            EstadoSuscriptor   @default(pendiente)
+  /// Consentimiento: desde dónde y cuándo pidió el alta la última vez.
+  origen            OrigenSuscripcion?
+  consentimientoEn  DateTime?
+  /// Hash (SHA-256) del token del link de confirmación; null si no hay uno vigente.
+  tokenConfirmacion String?            @unique
+  confirmacionVence DateTime?
+  /// Token del link de baja (va en cada email, no vence).
+  tokenBaja         String             @unique
   resendId          String?
-  creadoEn          DateTime         @default(now())
+  creadoEn          DateTime           @default(now())
   confirmadoEn      DateTime?
+  bajaEn            DateTime?
 
   @@map("suscriptores")
 }

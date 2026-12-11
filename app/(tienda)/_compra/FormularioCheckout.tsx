@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { cotizarEnvio, crearPedido } from "@/app/acciones/checkout";
 import type { MedioPago, ResultadoEnvio } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
@@ -10,6 +10,7 @@ import { Campo, CampoSelector } from "@/componentes/Campo";
 import { unir } from "@/componentes/clases";
 import { formatearPrecio } from "@/componentes/formato";
 import { ResumenCompra } from "@/componentes/ResumenCompra";
+import { recordarPedido } from "./ultimo-pedido";
 
 /** Texto para direcciones a las que no llega el envío (reemplaza al genérico del servidor). */
 export const TEXTO_SIN_ENVIO =
@@ -65,6 +66,19 @@ export function FormularioCheckout({
   const [redirigiendo, setRedirigiendo] = useState(false);
   const ultimaConsulta = useRef("");
 
+  // Si vuelve de Mercado Pago con "atrás", el navegador puede restaurar esta página tal como
+  // quedó ("Te llevamos al pago…"). Se libera el botón y se vuelve a leer: el carrito ya está
+  // vacío y la página muestra el link al pedido.
+  useEffect(() => {
+    const alVolver = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setRedirigiendo(false);
+      router.refresh();
+    };
+    window.addEventListener("pageshow", alVolver);
+    return () => window.removeEventListener("pageshow", alVolver);
+  }, [router]);
+
   async function cotizar() {
     const datos = new FormData(formulario.current ?? undefined);
     const provincia = String(datos.get("provincia") ?? "");
@@ -114,6 +128,7 @@ export function FormularioCheckout({
         });
         if (resultado.ok) {
           setRedirigiendo(true);
+          recordarPedido(resultado);
           if (resultado.medioPago === "mercadopago" && resultado.urlPago) {
             window.location.assign(resultado.urlPago);
           } else {
