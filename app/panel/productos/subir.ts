@@ -1,4 +1,4 @@
-import type { ResultadoProductoPanel, ResultadoSubidaPanel } from "@/app/acciones/tipos";
+import type { ResultadoProductoPanel } from "@/app/acciones/tipos";
 import { AGOTADO, ESPERAS, conTiempo, enviarAStorage } from "../_piezas/subida";
 import type { EnviarArchivo } from "./tipos";
 
@@ -6,8 +6,18 @@ import type { EnviarArchivo } from "./tipos";
  * Lo que devuelve una subida. `sinConfirmar` avisa que el archivo llegó a Storage pero no
  * sabemos si el servidor lo registró: la pantalla vuelve a leer el producto para salir de dudas.
  */
-export type ResultadoSubida =
-  ResultadoProductoPanel | { ok: false; mensaje: string; sinConfirmar?: boolean };
+export type ResultadoSubida<R = ResultadoProductoPanel> =
+  R | { ok: false; mensaje: string; sinConfirmar?: boolean };
+
+/** Lo que devuelve el paso 1 (productos o mail club): la URL firmada o el error. */
+export type SubidaPreparada =
+  | {
+      ok: true;
+      ruta: string;
+      urlSubida: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | { ok: false; mensaje: string };
 
 const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
 
@@ -19,13 +29,13 @@ const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
  * (si la ruta ya está registrada devuelve el producto), así que si falla o tarda se reintenta una
  * vez antes de rendirse.
  */
-export async function subirDirecto(
+export async function subirDirecto<R extends { ok: boolean } = ResultadoProductoPanel>(
   archivo: File,
-  preparar: () => Promise<ResultadoSubidaPanel>,
-  confirmar: (ruta: string) => Promise<ResultadoProductoPanel>,
+  preparar: () => Promise<SubidaPreparada>,
+  confirmar: (ruta: string) => Promise<R>,
   enviar: EnviarArchivo = enviarAStorage,
   esperas: Pick<typeof ESPERAS, "preparar" | "confirmar"> = ESPERAS,
-): Promise<ResultadoSubida> {
+): Promise<ResultadoSubida<R>> {
   const subida = await conTiempo(preparar(), esperas.preparar).catch(() => null);
   if (subida === AGOTADO || subida === null) {
     return {

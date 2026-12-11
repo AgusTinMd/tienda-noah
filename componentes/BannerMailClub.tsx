@@ -7,7 +7,8 @@ import { nombreMes } from "./formato";
 import { GatoAsomado } from "./GatoAsomado";
 
 /**
- * Banner del mail club (portada y página del mail club). Recibe la forma de `catalogo.verMailClub`.
+ * Banner del mail club (portada y página del mail club). La portada lo arma con
+ * `catalogo.portadaMailClub()` y la página del mail club con `catalogo.verMailClub()`.
  * - Con edición: invita a comprar la carta del mes de entrega, con la fecha de corte. Si la
  *   edición tiene imagen de banner (la que sube Noah en el panel), va arriba, enmarcada.
  * - Sin edición: "La próxima edición abre pronto" y lo que venga en `sinEdicion` (el newsletter).
@@ -29,15 +30,17 @@ export function BannerMailClub({
       urlBanner?: string | StaticImageData | null;
     } | null;
   } | null;
-  mesEntrega: Mes;
-  diaCorte: number;
+  /** El mes de la carta. Solo hace falta con edición. */
+  mesEntrega?: Mes;
+  /** Día de corte del mes. Solo hace falta con edición. */
+  diaCorte?: number;
   /** A la ficha de la edición. */
   href: string;
   titulo?: string;
   /** Contenido para cuando no hay carta abierta, por ejemplo <FormNewsletter />. */
   sinEdicion?: ReactNode;
 }) {
-  const mes = nombreMes(mesEntrega);
+  const mes = mesEntrega ? nombreMes(mesEntrega) : "";
   const idTitulo = useId();
 
   if (!edicion) {

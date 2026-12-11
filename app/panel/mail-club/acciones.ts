@@ -1,9 +1,13 @@
 import {
+  confirmarArchivoMailClub,
   crearEdicion,
   despublicarEdicion,
   editarEdicion,
+  prepararArchivoMailClub,
   prepararBannerMailClub,
   publicarEdicion,
+  quitarArchivoMailClub,
+  verEdicion,
 } from "@/app/acciones/panel/mail-club";
 import { verConfiguracionPanel } from "@/app/acciones/panel/configuracion";
 import { CONFIGURACION } from "@/app/acciones/tipos";
@@ -17,6 +21,10 @@ export const accionesMailClub: AccionesMailClub = {
   publicar: publicarEdicion,
   despublicar: despublicarEdicion,
   prepararBanner: prepararBannerMailClub,
+  prepararArchivo: prepararArchivoMailClub,
+  confirmarArchivo: confirmarArchivoMailClub,
+  quitarArchivo: quitarArchivoMailClub,
+  ver: verEdicion,
 };
 
 /** Los meses que se pueden elegir hoy, con el día de corte de la configuración. */
