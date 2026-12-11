@@ -404,20 +404,29 @@ enum EstadoResena {
 }
 
 model Resena {
-  id         String       @id @default(cuid())
-  productoId String
-  usuarioId  String
-  pedidoId   String
-  puntaje    Int
-  texto      String       @default("")
-  estado     EstadoResena @default(pendiente)
-  creadoEn   DateTime     @default(now())
-  producto   Producto     @relation(fields: [productoId], references: [id], onDelete: Cascade)
-  usuario    User         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  pedido     Pedido       @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  id            String       @id @default(cuid())
+  productoId    String
+  usuarioId     String
+  /// El pedido que habilitó la reseña.
+  pedidoId      String
+  puntaje       Int
+  texto         String       @default("")
+  /// El nombre que se muestra en la tienda.
+  nombre        String       @default("")
+  estado        EstadoResena @default(pendiente)
+  creadoEn      DateTime     @default(now())
+  /// Moderación (panel): motivo si se rechazó, cuándo y quién (email del admin).
+  motivoRechazo String?
+  moderadoEn    DateTime?
+  moderador     String?
+  producto      Producto     @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  usuario       User         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  pedido        Pedido       @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
 
-  @@unique([pedidoId, productoId])
+  /// Una por producto y por persona.
+  @@unique([usuarioId, productoId])
   @@index([productoId, estado])
+  @@index([estado, creadoEn])
   @@map("resenas")
 }
 
