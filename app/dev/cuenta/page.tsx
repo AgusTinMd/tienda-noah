@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AvisoDePrueba, PedirDePrueba, RestablecerDePrueba } from "./Pantallas";
+import { AvisoDePrueba, ConfirmarDePrueba, PedirDePrueba, RestablecerDePrueba } from "./Pantallas";
 
 // Vista previa de las pantallas de cuenta con acciones simuladas. No está enlazada.
 export const metadata: Metadata = {
@@ -15,6 +15,8 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/cuenta">, "searchPar
       <section className="rounded-grande bg-fondo p-6 contorno md:p-8">
         {pantalla === "restablecer" ? (
           <RestablecerDePrueba />
+        ) : pantalla === "confirmar" ? (
+          <ConfirmarDePrueba />
         ) : pantalla === "aviso" ? (
           <AvisoDePrueba />
         ) : (
@@ -25,7 +27,10 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/cuenta">, "searchPar
   );
 }
 
-/** ?pantalla=pedir (por defecto), restablecer (el link siempre vencido) o aviso. ?falla: errores. */
+/**
+ * ?pantalla=pedir (por defecto), restablecer (el link siempre vencido), confirmar (el botón de
+ * /verificar-email) o aviso. ?falla: errores.
+ */
 export default function VistaCuenta({ searchParams }: PageProps<"/dev/cuenta">) {
   return (
     <Suspense>

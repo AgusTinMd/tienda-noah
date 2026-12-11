@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmarEmail } from "@/app/(tienda)/_cuenta/ConfirmarEmail";
 import {
   AvisoConfirmarEmail,
   FormPedirRecuperacion,
@@ -10,6 +11,24 @@ import {
 
 const esperar = () => new Promise((r) => setTimeout(r, 400));
 const falla = () => location.search.includes("falla");
+
+export function ConfirmarDePrueba() {
+  return (
+    <ConfirmarEmail
+      token="prueba"
+      confirmar={async () => (
+        await esperar(),
+        falla()
+          ? {
+              ok: false,
+              error: "token_invalido",
+              mensaje: "El link venció o ya se usó.",
+            }
+          : { ok: true }
+      )}
+    />
+  );
+}
 
 export function PedirDePrueba() {
   return (
