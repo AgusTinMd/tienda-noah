@@ -37,7 +37,7 @@ export function ResenasDePedido({
   const faltan = productos.filter((p) => !p.resena && !enviadas[p.productoId]).length;
 
   return (
-    <div className="col-span-full">
+    <div className="col-span-full mt-1 md:order-5">
       <button
         type="button"
         aria-expanded={abierto}

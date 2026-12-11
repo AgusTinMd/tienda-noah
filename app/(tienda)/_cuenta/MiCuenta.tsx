@@ -85,7 +85,16 @@ export function MarcoCuenta({
  * Lista de "Mis pedidos", del más nuevo al más viejo; sin pedidos, el estado vacío. `aviso` va
  * arriba de la lista (p. ej. confirmar el email para ver los pedidos hechos sin cuenta).
  */
-export function MisPedidos({ pedidos, aviso }: { pedidos: PedidoDeCuenta[]; aviso?: ReactNode }) {
+export function MisPedidos({
+  pedidos,
+  aviso,
+  resenas,
+}: {
+  pedidos: PedidoDeCuenta[];
+  aviso?: ReactNode;
+  /** "Dejar una reseña" de un pedido; solo se usa si tiene productos para reseñar. */
+  resenas?: (pedido: PedidoDeCuenta) => ReactNode;
+}) {
   return (
     <section aria-labelledby="titulo-mis-pedidos" className="flex flex-col gap-4">
       <h2 id="titulo-mis-pedidos" className="text-2xl">
@@ -98,7 +107,10 @@ export function MisPedidos({ pedidos, aviso }: { pedidos: PedidoDeCuenta[]; avis
         <ul className="flex flex-col gap-3">
           {pedidos.map((p) => (
             <li key={p.token}>
-              <FilaPedido pedido={p} />
+              <FilaPedido
+                pedido={p}
+                resenas={resenas && p.productosParaResenar.length > 0 ? resenas(p) : undefined}
+              />
             </li>
           ))}
         </ul>
@@ -107,7 +119,7 @@ export function MisPedidos({ pedidos, aviso }: { pedidos: PedidoDeCuenta[]; avis
   );
 }
 
-function FilaPedido({ pedido: p }: { pedido: PedidoDeCuenta }) {
+function FilaPedido({ pedido: p, resenas }: { pedido: PedidoDeCuenta; resenas?: ReactNode }) {
   const accion = accionDePedido(p);
   const href = hrefPedidoDeCuenta(p.token);
   return (
@@ -146,6 +158,7 @@ function FilaPedido({ pedido: p }: { pedido: PedidoDeCuenta }) {
           </Link>
         )}
       </div>
+      {resenas}
     </article>
   );
 }

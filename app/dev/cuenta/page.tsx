@@ -8,6 +8,7 @@ import {
   AvisoPedidosDePrueba,
   ConfirmarDePrueba,
   MisDatosDePrueba,
+  ResenasDePrueba,
   PedirDePrueba,
   RestablecerDePrueba,
 } from "./Pantallas";
@@ -34,6 +35,9 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/cuenta">, "searchPar
           <MisPedidos
             pedidos={vacia ? [] : pedidosDePrueba}
             aviso={vacia ? <AvisoPedidosDePrueba /> : undefined}
+            resenas={(p) => (
+              <ResenasDePrueba pedidoToken={p.token} productos={p.productosParaResenar} />
+            )}
           />
           <MisDescargas descargas={vacia ? [] : descargasDePrueba} />
         </MarcoCuenta>
