@@ -46,5 +46,7 @@ describe("links de cuenta con Prisma", () => {
     const ana = await db.user.findUnique({ where: { email: "ana@example.com" } });
     expect(ana?.passwordHash).toBeTruthy();
     expect(ana?.emailVerified).toBeTruthy();
+    // Restablecer cierra las demás sesiones: sube la versión de sesión.
+    expect(ana?.versionSesion).toBe(1);
   });
 });
