@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { cliente } from "@/cliente";
 import { AvisoCookies } from "@/componentes/AvisoCookies";
 import { Encabezado } from "@/componentes/Encabezado";
+import { suscribirNewsletter } from "@/app/acciones/newsletter";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { Pie } from "@/componentes/Pie";
 import { BotonSalir } from "./_cuenta/BotonSalir";
@@ -70,7 +71,10 @@ export default async function LayoutTienda({ children }: LayoutProps<"/">) {
         anio={anio}
         newsletter={
           cliente.modulos.newsletter ? (
-            <FormNewsletter texto="Te aviso cuando abre una carta nueva o subo dibujos." />
+            <FormNewsletter
+              texto="Te aviso cuando abre una carta nueva o subo dibujos."
+              suscribir={suscribirNewsletter}
+            />
           ) : null
         }
       />
