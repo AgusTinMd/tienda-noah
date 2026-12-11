@@ -332,6 +332,19 @@ export default function SistemaDeDiseno() {
               href="/mail-club"
             />
             <BannerMailClub
+              edicion={{
+                nombre: "Carta de diciembre",
+                edicionMailClub: {
+                  textoBanner: "Una carta por mes con stickers y un print.",
+                  tematica: "Gatos navideños",
+                  urlBanner: ilustraciones.retrato.src,
+                },
+              }}
+              mesEntrega="2026-12"
+              diaCorte={20}
+              href="/mail-club"
+            />
+            <BannerMailClub
               edicion={null}
               mesEntrega="2027-01"
               diaCorte={20}

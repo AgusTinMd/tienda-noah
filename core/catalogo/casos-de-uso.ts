@@ -179,6 +179,58 @@ export async function verMailClub(deps: DependenciasCatalogo): Promise<MailClubA
   };
 }
 
+/** Lo que muestra el banner de la portada de la edición a la venta. */
+export interface EdicionPortada {
+  id: string;
+  slug: string;
+  nombre: string;
+  mes: Mes;
+  tematica: string;
+  textoBanner: string;
+  /** Ruta en el bucket `imagenes`, o null. */
+  imagenBanner: string | null;
+  /** Null si no se vende en papel. */
+  precioPapel: Centavos | null;
+  /** Null si no se vende digital (o todavía no tiene archivo). */
+  precioDigital: Centavos | null;
+}
+
+/**
+ * Datos de la portada que no dependen de la hora (se pueden cachear hasta que cambie una
+ * edición o el día de corte): las ediciones publicadas y visibles, y el día de corte.
+ */
+export interface DatosPortadaMailClub {
+  ediciones: EdicionPortada[];
+  diaCorte: number;
+}
+
+export async function datosPortadaMailClub(
+  deps: DependenciasCatalogo,
+): Promise<DatosPortadaMailClub> {
+  const productos = await deps.repositorio.buscarProductos({ tipo: "mail_club" });
+  const ediciones = productos
+    .filter((p) => p.tipo === "mail_club" && p.edicionMailClub?.activa && esVisible(p))
+    .map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      nombre: p.nombre,
+      mes: p.edicionMailClub!.mes,
+      tematica: p.edicionMailClub!.tematica,
+      textoBanner: p.edicionMailClub!.textoBanner,
+      imagenBanner: p.edicionMailClub!.imagenBanner,
+      precioPapel: precioDe(p, "fisico"),
+      precioDigital: precioDe(p, "digital"),
+    }))
+    .filter((e) => e.precioPapel !== null || e.precioDigital !== null);
+  return { ediciones, diaCorte: await deps.configuracion.diaCorteMailClub() };
+}
+
+/** La edición que se puede comprar en `ahora` (la del mes de entrega), o null. */
+export function edicionDePortada(datos: DatosPortadaMailClub, ahora: Date): EdicionPortada | null {
+  const mes = mesDeEntrega(ahora, datos.diaCorte);
+  return datos.ediciones.find((e) => e.mes === mes) ?? null;
+}
+
 export interface ItemSolicitado {
   productoId: string;
   formato: Formato;

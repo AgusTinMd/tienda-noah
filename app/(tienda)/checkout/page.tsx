@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PROVINCIAS } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
 import { FormularioCheckout } from "../_compra/FormularioCheckout";
+import { AvisoUltimoPedido } from "../_compra/UltimoPedido";
 import { leerCarrito } from "../datos";
 
 export const metadata: Metadata = {
@@ -24,11 +25,14 @@ async function Contenido() {
   }
   if (!carrito.lineas.length) {
     return (
-      <div className="rounded-tarjeta bg-banda p-6 text-center contorno">
-        <p className="font-bold">Tu carrito está vacío.</p>
-        <Boton href="/tienda" className="mt-4">
-          Ir a la tienda
-        </Boton>
+      <div className="flex flex-col gap-4">
+        <AvisoUltimoPedido />
+        <div className="rounded-tarjeta bg-banda p-6 text-center contorno">
+          <p className="font-bold">Tu carrito está vacío.</p>
+          <Boton href="/tienda" className="mt-4">
+            Ir a la tienda
+          </Boton>
+        </div>
       </div>
     );
   }

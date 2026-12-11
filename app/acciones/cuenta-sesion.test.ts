@@ -10,6 +10,8 @@ const sesion = vi.hoisted(() => ({
   sesionActual: vi.fn(),
 }));
 const tokens = vi.hoisted(() => ({ restablecerContrasenia: vi.fn() }));
+const vinculacion = vi.hoisted(() => ({ vincularPedidosSinFallar: vi.fn() }));
+vi.mock("@/infra/cuentas/vincular-pedidos", () => vinculacion);
 vi.mock("@/infra/sesion", () => sesion);
 vi.mock("@/core/cuentas/tokens", () => tokens);
 

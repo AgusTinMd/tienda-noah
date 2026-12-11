@@ -10,6 +10,7 @@ import { Tarjeta } from "@/componentes/Tarjeta";
 import { Dialogo } from "../_piezas/Dialogo";
 import { Interruptor } from "../_piezas/Interruptor";
 import { ListaOrdenable } from "../_piezas/ListaOrdenable";
+import { AGOTADO, ESPERAS, conTiempo } from "../_piezas/subida";
 import { subirDirecto, type ResultadoSubida } from "./subir";
 import type {
   AccionesProducto,
@@ -31,6 +32,14 @@ import {
 const TIPOS_FOTO = "image/jpeg,image/png,image/webp";
 const TIPOS_ARCHIVO = "image/png,image/jpeg,image/webp,application/pdf,application/zip,.zip";
 const FALLA = "Algo falló de nuestro lado. Probá de nuevo en un rato.";
+const DEMORA =
+  "Tardó demasiado y no sabemos si quedó hecho. Fijate en la lista; si no está, probá de nuevo.";
+
+/** Para quitar y ordenar: si no responden a tiempo, la pantalla vuelve a leer el producto. */
+async function aTiempo(accion: Promise<ResultadoSubida>): Promise<ResultadoSubida> {
+  const r = await conTiempo(accion, ESPERAS.confirmar);
+  return r === AGOTADO ? { ok: false, mensaje: DEMORA, sinConfirmar: true } : r;
+}
 
 type Zona = "fotos" | "archivos";
 type Confirmacion = "borrar" | "archivar" | null;
@@ -106,7 +115,17 @@ export function FormularioProducto({
     setFotos(p.fotos);
   }
 
-  /** Corre una acción de fotos o archivos y muestra el resultado en su zona. */
+  /** Vuelve a leer el producto cuando no sabemos si la última acción quedó hecha. */
+  async function releer(id: string) {
+    if (!acciones.ver) return;
+    const r = await conTiempo(acciones.ver(id), ESPERAS.preparar).catch(() => null);
+    if (r && r !== AGOTADO && r.ok) actualizar(r.producto);
+  }
+
+  /**
+   * Corre una acción de fotos o archivos y muestra el resultado en su zona. Siempre libera la
+   * zona al terminar; si el resultado quedó en duda, relee el producto antes de liberarla.
+   */
   async function enZona(zona: Zona, accion: () => Promise<ResultadoSubida>) {
     setErrorZona((e) => ({ ...e, [zona]: undefined }));
     setOcupado(zona);
@@ -115,6 +134,7 @@ export function FormularioProducto({
       if (!r || !r.ok) {
         const texto = r ? r.mensaje : FALLA;
         setErrorZona((e) => ({ ...e, [zona]: texto }));
+        if (producto && r && "sinConfirmar" in r && r.sinConfirmar) await releer(producto.id);
         return false;
       }
       actualizar(r.producto);
@@ -328,9 +348,11 @@ export function FormularioProducto({
                     cambiar={setFotos}
                     alSoltar={(finales) => {
                       void enZona("fotos", () =>
-                        acciones.ordenarFotos(
-                          producto.id,
-                          finales.map((f) => f.id),
+                        aTiempo(
+                          acciones.ordenarFotos(
+                            producto.id,
+                            finales.map((f) => f.id),
+                          ),
                         ),
                       ).then((ok) => {
                         if (!ok) setFotos(producto.fotos);
@@ -352,7 +374,9 @@ export function FormularioProducto({
                           type="button"
                           disabled={ocupado !== null}
                           onClick={() =>
-                            void enZona("fotos", () => acciones.quitarFoto(producto.id, f.id))
+                            void enZona("fotos", () =>
+                              aTiempo(acciones.quitarFoto(producto.id, f.id)),
+                            )
                           }
                           aria-label={`Quitar la foto ${i + 1}`}
                           className="absolute top-1 left-1 flex size-11 scale-75 items-center justify-center rounded-full bg-fondo contorno-interno"
@@ -564,7 +588,7 @@ export function FormularioProducto({
                                   disabled={ocupado !== null}
                                   onClick={() =>
                                     void enZona("archivos", () =>
-                                      acciones.quitarArchivo(producto.id, a.id),
+                                      aTiempo(acciones.quitarArchivo(producto.id, a.id)),
                                     )
                                   }
                                   aria-label={`Quitar ${a.nombre}`}
