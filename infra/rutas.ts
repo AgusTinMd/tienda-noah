@@ -12,6 +12,13 @@ export const RUTAS = {
   recuperarContrasenia: (token: string) => `/recuperar/${encodeURIComponent(token)}`,
   /** Confirmar el email, con el token del email. */
   verificarEmail: (token: string) => `/verificar-email/${encodeURIComponent(token)}`,
+  /** Confirmar la suscripción al newsletter (página con botón), con el token del email. */
+  confirmarNewsletter: (token: string) => `/newsletter/confirmar/${encodeURIComponent(token)}`,
+  /** Darse de baja del newsletter (página con botón), con el token de baja. */
+  bajaNewsletter: (token: string) => `/newsletter/baja/${encodeURIComponent(token)}`,
+  /** Baja con un clic (POST) desde Gmail o Yahoo: va en la cabecera List-Unsubscribe. */
+  bajaNewsletterUnClic: (token: string) =>
+    `/api/newsletter/baja?token=${encodeURIComponent(token)}`,
 } as const;
 
 /**

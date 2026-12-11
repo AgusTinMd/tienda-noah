@@ -429,15 +429,31 @@ enum EstadoSuscriptor {
   baja
 }
 
+/// Desde dónde se pidió el alta al newsletter (consentimiento).
+enum OrigenSuscripcion {
+  portada
+  checkout
+  cuenta
+  mail_club
+}
+
 model Suscriptor {
-  id                String           @id @default(cuid())
-  email             String           @unique
-  estado            EstadoSuscriptor @default(pendiente)
-  tokenConfirmacion String?          @unique
-  tokenBaja         String           @unique
+  id                String             @id @default(cuid())
+  email             String             @unique
+  nombre            String?
+  estado            EstadoSuscriptor   @default(pendiente)
+  /// Consentimiento: desde dónde y cuándo pidió el alta la última vez.
+  origen            OrigenSuscripcion?
+  consentimientoEn  DateTime?
+  /// Hash (SHA-256) del token del link de confirmación; null si no hay uno vigente.
+  tokenConfirmacion String?            @unique
+  confirmacionVence DateTime?
+  /// Token del link de baja (va en cada email, no vence).
+  tokenBaja         String             @unique
   resendId          String?
-  creadoEn          DateTime         @default(now())
+  creadoEn          DateTime           @default(now())
   confirmadoEn      DateTime?
+  bajaEn            DateTime?
 
   @@map("suscriptores")
 }
