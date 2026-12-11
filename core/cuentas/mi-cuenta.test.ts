@@ -37,8 +37,14 @@ let usuarios: RepositorioUsuariosEnMemoria;
 let pedidos: PedidosDeCuentaEnMemoria;
 let deps: DependenciasMiCuenta;
 let ana: string;
+let propias: {
+  productoId: string;
+  estado: "pendiente" | "aprobada" | "rechazada";
+  puntaje: number;
+}[];
 
 beforeEach(async () => {
+  propias = [];
   usuarios = new RepositorioUsuariosEnMemoria();
   pedidos = new PedidosDeCuentaEnMemoria();
   deps = {
@@ -51,6 +57,7 @@ beforeEach(async () => {
     reloj: { ahora: () => AHORA },
     pedidos,
     prefijoPedido: "NS",
+    resenas: { delUsuario: async (id) => (id === ana ? propias : []) },
   };
   const u = await usuarios.crear({
     email: "ana@example.com",
@@ -139,6 +146,7 @@ describe("mis pedidos", () => {
         total: 4900,
         unidades: 3,
         productos: ["Sticker"],
+        productosParaResenar: [],
       },
       {
         numero: "NS-0007",
@@ -150,8 +158,30 @@ describe("mis pedidos", () => {
         total: 4900,
         unidades: 3,
         productos: ["Sticker"],
+        // Pago y con el digital: ya se puede reseñar.
+        productosParaResenar: [{ productoId: "s", nombre: "Sticker", resena: null }],
       },
     ]);
+  });
+
+  it("cada pedido que habilita trae sus productos para reseñar, con la reseña propia si ya la dejó", async () => {
+    pedidos.pedidos = [
+      pedidoDePrueba({ id: "e", usuarioId: ana, tokenSeguimiento: "te", estado: "entregado" }),
+      pedidoDePrueba({ id: "d", usuarioId: ana, tokenSeguimiento: "td", estado: "despachado" }),
+    ];
+    pedidos.pedidos[1].items = pedidos.pedidos[1].items.filter((i) => i.formato === "fisico");
+    propias = [{ productoId: "s", estado: "rechazada", puntaje: 2 }];
+    const lista = await listarMisPedidos(deps, ana);
+    expect(Object.fromEntries(lista.map((p) => [p.token, p.productosParaResenar]))).toEqual({
+      te: [
+        {
+          productoId: "s",
+          nombre: "Sticker",
+          resena: { estado: "rechazada", puntaje: 2 },
+        },
+      ],
+      td: [],
+    });
   });
 
   it("antes de listar vincula los pedidos de invitado (si el email está verificado)", async () => {

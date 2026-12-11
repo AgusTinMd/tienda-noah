@@ -5,14 +5,11 @@ import {
   aprobarResena,
   dejarResena,
   listarResenasPanel,
-  productosParaResenar,
   rechazarResena,
   resenasPublicas,
   type AdminResenas,
   type DependenciasResenas,
   type EstadoResena,
-  type PedidoParaResenar,
-  type ProductoParaResenar,
 } from "@/core/resenas/resenas";
 import { obtenerPrisma } from "./prisma/cliente";
 import { RepositorioResenasPrisma } from "./prisma/resenas";
@@ -51,17 +48,6 @@ export const resenas = {
     usuarioId: string,
     datos: { pedidoToken: string; productoId: string; puntaje: number; texto: string },
   ) => dejarResena(deps(), usuarioId, datos),
-  /**
-   * Para Mi cuenta: los productos que se pueden reseñar de cada pedido, por id de pedido. Una
-   * sola consulta de reseñas de la persona para todos los pedidos.
-   */
-  paraResenar: async (
-    usuarioId: string,
-    pedidos: readonly PedidoParaResenar[],
-  ): Promise<Map<string, ProductoParaResenar[]>> => {
-    const propias = await new RepositorioResenasPrisma(obtenerPrisma()).delUsuario(usuarioId);
-    return new Map(pedidos.map((p) => [p.id, productosParaResenar(p, propias)]));
-  },
   listarPanel: (estado?: EstadoResena) => listarResenasPanel(deps(), { estado }),
   aprobar: (id: string, admin: AdminResenas) => aprobarResena(deps(), id, admin),
   rechazar: (id: string, motivo: string, admin: AdminResenas) =>

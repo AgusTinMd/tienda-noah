@@ -3,6 +3,7 @@ import { cliente } from "@/cliente";
 import { vincularPedidosDeInvitado, type DependenciasMiCuenta } from "@/core/cuentas/mi-cuenta";
 import { obtenerPrisma } from "../prisma/cliente";
 import { PedidosDeCuentaPrisma } from "../prisma/pedidos-de-cuenta";
+import { RepositorioResenasPrisma } from "../prisma/resenas";
 import { crearDependenciasCuentas } from "./dependencias";
 
 /** Lo de cuentas más los pedidos de las cuentas (sin el checkout, para no armar ciclos). */
@@ -12,6 +13,7 @@ export function dependenciasMiCuenta(): DependenciasMiCuenta {
     ...crearDependenciasCuentas(db),
     pedidos: new PedidosDeCuentaPrisma(db),
     prefijoPedido: cliente.prefijoPedido,
+    resenas: new RepositorioResenasPrisma(db),
   };
 }
 
