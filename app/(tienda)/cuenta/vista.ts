@@ -24,10 +24,6 @@ export function tonoEstado(p: Pick<PedidoDeCuenta, "estado" | "medioPago">): Ton
   }
 }
 
-/** Con el pago hecho, el pedido puede tener descargas. */
-export const pedidoPago = (p: Pick<PedidoDeCuenta, "estado">) =>
-  p.estado === "pagado" || p.estado === "despachado" || p.estado === "entregado";
-
 /**
  * Lo que puede hacer con el pedido, siempre en su página (/pedido/<token>): ahí están el pago, el
  * comprobante, el seguimiento y las descargas. `destacada` va como botón; el resto, como link.

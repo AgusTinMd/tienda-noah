@@ -33,6 +33,7 @@ async function Contenido() {
         <FormMisDatos
           nombre={usuario.nombre}
           email={usuario.email}
+          tieneContrasenia={usuario.tieneContrasenia}
           acciones={{
             cambiarNombre: cambiarNombreCuenta,
             cambiarContrasenia: cambiarContraseniaCuenta,

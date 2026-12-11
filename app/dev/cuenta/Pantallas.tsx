@@ -63,14 +63,15 @@ export function AvisoDePrueba() {
 
 /**
  * "Mis datos" con acciones simuladas. La contraseña actual "incorrecta" da ese error; con
- * `google`, cambiar la contraseña responde sin_contrasenia; con ?falla, guardar el nombre responde
- * que no es válido.
+ * `google`, la cuenta no tiene contraseña (y cambiarla respondería sin_contrasenia); con ?falla,
+ * guardar el nombre responde que no es válido.
  */
 export function MisDatosDePrueba({ google }: { google: boolean }) {
   return (
     <FormMisDatos
       nombre="Camila Ruiz"
       email="cami@ejemplo.com"
+      tieneContrasenia={!google}
       acciones={{
         cambiarNombre: async ({ nombre }) => (
           await esperar(),
@@ -89,6 +90,7 @@ export function MisDatosDePrueba({ google }: { google: boolean }) {
                   imagen: null,
                   esAdmin: false,
                   emailVerificado: true,
+                  tieneContrasenia: !google,
                 },
               }
         ),
@@ -105,6 +107,7 @@ export function MisDatosDePrueba({ google }: { google: boolean }) {
             ? {
                 ok: false,
                 error: "contrasenia_incorrecta",
+                campo: "actual",
                 mensaje: "La contraseña actual no es esa. Revisala y probá de nuevo.",
               }
             : { ok: true };

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   accionDePedido,
   hrefPedidoDeCuenta,
-  pedidoPago,
   primerNombre,
   resumenProductos,
   tonoEstado,
@@ -21,17 +20,6 @@ describe("tonoEstado", () => {
     expect(tonoEstado({ estado: "despachado", medioPago: m })).toBe("banda");
     expect(tonoEstado({ estado: "entregado", medioPago: m })).toBe("exito");
     expect(tonoEstado({ estado: "cancelado", medioPago: m })).toBe("apagado");
-  });
-});
-
-describe("pedidoPago", () => {
-  it("solo con el pago hecho", () => {
-    expect(pedidoPago({ estado: "pagado" })).toBe(true);
-    expect(pedidoPago({ estado: "despachado" })).toBe(true);
-    expect(pedidoPago({ estado: "entregado" })).toBe(true);
-    expect(pedidoPago({ estado: "en_revision" })).toBe(false);
-    expect(pedidoPago({ estado: "pendiente_pago" })).toBe(false);
-    expect(pedidoPago({ estado: "cancelado" })).toBe(false);
   });
 });
 

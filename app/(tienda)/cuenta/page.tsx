@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { pedirVerificacionEmail } from "@/app/acciones/cuenta";
-import { misPedidos } from "@/app/acciones/mi-cuenta";
+import { misDescargas, misPedidos } from "@/app/acciones/mi-cuenta";
 import { BotonSalir } from "../_cuenta/BotonSalir";
 import { MarcoCuenta, MisDescargas, MisPedidos } from "../_cuenta/MiCuenta";
 import { AvisoConfirmarEmail } from "../_cuenta/Recuperar";
 import { leerSesion } from "../datos";
 import { hrefIngresar } from "../navegacion";
-import { leerDescargas } from "./descargas";
 
 export const metadata: Metadata = {
   title: "Mi cuenta",
@@ -18,10 +17,12 @@ export const metadata: Metadata = {
 async function Contenido() {
   const usuario = await leerSesion();
   if (!usuario) redirect(hrefIngresar);
-  const r = await misPedidos().catch(() => null);
+  const [r, d] = await Promise.all([
+    misPedidos().catch(() => null),
+    misDescargas().catch(() => null),
+  ]);
   if (r && !r.ok && r.error === "sin_sesion") redirect(hrefIngresar);
   const pedidos = r?.ok ? r.pedidos : [];
-  const descargas = await leerDescargas(pedidos);
 
   // Los pedidos hechos sin cuenta se suman recién con el email confirmado.
   const aviso = !usuario.emailVerificado ? (
@@ -46,7 +47,17 @@ async function Contenido() {
           No pudimos cargar tus pedidos. Probá de nuevo en un rato.
         </p>
       )}
-      <MisDescargas descargas={descargas} />
+      {d?.ok ? (
+        <MisDescargas descargas={d.descargas} />
+      ) : (
+        <p
+          role="alert"
+          className="rounded-tarjeta bg-error-claro p-5 font-bold text-error contorno"
+        >
+          No pudimos cargar tus descargas. Probá de nuevo en un rato; también están en la página de
+          cada pedido.
+        </p>
+      )}
     </MarcoCuenta>
   );
 }

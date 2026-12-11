@@ -53,15 +53,17 @@ function Mensajes({ ok, error }: { ok: string | null; error: string | null }) {
 export function FormMisDatos({
   nombre: inicial,
   email,
+  tieneContrasenia,
   acciones,
 }: {
   nombre: string;
   email: string;
+  /** False en una cuenta solo de Google: se ofrece "¿Olvidaste tu contraseña?" en su lugar. */
+  tieneContrasenia: boolean;
   acciones: AccionesMisDatos;
 }) {
-  // Una cuenta solo de Google no tiene contraseña: se sabe cuando el servidor responde
-  // sin_contrasenia, y ahí se ofrece "¿Olvidaste tu contraseña?" en lugar del formulario.
-  const [sinContrasenia, setSinContrasenia] = useState(false);
+  // Si igual el servidor responde sin_contrasenia (p. ej. la sesión es vieja), se cambia ahí.
+  const [sinContrasenia, setSinContrasenia] = useState(!tieneContrasenia);
   return (
     <div className="flex flex-col gap-6">
       <FormNombre inicial={inicial} email={email} cambiar={acciones.cambiarNombre} />
@@ -194,12 +196,7 @@ function FormContrasenia({
       if (!r) return setError(FALLA);
       if (!r.ok) {
         if (r.error === "sin_contrasenia") return alNoTener();
-        const campo =
-          r.error === "contrasenia_incorrecta"
-            ? "actual"
-            : r.error === "contrasenia_invalida"
-              ? "nueva"
-              : null;
+        const campo = "campo" in r ? r.campo : null;
         if (campo) {
           setErrores({ [campo]: r.mensaje });
           enfocarError(formulario);
