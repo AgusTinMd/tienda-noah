@@ -30,6 +30,15 @@ const resend = () =>
   });
 
 describe("enviadorResend", () => {
+  it("manda las cabeceras extra del email (List-Unsubscribe) en el campo headers de Resend", async () => {
+    const cabeceras = {
+      "List-Unsubscribe": "<https://t/api/newsletter/baja?token=x>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    };
+    await resend().enviar({ ...email, cabeceras });
+    expect(JSON.parse(llamadas[0].init.body as string).headers).toEqual(cabeceras);
+  });
+
   it("manda el email a la API de Resend con la clave, el remitente y la clave de idempotencia", async () => {
     expect(await resend().enviar(email)).toEqual({ ok: true });
     const { url, init } = llamadas[0];

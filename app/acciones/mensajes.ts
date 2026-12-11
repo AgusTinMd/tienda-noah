@@ -53,6 +53,10 @@ export const MENSAJES = {
   contrasenia_incorrecta: "La contraseña actual no es correcta.",
   sin_contrasenia:
     "Tu cuenta entra con Google y no tiene contraseña. Si querés una, usá “Olvidé mi contraseña”.",
+  // Newsletter
+  origen_invalido: "No pudimos anotarte. Recargá la página y probá de nuevo.",
+  token_newsletter_invalido: "Este link ya no sirve: venció o ya se usó. Anotate de nuevo.",
+  token_baja_invalido: "No encontramos esa suscripción. Revisá el link del email.",
 } as const;
 
 export type ClaveMensaje = keyof typeof MENSAJES;
