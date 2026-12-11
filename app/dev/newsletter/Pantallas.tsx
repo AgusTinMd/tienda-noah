@@ -6,7 +6,7 @@ import {
   LinkNewsletterVencido,
 } from "@/app/(tienda)/_newsletter/Pantallas";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
-import type { ResultadoSuscribir } from "@/componentes/newsletter";
+import type { ResultadoSuscribirNewsletter } from "@/componentes/newsletter";
 
 // Acciones simuladas del newsletter. Con ?falla responden con el error de cada una; el email
 // "repetido@ejemplo.com" da demasiados_intentos.
@@ -14,23 +14,16 @@ import type { ResultadoSuscribir } from "@/componentes/newsletter";
 const esperar = () => new Promise((r) => setTimeout(r, 400));
 const falla = () => location.search.includes("falla");
 
-async function suscribir({ email }: { email: string }): Promise<ResultadoSuscribir> {
+async function suscribir({ email }: { email: string }): Promise<ResultadoSuscribirNewsletter> {
   await esperar();
   if (email === "repetido@ejemplo.com") {
     return {
       ok: false,
       error: "demasiados_intentos",
-      mensaje: "Pediste varios emails seguidos. Esperá un rato y probá de nuevo.",
+      mensaje: "Hubo demasiados intentos. Esperá unos minutos y probá de nuevo.",
     };
   }
-  if (falla()) {
-    return {
-      ok: false,
-      error: "email_invalido",
-      campo: "email",
-      mensaje: "No podemos mandarle emails a esa dirección. Revisala.",
-    };
-  }
+  if (falla()) return { ok: false, error: "email_invalido", mensaje: "Revisá el email." };
   return { ok: true };
 }
 
@@ -44,7 +37,7 @@ export function AltaDePrueba() {
       <FormNewsletter
         titulo="Avisame cuando abra"
         texto="Un mail cuando abra la carta nueva, y novedades de la tienda."
-        className="bg-banda"
+        origen="mail_club"
         suscribir={suscribir}
       />
       <FormNewsletter
@@ -57,18 +50,21 @@ export function AltaDePrueba() {
   );
 }
 
-const formVencido = <FormNewsletter titulo="Suscribirme de nuevo" suscribir={suscribir} />;
+const formNuevo = <FormNewsletter titulo="Suscribirme de nuevo" suscribir={suscribir} />;
 
 export function ConfirmarDePrueba() {
   return (
     <ConfirmarSuscripcion
       token="prueba"
-      email="cami@ejemplo.com"
-      suscribirme={formVencido}
+      suscribirme={formNuevo}
       confirmar={async () => (
         await esperar(),
         falla()
-          ? { ok: false, error: "token_invalido", mensaje: "El link venció o ya se usó." }
+          ? {
+              ok: false,
+              error: "token_invalido",
+              mensaje: "Este link ya no sirve: venció o ya se usó. Anotate de nuevo.",
+            }
           : { ok: true }
       )}
     />
@@ -76,21 +72,27 @@ export function ConfirmarDePrueba() {
 }
 
 export function VencidoDePrueba() {
-  return <LinkNewsletterVencido suscribirme={formVencido} />;
+  return <LinkNewsletterVencido suscribirme={formNuevo} />;
 }
 
-export function BajaDePrueba() {
+/** `yaDeBaja`: el estado que devuelve verBajaNewsletter es "baja". */
+export function BajaDePrueba({ yaDeBaja }: { yaDeBaja: boolean }) {
   return (
     <BajaNewsletter
       token="prueba"
-      email="cami@ejemplo.com"
-      volver={async () => (
+      suscripcion={{
+        ok: true,
+        email: "c***@ejemplo.com",
+        estado: yaDeBaja ? "baja" : "confirmado",
+      }}
+      suscribirme={<FormNewsletter titulo="Novedades por mail" suscribir={suscribir} />}
+      darDeBaja={async () => (
         await esperar(),
         falla()
           ? {
               ok: false,
               error: "token_invalido",
-              mensaje: "No pudimos volver a suscribirte. Probá desde el formulario de la tienda.",
+              mensaje: "No encontramos esa suscripción. Revisá el link del email.",
             }
           : { ok: true }
       )}

@@ -4,8 +4,9 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Boton } from "@/componentes/Boton";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import type {
-  ResultadoConfirmarSuscripcion,
-  ResultadoVolverASuscribir,
+  ResultadoBajaNewsletter,
+  ResultadoLinkNewsletter,
+  ResultadoVerBajaNewsletter,
 } from "@/componentes/newsletter";
 
 const FALLA = "Algo falló de nuestro lado. Probá de nuevo en un rato.";
@@ -43,18 +44,16 @@ export function LinkNewsletterVencido({ suscribirme }: { suscribirme?: ReactNode
 }
 
 /**
- * /newsletter/confirmar/[token]: el link se gasta recién al tocar "Confirmar suscripción" (POST),
- * no al abrir la página, así un escáner de links del correo no lo invalida antes que la persona.
+ * /newsletter/confirmar/[token]: la página revisa el link al abrirse sin gastarlo; se gasta recién
+ * al tocar "Confirmar suscripción" (POST), así un escáner de links del correo no lo usa antes.
  */
 export function ConfirmarSuscripcion({
   token,
-  email,
   confirmar,
   suscribirme,
 }: {
   token: string;
-  email: string;
-  confirmar: (token: string) => Promise<ResultadoConfirmarSuscripcion>;
+  confirmar: (token: string) => Promise<ResultadoLinkNewsletter>;
   /** El formulario de alta, para el caso de link vencido. */
   suscribirme?: ReactNode;
 }) {
@@ -77,8 +76,8 @@ export function ConfirmarSuscripcion({
       <TarjetaNewsletter>
         <h1 className="text-[1.75rem] md:text-3xl">¡Listo, ya estás en la lista!</h1>
         <p role="status" className="mt-2 leading-relaxed">
-          Te van a llegar las novedades a <strong className="break-all">{email}</strong>: cartas
-          nuevas del mail club y dibujos recién subidos.
+          Te van a llegar las novedades: cartas nuevas del mail club y dibujos recién subidos. Te
+          podés dar de baja cuando quieras desde cualquier email.
         </p>
         <Boton href="/tienda" className="mt-5">
           Ver la tienda
@@ -90,7 +89,7 @@ export function ConfirmarSuscripcion({
     <TarjetaNewsletter>
       <h1 className="text-[1.75rem] md:text-3xl">Confirmá tu suscripción</h1>
       <p className="mt-2 leading-relaxed">
-        Tocá el botón para recibir las novedades en <strong className="break-all">{email}</strong>.
+        Tocá el botón para empezar a recibir las novedades de la tienda por email.
       </p>
       <Boton onClick={alConfirmar} disabled={enCurso} className="mt-5">
         {enCurso ? "Confirmando…" : "Confirmar suscripción"}
@@ -104,53 +103,92 @@ export function ConfirmarSuscripcion({
   );
 }
 
-/** /newsletter/baja/[token]: la baja ya se hizo al abrir; ofrece volver a suscribirse. */
+/** Dada de baja (recién o de antes): sin más emails, con la opción de anotarse de nuevo. */
+function SinEmails({
+  titulo,
+  email,
+  suscribirme,
+}: {
+  titulo: string;
+  email: string;
+  suscribirme?: ReactNode;
+}) {
+  return (
+    <TarjetaNewsletter gato="gris">
+      <h1 className="text-[1.75rem] md:text-3xl">{titulo}</h1>
+      <p role="status" className="mt-2 leading-relaxed">
+        No te vamos a mandar más novedades a <strong className="break-words">{email}</strong>. Los
+        emails de tus compras te siguen llegando.
+      </p>
+      {suscribirme ? (
+        <>
+          <p className="mt-5 text-sm leading-relaxed">¿Fue sin querer? Anotate de nuevo:</p>
+          <div className="mt-2 text-left">{suscribirme}</div>
+        </>
+      ) : null}
+    </TarjetaNewsletter>
+  );
+}
+
+/**
+ * /newsletter/baja/[token]: la página muestra el estado al abrirse y la baja se hace con el botón
+ * (POST), así un escáner de links no da de baja a nadie. Gmail y Yahoo dan de baja directo con
+ * List-Unsubscribe-Post, sin pasar por acá.
+ */
 export function BajaNewsletter({
   token,
-  email,
-  volver,
+  suscripcion,
+  darDeBaja,
+  suscribirme,
 }: {
   token: string;
-  email: string;
-  volver: (token: string) => Promise<ResultadoVolverASuscribir>;
+  suscripcion: Extract<ResultadoVerBajaNewsletter, { ok: true }>;
+  darDeBaja: (token: string) => Promise<ResultadoBajaNewsletter>;
+  /** El formulario de alta, para volver a anotarse. */
+  suscribirme?: ReactNode;
 }) {
   const [enCurso, iniciar] = useTransition();
-  const [volvio, setVolvio] = useState(false);
+  const [dadaDeBaja, setDadaDeBaja] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function alVolver() {
+  function alDarDeBaja() {
     setError(null);
     iniciar(async () => {
-      const r = await volver(token).catch(() => null);
+      const r = await darDeBaja(token).catch(() => null);
       if (!r) return setError(FALLA);
       if (!r.ok) return setError(r.mensaje);
-      setVolvio(true);
+      setDadaDeBaja(true);
     });
   }
 
-  if (volvio) {
+  if (dadaDeBaja) {
     return (
-      <TarjetaNewsletter>
-        <h1 className="text-[1.75rem] md:text-3xl">¡Qué bueno que volviste!</h1>
-        <p role="status" className="mt-2 leading-relaxed">
-          Te van a llegar de nuevo las novedades a <strong className="break-all">{email}</strong>.
-        </p>
-        <Boton href="/tienda" className="mt-5">
-          Ver la tienda
-        </Boton>
-      </TarjetaNewsletter>
+      <SinEmails
+        titulo="Listo, te diste de baja"
+        email={suscripcion.email}
+        suscribirme={suscribirme}
+      />
+    );
+  }
+  if (suscripcion.estado === "baja") {
+    return (
+      <SinEmails
+        titulo="Ya no te llegan emails"
+        email={suscripcion.email}
+        suscribirme={suscribirme}
+      />
     );
   }
   return (
     <TarjetaNewsletter gato="gris">
-      <h1 className="text-[1.75rem] md:text-3xl">Listo, te diste de baja</h1>
-      <p role="status" className="mt-2 leading-relaxed">
-        No te vamos a mandar más novedades a <strong className="break-all">{email}</strong>. Los
-        emails de tus compras te siguen llegando.
+      <h1 className="text-[1.75rem] md:text-3xl">¿Darte de baja?</h1>
+      <p className="mt-2 leading-relaxed">
+        Dejás de recibir las novedades en{" "}
+        <strong className="break-words">{suscripcion.email}</strong>. Los emails de tus compras te
+        siguen llegando.
       </p>
-      <p className="mt-4 text-sm leading-relaxed">¿Fue sin querer?</p>
-      <Boton onClick={alVolver} disabled={enCurso} variante="contorno" className="mt-2">
-        {enCurso ? "Un momento…" : "Volver a suscribirme"}
+      <Boton onClick={alDarDeBaja} disabled={enCurso} className="mt-5">
+        {enCurso ? "Un momento…" : "Darme de baja"}
       </Boton>
       {error ? (
         <p role="alert" className="mt-3 font-bold text-error">

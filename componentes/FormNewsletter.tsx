@@ -8,8 +8,9 @@ import {
   MAXIMO_NOMBRE_NEWSLETTER,
   revisarSuscripcion,
   type CampoSuscripcion,
-  type DatosSuscripcion,
-  type ResultadoSuscribir,
+  type DatosSuscripcionNewsletter,
+  type OrigenSuscripcion,
+  type ResultadoSuscribirNewsletter,
 } from "./newsletter";
 
 const FALLA = "Algo falló de nuestro lado. Probá de nuevo en un rato.";
@@ -25,12 +26,16 @@ export function FormNewsletter({
   titulo = "Novedades por mail",
   texto,
   suscribir,
+  origen = "portada",
   horizontal = false,
   className,
 }: {
   titulo?: string;
   texto?: string;
-  suscribir?: (datos: DatosSuscripcion) => Promise<ResultadoSuscribir>;
+  /** suscribirNewsletter de app/acciones/newsletter.ts (la vista previa pasa otra). */
+  suscribir?: (datos: DatosSuscripcionNewsletter) => Promise<ResultadoSuscribirNewsletter>;
+  /** Desde dónde se anota: se guarda con el consentimiento. */
+  origen?: OrigenSuscripcion;
   /** Campos y botón en una fila (escritorio). */
   horizontal?: boolean;
   className?: string;
@@ -49,10 +54,11 @@ export function FormNewsletter({
         formulario.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
       );
     const leidos = new FormData(formulario);
-    const datos: DatosSuscripcion = {
+    const datos = {
       email: String(leidos.get("email") ?? "").trim(),
       nombre: String(leidos.get("nombre") ?? "").trim(),
-    };
+      origen,
+    } satisfies DatosSuscripcionNewsletter;
     setError(null);
     const e = revisarSuscripcion(datos);
     setErrores(e);
@@ -65,15 +71,8 @@ export function FormNewsletter({
       const r = await suscribir(datos).catch(() => null);
       if (!r) return setError(FALLA);
       if (!r.ok) {
-        const campo: CampoSuscripcion | null =
-          r.campo ??
-          (r.error === "email_invalido"
-            ? "email"
-            : r.error === "nombre_invalido"
-              ? "nombre"
-              : null);
-        if (campo) {
-          setErrores({ [campo]: r.mensaje });
+        if (r.error === "email_invalido") {
+          setErrores({ email: r.mensaje });
           enfocarError();
         } else setError(r.mensaje);
         return;
@@ -94,7 +93,7 @@ export function FormNewsletter({
         <div role="status" className="mt-2">
           <p className="font-extrabold">Te mandamos un email para confirmar.</p>
           <p className="mt-1 text-sm leading-relaxed">
-            Abrilo en <strong className="break-all">{enviadoA}</strong> y tocá “Confirmar
+            Abrilo en <strong className="break-words">{enviadoA}</strong> y tocá “Confirmar
             suscripción”. Si no lo ves, fijate en spam o promociones.
           </p>
         </div>

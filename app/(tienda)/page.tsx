@@ -5,6 +5,7 @@ import { cliente } from "@/cliente";
 import { ilustraciones } from "@/cliente/ilustraciones";
 import { BannerMailClub } from "@/componentes/BannerMailClub";
 import { Boton } from "@/componentes/Boton";
+import { suscribirNewsletter } from "@/app/acciones/newsletter";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { leerCatalogo } from "./datos";
 import { EsqueletoGrilla, GrillaProductos, SinProductos } from "./piezas";
@@ -17,7 +18,13 @@ async function MailClub() {
       mesEntrega={mesEntrega}
       diaCorte={diaCorte}
       href="/mail-club"
-      sinEdicion={<FormNewsletter titulo="Avisame cuando abra" />}
+      sinEdicion={
+        <FormNewsletter
+          titulo="Avisame cuando abra"
+          suscribir={suscribirNewsletter}
+          origen="mail_club"
+        />
+      }
     />
   );
 }

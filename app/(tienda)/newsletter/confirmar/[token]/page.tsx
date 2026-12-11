@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { FormNewsletter } from "@/componentes/FormNewsletter";
-import { ConfirmarSuscripcion, LinkNewsletterVencido } from "../../../_newsletter/Pantallas";
 import {
   confirmarNewsletter,
-  revisarConfirmacionNewsletter,
-} from "../../../_newsletter/sin-conectar";
+  revisarLinkNewsletter,
+  suscribirNewsletter,
+} from "@/app/acciones/newsletter";
+import { FormNewsletter } from "@/componentes/FormNewsletter";
+import { ConfirmarSuscripcion, LinkNewsletterVencido } from "../../../_newsletter/Pantallas";
 
 export const metadata: Metadata = {
   title: "Confirmar suscripción",
@@ -14,21 +15,18 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-const suscribirme = <FormNewsletter titulo="Suscribirme de nuevo" />;
+const suscribirme = (
+  <FormNewsletter titulo="Suscribirme de nuevo" suscribir={suscribirNewsletter} />
+);
 
 async function Contenido({ params }: Pick<PageProps<"/newsletter/confirmar/[token]">, "params">) {
   const { token } = await params;
   await connection();
   // Abrir la página solo revisa el link; se gasta al tocar "Confirmar suscripción".
-  const r = await revisarConfirmacionNewsletter(token).catch(() => null);
+  const r = await revisarLinkNewsletter(token).catch(() => null);
   if (!r?.ok) return <LinkNewsletterVencido suscribirme={suscribirme} />;
   return (
-    <ConfirmarSuscripcion
-      token={token}
-      email={r.email}
-      confirmar={confirmarNewsletter}
-      suscribirme={suscribirme}
-    />
+    <ConfirmarSuscripcion token={token} confirmar={confirmarNewsletter} suscribirme={suscribirme} />
   );
 }
 

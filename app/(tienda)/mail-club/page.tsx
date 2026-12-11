@@ -7,6 +7,7 @@ import { ilustraciones } from "@/cliente/ilustraciones";
 import { BannerMailClub } from "@/componentes/BannerMailClub";
 import { nombreMes } from "@/componentes/formato";
 import { opcionesDeFormato } from "@/componentes/formato-producto";
+import { suscribirNewsletter } from "@/app/acciones/newsletter";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import { Tarjeta, type TonoTarjeta } from "@/componentes/Tarjeta";
@@ -64,6 +65,8 @@ async function Contenido() {
             href="/mail-club"
             sinEdicion={
               <FormNewsletter
+                suscribir={suscribirNewsletter}
+                origen="mail_club"
                 titulo="Avisame cuando abra"
                 texto="Un mail cuando abra la carta nueva, y novedades de la tienda."
               />

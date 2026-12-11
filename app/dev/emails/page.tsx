@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { cliente } from "@/cliente";
 import type { DatosEmailPedido, TipoEmailPedido } from "@/core/emails/tipos";
 import { plantillasPedido } from "@/emails/plantillas";
+import { plantillasNewsletter } from "@/emails/plantillas-newsletter";
 
 // Página interna para revisar los emails con datos de prueba. No está enlazada y no se indexa
 // (robots.ts bloquea /dev/). No manda nada: solo muestra el HTML y el texto de cada plantilla.
@@ -111,14 +112,31 @@ const ejemplos: {
   },
 ];
 
+const newsletter = { clave: "newsletter-confirmar", titulo: "Newsletter: confirmar suscripción" };
+
 async function Emails() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const protocolo = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const origen = `${protocolo}://${host}`;
 
-  return ejemplos.map((ejemplo) => {
-    const email = plantillasPedido[ejemplo.tipo](datosDePrueba(origen, ejemplo.cambios));
+  const todos = [
+    ...ejemplos.map((ejemplo) => ({
+      ...ejemplo,
+      email: plantillasPedido[ejemplo.tipo](datosDePrueba(origen, ejemplo.cambios)),
+    })),
+    {
+      ...newsletter,
+      email: plantillasNewsletter.confirmarSuscripcion({
+        tienda: cliente.nombre,
+        nombre: "Cami",
+        linkConfirmar: `${origen}/newsletter/confirmar/token-de-ejemplo`,
+        linkBaja: `${origen}/newsletter/baja/token-de-ejemplo`,
+        horas: 48,
+      }),
+    },
+  ];
+  return todos.map(({ email, ...ejemplo }) => {
     return (
       <section key={ejemplo.clave} id={ejemplo.clave} className="border-t-2 border-banda py-10">
         <h2 className="text-2xl">{ejemplo.titulo}</h2>
@@ -159,13 +177,13 @@ async function Emails() {
 export default function VistaEmails() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 md:px-8">
-      <h1 className="mt-10 text-4xl md:text-5xl">Emails al comprador</h1>
+      <h1 className="mt-10 text-4xl md:text-5xl">Emails</h1>
       <p className="mt-3 max-w-2xl text-lg">
         Las plantillas de <code>emails/</code> con datos de prueba. Esta página no manda nada.
       </p>
       <nav aria-label="Emails" className="mt-6">
         <ul className="flex flex-wrap gap-x-5 gap-y-2 font-extrabold">
-          {ejemplos.map((ejemplo) => (
+          {[...ejemplos, newsletter].map((ejemplo) => (
             <li key={ejemplo.clave}>
               <a href={`#${ejemplo.clave}`} className="text-texto">
                 {ejemplo.titulo}

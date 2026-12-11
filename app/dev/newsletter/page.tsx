@@ -16,8 +16,8 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/newsletter">, "searc
         <ConfirmarDePrueba />
       ) : pantalla === "vencido" ? (
         <VencidoDePrueba />
-      ) : pantalla === "baja" ? (
-        <BajaDePrueba />
+      ) : pantalla === "baja" || pantalla === "yadebaja" ? (
+        <BajaDePrueba yaDeBaja={pantalla === "yadebaja"} />
       ) : (
         <AltaDePrueba />
       )}
@@ -27,7 +27,7 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/newsletter">, "searc
 
 /**
  * ?pantalla=alta (por defecto: los formularios de la portada, el mail club y el pie), confirmar,
- * vencido o baja. ?falla: errores. El email "repetido@ejemplo.com" da demasiados_intentos.
+ * vencido, baja o yadebaja (ya estaba dada de baja). ?falla: errores. El email "repetido@ejemplo.com" da demasiados_intentos.
  */
 export default function VistaNewsletter({ searchParams }: PageProps<"/dev/newsletter">) {
   return (
