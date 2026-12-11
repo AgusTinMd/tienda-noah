@@ -5,6 +5,7 @@ import { ingresarConGoogle } from "@/core/cuentas/casos-de-uso";
 import type { Rol } from "@/core/cuentas/tipos";
 import { cookiesSeguras } from "./cookie-sesion";
 import { crearDependenciasCuentas } from "./cuentas/dependencias";
+import { vincularPedidosSinFallar } from "./cuentas/vincular-pedidos";
 import { obtenerPrisma } from "./prisma/cliente";
 
 /**
@@ -59,7 +60,10 @@ export const authOptions: NextAuthOptions = {
         nombre: p.name ?? null,
         imagen: p.picture ?? null,
       });
-      return r.ok ? true : `/ingresar?error=${r.error}`;
+      if (!r.ok) return `/ingresar?error=${r.error}`;
+      // Google confirma el email: los pedidos de invitado con ese email pasan a la cuenta.
+      await vincularPedidosSinFallar(r.usuario.id);
+      return true;
     },
     async jwt({ token, account }) {
       // Recién vuelto de Google: la sesión es del usuario de la tienda, no del id de Google.

@@ -1,11 +1,6 @@
 "use server";
 
-import {
-  ingresarConContrasenia,
-  registrarse as registrar,
-  esAdmin,
-} from "@/core/cuentas/casos-de-uso";
-import type { UsuarioSesion } from "@/core/cuentas/tipos";
+import { ingresarConContrasenia, registrarse as registrar } from "@/core/cuentas/casos-de-uso";
 import * as links from "@/core/cuentas/tokens";
 import {
   cerrarSesion,
@@ -15,7 +10,9 @@ import {
   ipDelCliente,
   sesionActual as sesion,
 } from "@/infra/sesion";
+import { vincularPedidosSinFallar } from "@/infra/cuentas/vincular-pedidos";
 import { fallo, MENSAJES } from "./mensajes";
+import { paraMostrar } from "./usuario-actual";
 import type {
   CampoCuenta,
   ResultadoConfirmarEmail,
@@ -30,22 +27,6 @@ import type {
  */
 
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
-
-/**
- * Lo que ven las pantallas. `emailVerificado` se lee de la base en cada llamada (no de la cookie),
- * así cambia apenas se confirma el email.
- */
-async function paraMostrar(u: UsuarioSesion): Promise<UsuarioActual> {
-  const enBase = await dependenciasCuentas().usuarios.porId(u.id);
-  return {
-    nombre: u.nombre,
-    email: u.email,
-    rol: u.rol,
-    imagen: u.imagen,
-    esAdmin: esAdmin(u.rol),
-    emailVerificado: !!enBase?.emailVerificado,
-  };
-}
 
 const MENSAJE_CAMPO: Record<CampoCuenta, string> = {
   nombre: MENSAJES.nombre_invalido,
@@ -98,6 +79,7 @@ export async function ingresar(datos: {
   );
   if (!r.ok) return fallo(r.error);
   await iniciarSesion(r.usuario);
+  await vincularPedidosSinFallar(r.usuario.id);
   return { ok: true, usuario: await paraMostrar(r.usuario) };
 }
 
@@ -136,6 +118,7 @@ export async function restablecerContrasenia(datos: {
   );
   if (!r.ok) return fallo(r.error);
   await iniciarSesion(r.usuario);
+  await vincularPedidosSinFallar(r.usuario.id);
   return { ok: true, usuario: await paraMostrar(r.usuario) };
 }
 
@@ -147,8 +130,22 @@ export async function pedirVerificacionEmail(): Promise<ResultadoPedirLink> {
   return r.ok ? { ok: true } : fallo(r.error === "no_existe" ? "sin_sesion" : r.error);
 }
 
-/** Con el token del link: marca el email como confirmado. No inicia sesión. */
+/**
+ * Si el link de /verificar-email/[token] sirve, sin gastarlo: la página lo usa al abrirse para
+ * mostrar el botón "Confirmar" o el aviso de link vencido.
+ */
+export async function revisarLinkConfirmarEmail(token: string): Promise<ResultadoConfirmarEmail> {
+  const r = await links.linkDeVerificacionValido(dependenciasTokensCuenta(), texto(token, 200));
+  return r.ok ? { ok: true } : fallo(r.error);
+}
+
+/**
+ * Con el token del link: marca el email como confirmado y gasta el link. No inicia sesión. Se
+ * llama desde el botón "Confirmar" (POST), nunca al abrir la página.
+ */
 export async function confirmarEmail(token: string): Promise<ResultadoConfirmarEmail> {
   const r = await links.verificarEmail(dependenciasTokensCuenta(), texto(token, 200));
-  return r.ok ? { ok: true } : fallo(r.error);
+  if (!r.ok) return fallo(r.error);
+  await vincularPedidosSinFallar(r.usuario.id);
+  return { ok: true };
 }

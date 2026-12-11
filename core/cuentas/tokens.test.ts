@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { EmailSaliente } from "../emails/tipos";
 import { RegistroIntentosEnMemoria, RepositorioUsuariosEnMemoria } from "./pruebas/en-memoria";
 import {
-  pedirRecuperacion,
+  linkDeVerificacionValido,
+  pedirRecuperacion as pedirRecuperacionSinEsperar,
   pedirVerificacion,
   restablecerContrasenia,
   TOKENS_CUENTA,
@@ -20,6 +21,15 @@ let enviados: EmailSaliente[];
 let falla: boolean;
 let deps: DependenciasTokensCuenta;
 let n: number;
+/** Tareas mandadas a segundo plano (el email de recuperación). */
+let pendientes: Promise<unknown>[];
+
+/** Pide la recuperación y espera lo que quedó en segundo plano. */
+async function pedirRecuperacion(...args: Parameters<typeof pedirRecuperacionSinEsperar>) {
+  const r = await pedirRecuperacionSinEsperar(...args);
+  await Promise.all(pendientes);
+  return r;
+}
 
 beforeEach(async () => {
   ahora = new Date("2026-12-10T15:00:00Z");
@@ -28,6 +38,7 @@ beforeEach(async () => {
   enviados = [];
   falla = false;
   n = 0;
+  pendientes = [];
   deps = {
     usuarios,
     intentos: new RegistroIntentosEnMemoria(),
@@ -54,6 +65,9 @@ beforeEach(async () => {
       verificar: (t) => `https://tienda/verificar-email/${t}`,
     },
     tienda: "Noah's space",
+    enSegundoPlano: (tarea) => {
+      pendientes.push(tarea());
+    },
   };
   await usuarios.crear({
     email: "ana@example.com",
@@ -160,6 +174,37 @@ describe("recuperar contraseña", () => {
     falla = true;
     expect(await pedirRecuperacion(deps, "ana@example.com", null)).toEqual({ ok: true });
   });
+
+  it("responde sin esperar el envío: tarda lo mismo exista o no la cuenta", async () => {
+    let soltar!: () => void;
+    deps.enviador = {
+      enviar: (e) =>
+        new Promise((listo) => {
+          soltar = () => {
+            enviados.push(e);
+            listo({ ok: true });
+          };
+        }),
+    };
+    expect(await pedirRecuperacionSinEsperar(deps, "ana@example.com", null)).toEqual({ ok: true });
+    expect(pendientes).toHaveLength(1);
+    expect(enviados).toEqual([]);
+    // Recién ahora sale el email.
+    await new Promise((r) => setTimeout(r, 0));
+    soltar();
+    await Promise.all(pendientes);
+    expect(enviados).toHaveLength(1);
+  });
+
+  it("un link usado dos veces a la vez sirve una sola vez", async () => {
+    await pedirRecuperacion(deps, "ana@example.com", null);
+    const resultados = await Promise.all([
+      restablecerContrasenia(deps, "tok1", "nueva-clave-1"),
+      restablecerContrasenia(deps, "tok1", "otra-clave-22"),
+    ]);
+    expect(resultados.filter((r) => r.ok)).toHaveLength(1);
+    expect(resultados.filter((r) => !r.ok)).toEqual([{ ok: false, error: "token_invalido" }]);
+  });
 });
 
 describe("verificar email", () => {
@@ -174,6 +219,33 @@ describe("verificar email", () => {
     expect(await verificarEmail(deps, "tok1")).toMatchObject({ ok: true, usuario: { id: ana.id } });
     expect((await usuarios.porId(ana.id))?.emailVerificado).toEqual(ahora);
     expect(await verificarEmail(deps, "tok1")).toEqual({ ok: false, error: "token_invalido" });
+  });
+
+  it("revisar el link no lo gasta: solo confirmarlo (POST) lo usa", async () => {
+    const ana = (await usuarios.porEmail("ana@example.com"))!;
+    await pedirVerificacion(deps, ana.id);
+    expect(await linkDeVerificacionValido(deps, "tok1")).toEqual({ ok: true });
+    expect(await linkDeVerificacionValido(deps, "tok1")).toEqual({ ok: true });
+    expect((await usuarios.porId(ana.id))?.emailVerificado).toBeNull();
+    expect(await linkDeVerificacionValido(deps, "otro")).toEqual({
+      ok: false,
+      error: "token_invalido",
+    });
+    expect((await verificarEmail(deps, "tok1")).ok).toBe(true);
+    expect(await linkDeVerificacionValido(deps, "tok1")).toEqual({
+      ok: false,
+      error: "token_invalido",
+    });
+  });
+
+  it("confirmar dos veces a la vez el mismo link sirve una sola vez", async () => {
+    const ana = (await usuarios.porEmail("ana@example.com"))!;
+    await pedirVerificacion(deps, ana.id);
+    const resultados = await Promise.all([
+      verificarEmail(deps, "tok1"),
+      verificarEmail(deps, "tok1"),
+    ]);
+    expect(resultados.filter((r) => r.ok)).toHaveLength(1);
   });
 
   it("una cuenta ya verificada no pide otro link", async () => {
