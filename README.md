@@ -221,6 +221,21 @@ npm run digital:archivos -- quitar <id del archivo>
 - **Reintentos:** si falla, queda pendiente y el cron (`/api/cron/emails`, incluido en `todas`) lo reintenta hasta 5 veces. Los errores que no se arreglan solos no se reintentan, por ejemplo un 403 por remitente de prueba o una dirección inválida. Antes de cada envío se chequea que el email siga correspondiendo: no se recuerda una transferencia que ya tiene comprobante.
 - **Sin dominio propio:** con `onboarding@resend.dev`, Resend solo entrega al email del dueño de la cuenta. Para mandarles a los clientes hay que verificar un dominio en resend.com/domains y cambiar `EMAIL_REMITENTE`.
 
+## Avisos a Noah
+
+Emails a `ConfigTienda.emailAvisos`. Si no hay email cargado, no avisa ni falla.
+
+| Aviso                 | Cuándo                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| `aviso_pedido_pagado` | Entra un pago: Mercado Pago aprobado o transferencia confirmada                               |
+| `aviso_comprobante`   | Un comprador sube el comprobante (uno por comprobante)                                        |
+| `aviso_pago_revisar`  | Un pago de Mercado Pago queda para revisar (monto distinto, o pago tardío sin stock)          |
+| `aviso_stock_bajo`    | Un pedido deja algún producto en el umbral de stock bajo o menos (solo el que lo hace cruzar) |
+
+- **Cola:** usan la misma de los emails al comprador (`emails_pedido`), con reintentos e idempotencia: un aviso no sale dos veces. Antes de mandar se chequea que siga correspondiendo.
+- **Contenido:** número de pedido, comprador, total y link al pedido en `/panel`, sin datos de pago. Las plantillas están en `emails/plantillas-avisos.ts`.
+- **Canales:** el puerto `CanalAvisos` (`core/pedidos/puertos.ts`) permite sumar WhatsApp o push. `variosCanales` los junta.
+
 ## Panel de pedidos (admin)
 
 Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/tipos.ts`.

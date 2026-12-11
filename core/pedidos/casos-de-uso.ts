@@ -7,10 +7,16 @@ import {
 import { multiplicar, sumar } from "../compartido/dinero";
 import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
 import type { CotizadorEnvio } from "../envios/puertos";
-import type { TipoEmailPedido } from "../emails/tipos";
+import type { TipoAviso, TipoEmailPedido } from "../emails/tipos";
 import type { Reloj } from "../puertos/reloj";
 import { estaPago, puedeTransicionar } from "./estados";
-import type { CambiosPedido, GeneradorTokens, Registro, RepositorioPedidos } from "./puertos";
+import type {
+  CambiosPedido,
+  CanalAvisos,
+  GeneradorTokens,
+  Registro,
+  RepositorioPedidos,
+} from "./puertos";
 import { EMPRESA_POR_DEFECTO } from "./seguimiento";
 import { COMPROBANTE, PLAZOS } from "./reglas";
 import {
@@ -44,6 +50,11 @@ export interface DependenciasPedidos {
    * se espera que falle; si tira, se ignora: el email no puede revertir ni frenar el pedido.
    */
   avisar?: (pedido: Pedido, tipo: TipoEmailPedido) => Promise<void>;
+  /**
+   * Aviso a Noah (la dueña) por los canales que haya: hoy, email (ver core/emails:
+   * `avisarNoahPorEmail`). Igual que `avisar`: si falla, se ignora.
+   */
+  avisarNoah?: CanalAvisos["avisar"];
 }
 
 export type ErrorPedido =
@@ -86,6 +97,15 @@ async function avisar(deps: DependenciasPedidos, pedido: Pedido, tipo: TipoEmail
   await deps.avisar?.(pedido, tipo).catch(() => {});
 }
 
+/** Aviso a Noah. Nunca tira: un aviso no puede frenar ni revertir el pedido. */
+export async function avisarNoah(deps: DependenciasPedidos, pedido: Pedido, tipo: TipoAviso) {
+  try {
+    await deps.avisarNoah?.(pedido, tipo);
+  } catch {
+    // Se ignora.
+  }
+}
+
 /** Si la operación cambió el pedido, manda el email de ese cambio. */
 async function avisarSiCambio(
   deps: DependenciasPedidos,
@@ -101,9 +121,15 @@ async function despuesDePagar(
   deps: DependenciasPedidos,
   r: ResultadoPedido,
 ): Promise<ResultadoPedido> {
-  if (!r.ok || r.sinCambios || !estaPago(r.pedido.estado)) return r;
+  if (!r.ok || r.sinCambios) return r;
+  if (!estaPago(r.pedido.estado)) {
+    // Pago tardío sin stock: quedó para que Noah lo resuelva.
+    if (r.pedido.requiereRevision) await avisarNoah(deps, r.pedido, "aviso_pago_revisar");
+    return r;
+  }
   if (deps.alPagar) await deps.alPagar(r.pedido).catch(() => {});
   await avisar(deps, r.pedido, "pago_confirmado");
+  await avisarNoah(deps, r.pedido, "aviso_pedido_pagado");
   return r;
 }
 
@@ -242,6 +268,8 @@ export async function crearPedido(
   const r = await deps.repositorio.crear(nuevo, stockFisico(nuevo), registro(deps, COMPRADOR));
   if (r.ok) {
     await avisar(deps, r.pedido, "pedido_recibido");
+    // Si la reserva dejó algún producto en el umbral de stock bajo (lo decide el canal).
+    await avisarNoah(deps, r.pedido, "aviso_stock_bajo");
     return { ok: true, pedido: r.pedido };
   }
   if (r.motivo === "sin_stock")
@@ -341,6 +369,7 @@ export async function subirComprobante(
     },
     registro(deps, COMPRADOR),
   );
+  if (r.ok && !r.sinCambios) await avisarNoah(deps, r.pedido, "aviso_comprobante");
   return avisarSiCambio(deps, r, "comprobante_recibido");
 }
 
