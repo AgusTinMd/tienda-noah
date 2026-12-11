@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoSelector } from "@/componentes/Campo";
-import { IconoArchivo, IconoCerrar, IconoSumar } from "@/componentes/iconos";
+import { IconoCerrar, IconoSumar } from "@/componentes/iconos";
 import { Tarjeta } from "@/componentes/Tarjeta";
+import { ArchivosDigitales } from "../_piezas/ArchivosDigitales";
 import { Dialogo } from "../_piezas/Dialogo";
 import { Interruptor } from "../_piezas/Interruptor";
 import { ListaOrdenable } from "../_piezas/ListaOrdenable";
@@ -25,12 +26,10 @@ import {
   leerPrecio,
   precioEnCampo,
   revisarDatos,
-  tamanio,
   type ErroresProducto,
 } from "./vista";
 
 const TIPOS_FOTO = "image/jpeg,image/png,image/webp";
-const TIPOS_ARCHIVO = "image/png,image/jpeg,image/webp,application/pdf,application/zip,.zip";
 const FALLA = "Algo falló de nuestro lado. Probá de nuevo en un rato.";
 const DEMORA =
   "Tardó demasiado y no sabemos si quedó hecho. Fijate en la lista; si no está, probá de nuevo.";
@@ -103,7 +102,6 @@ export function FormularioProducto({
   const [confirmacion, setConfirmacion] = useState<Confirmacion>(null);
   const [fotos, setFotos] = useState<FotoPanel[]>(inicial?.fotos ?? []);
   const inputFotos = useRef<HTMLInputElement>(null);
-  const inputArchivos = useRef<HTMLInputElement>(null);
 
   const archivado = producto?.estado === "archivado";
   const archivos = producto?.digital?.archivos ?? [];
@@ -565,73 +563,19 @@ export function FormularioProducto({
                     </p>
                   ) : (
                     <>
-                      {archivos.length > 0 ? (
-                        <ul className="flex flex-col gap-1.5">
-                          {archivos.map((a) => (
-                            <li
-                              key={a.id}
-                              className="flex min-h-12 items-center gap-2.5 rounded-campo py-1 pr-1 pl-3 contorno-interno"
-                            >
-                              <IconoArchivo />
-                              <span className="min-w-0 flex-1 text-sm">
-                                <span className="block truncate font-extrabold">{a.nombre}</span>
-                                <span className="text-texto-suave">
-                                  {tamanio(a.tamanioBytes)}
-                                  {a.enPedidos > 0
-                                    ? ` · en ${a.enPedidos === 1 ? "1 pedido" : `${a.enPedidos} pedidos`}`
-                                    : ""}
-                                </span>
-                              </span>
-                              {a.sePuedeQuitar ? (
-                                <button
-                                  type="button"
-                                  disabled={ocupado !== null}
-                                  onClick={() =>
-                                    void enZona("archivos", () =>
-                                      aTiempo(acciones.quitarArchivo(producto.id, a.id)),
-                                    )
-                                  }
-                                  aria-label={`Quitar ${a.nombre}`}
-                                  className="flex size-11 items-center justify-center rounded-full hover:bg-banda"
-                                >
-                                  <IconoCerrar tamano={18} />
-                                </button>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      <input
-                        ref={inputArchivos}
-                        type="file"
-                        accept={TIPOS_ARCHIVO}
-                        multiple
-                        className="sr-only"
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        onChange={(ev) => {
-                          void subirArchivos(ev.target.files);
-                          ev.target.value = "";
-                        }}
+                      <ArchivosDigitales
+                        archivos={archivos}
+                        sePuedeQuitar={(a) => a.sePuedeQuitar}
+                        alElegir={(lista) => void subirArchivos(lista)}
+                        alQuitar={(a) =>
+                          void enZona("archivos", () =>
+                            aTiempo(acciones.quitarArchivo(producto.id, a.id)),
+                          )
+                        }
+                        ocupado={ocupado !== null}
+                        subiendo={ocupado === "archivos"}
+                        error={errorZona.archivos}
                       />
-                      <Boton
-                        variante="contorno"
-                        tamano="chico"
-                        icono={<IconoSumar />}
-                        onClick={() => inputArchivos.current?.click()}
-                        disabled={ocupado !== null}
-                        ancho
-                      >
-                        {ocupado === "archivos" ? "Subiendo…" : "Agregar archivo"}
-                      </Boton>
-                      <ErrorZona texto={errorZona.archivos} />
-                      <p
-                        className={`text-sm ${archivos.length === 0 ? "font-bold text-error" : "text-texto-suave"}`}
-                      >
-                        {archivos.length === 0
-                          ? "Sin archivos, el formato digital no se vende."
-                          : "PNG, JPG, WebP, PDF o ZIP de hasta 50 MB. Se descargan todos juntos. Un archivo que ya está en pedidos no se puede quitar."}
-                      </p>
                     </>
                   )}
                 </div>

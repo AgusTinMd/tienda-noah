@@ -6,6 +6,7 @@ import { descargasDePrueba, pedidosDePrueba } from "./datos";
 import {
   AvisoDePrueba,
   AvisoPedidosDePrueba,
+  ConfirmarDePrueba,
   MisDatosDePrueba,
   PedirDePrueba,
   RestablecerDePrueba,
@@ -55,6 +56,8 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/cuenta">, "searchPar
       <section className="rounded-grande bg-fondo p-6 contorno md:p-8">
         {pantalla === "restablecer" ? (
           <RestablecerDePrueba />
+        ) : pantalla === "confirmar" ? (
+          <ConfirmarDePrueba />
         ) : pantalla === "aviso" ? (
           <AvisoDePrueba />
         ) : (
@@ -66,9 +69,10 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/cuenta">, "searchPar
 }
 
 /**
- * ?pantalla=pedir (por defecto), restablecer (el link siempre vencido), aviso,
- * pedidos (Mi cuenta con pedidos y descargas), vacia (sin pedidos y sin el email confirmado),
- * datos (Mis datos) o google (cambiar la contraseña responde sin_contrasenia). ?falla: errores.
+ * ?pantalla=pedir (por defecto), restablecer (el link siempre vencido), confirmar (el botón de
+ * /verificar-email), aviso, pedidos (Mi cuenta con pedidos y descargas), vacia (sin pedidos y
+ * sin el email confirmado), datos (Mis datos) o google (cambiar la contraseña responde
+ * sin_contrasenia). ?falla: errores.
  */
 export default function VistaCuenta({ searchParams }: PageProps<"/dev/cuenta">) {
   return (
