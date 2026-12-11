@@ -4,10 +4,11 @@ const sesion = vi.hoisted(() => ({
   sesionActual: vi.fn(),
   iniciarSesion: vi.fn(),
   dependenciasCuentas: vi.fn(() => ({
-    usuarios: { porId: async () => ({ emailVerificado: null }) },
+    usuarios: { porId: async () => ({ emailVerificado: null, passwordHash: "hash" }) },
   })),
 }));
 const miCuenta = vi.hoisted(() => ({
+  descargas: vi.fn(),
   pedidos: vi.fn(),
   pedido: vi.fn(),
   vincularPedidos: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("@/infra/mi-cuenta", () => ({ miCuenta }));
 import {
   cambiarContraseniaCuenta,
   cambiarNombreCuenta,
+  misDescargas,
   misPedidos,
   verMiPedido,
 } from "./mi-cuenta";
@@ -36,6 +38,7 @@ describe("mi cuenta", () => {
     sesion.sesionActual.mockResolvedValue(null);
     const resultados = await Promise.all([
       misPedidos(),
+      misDescargas(),
       verMiPedido("t1"),
       cambiarNombreCuenta({ nombre: "Ana" }),
       cambiarContraseniaCuenta({ actual: "a", nueva: "b" }),
@@ -48,6 +51,15 @@ describe("mi cuenta", () => {
     miCuenta.pedidos.mockResolvedValue([{ numero: "NS-0001" }]);
     expect(await misPedidos()).toEqual({ ok: true, pedidos: [{ numero: "NS-0001" }] });
     expect(miCuenta.pedidos).toHaveBeenCalledWith("u1");
+  });
+
+  it("lista las descargas de la cuenta de la sesión", async () => {
+    miCuenta.descargas.mockResolvedValue([{ archivo: "a.png", pedidoNumero: "NS-0001" }]);
+    expect(await misDescargas()).toEqual({
+      ok: true,
+      descargas: [{ archivo: "a.png", pedidoNumero: "NS-0001" }],
+    });
+    expect(miCuenta.descargas).toHaveBeenCalledWith("u1");
   });
 
   it("el detalle de un pedido ajeno no existe", async () => {
@@ -63,7 +75,7 @@ describe("mi cuenta", () => {
     miCuenta.cambiarNombre.mockResolvedValue({ ok: true, usuario: nueva });
     expect(await cambiarNombreCuenta({ nombre: "Ana Pérez" })).toMatchObject({
       ok: true,
-      usuario: { nombre: "Ana Pérez", email: "ana@example.com" },
+      usuario: { nombre: "Ana Pérez", email: "ana@example.com", tieneContrasenia: true },
     });
     expect(sesion.iniciarSesion).toHaveBeenCalledWith(nueva);
     miCuenta.cambiarNombre.mockResolvedValue({ ok: false, error: "nombre_invalido" });
@@ -80,7 +92,18 @@ describe("mi cuenta", () => {
       { ok: true },
     );
     expect(miCuenta.cambiarContrasenia).toHaveBeenCalledWith("u1", "vieja-clave", "nueva-clave");
-    for (const error of ["contrasenia_incorrecta", "sin_contrasenia", "demasiados_intentos"]) {
+    for (const [error, campo] of [
+      ["contrasenia_incorrecta", "actual"],
+      ["contrasenia_invalida", "nueva"],
+    ]) {
+      miCuenta.cambiarContrasenia.mockResolvedValue({ ok: false, error });
+      expect(await cambiarContraseniaCuenta({ actual: "x", nueva: "y" })).toMatchObject({
+        ok: false,
+        error,
+        campo,
+      });
+    }
+    for (const error of ["sin_contrasenia", "demasiados_intentos"]) {
       miCuenta.cambiarContrasenia.mockResolvedValue({ ok: false, error });
       expect(await cambiarContraseniaCuenta({ actual: "x", nueva: "y" })).toMatchObject({
         ok: false,

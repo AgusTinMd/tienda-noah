@@ -1,11 +1,6 @@
 "use server";
 
-import {
-  ingresarConContrasenia,
-  registrarse as registrar,
-  esAdmin,
-} from "@/core/cuentas/casos-de-uso";
-import type { UsuarioSesion } from "@/core/cuentas/tipos";
+import { ingresarConContrasenia, registrarse as registrar } from "@/core/cuentas/casos-de-uso";
 import * as links from "@/core/cuentas/tokens";
 import {
   cerrarSesion,
@@ -17,6 +12,7 @@ import {
 } from "@/infra/sesion";
 import { vincularPedidosSinFallar } from "@/infra/cuentas/vincular-pedidos";
 import { fallo, MENSAJES } from "./mensajes";
+import { paraMostrar } from "./usuario-actual";
 import type {
   CampoCuenta,
   ResultadoConfirmarEmail,
@@ -31,22 +27,6 @@ import type {
  */
 
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
-
-/**
- * Lo que ven las pantallas. `emailVerificado` se lee de la base en cada llamada (no de la cookie),
- * así cambia apenas se confirma el email.
- */
-async function paraMostrar(u: UsuarioSesion): Promise<UsuarioActual> {
-  const enBase = await dependenciasCuentas().usuarios.porId(u.id);
-  return {
-    nombre: u.nombre,
-    email: u.email,
-    rol: u.rol,
-    imagen: u.imagen,
-    esAdmin: esAdmin(u.rol),
-    emailVerificado: !!enBase?.emailVerificado,
-  };
-}
 
 const MENSAJE_CAMPO: Record<CampoCuenta, string> = {
   nombre: MENSAJES.nombre_invalido,
