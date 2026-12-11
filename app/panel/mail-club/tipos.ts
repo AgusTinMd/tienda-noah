@@ -1,23 +1,15 @@
 import type {
   DatosEdicionEntrada,
-  ErrorEdicionPanel,
+  ResultadoBannerMailClub,
   ResultadoEdicionPanel,
 } from "@/app/acciones/tipos";
 
-export type { DatosEdicionEntrada, EdicionPanel, EstadoEdicion } from "@/app/acciones/tipos";
-
-export type CampoEdicion = "mes" | "tematica" | "textoBanner" | "precioFisico" | "precioDigital";
-
-/** En qué campo se muestra cada error del servidor. */
-export const CAMPO_DEL_ERROR: Partial<Record<ErrorEdicionPanel, CampoEdicion>> = {
-  mes_invalido: "mes",
-  mes_repetido: "mes",
-  mes_cerrado: "mes",
-  tematica_larga: "tematica",
-  texto_banner_largo: "textoBanner",
-  precio_invalido: "precioFisico",
-  sin_formatos: "precioFisico",
-};
+export type {
+  CampoEdicion,
+  DatosEdicionEntrada,
+  EdicionPanel,
+  EstadoEdicion,
+} from "@/app/acciones/tipos";
 
 /** Las acciones de app/acciones/panel/mail-club.ts (la vista previa pasa unas simuladas). */
 export interface AccionesMailClub {
@@ -25,4 +17,7 @@ export interface AccionesMailClub {
   editar: (id: string, cambios: Partial<DatosEdicionEntrada>) => Promise<ResultadoEdicionPanel>;
   publicar: (id: string) => Promise<ResultadoEdicionPanel>;
   despublicar: (id: string) => Promise<ResultadoEdicionPanel>;
+  prepararBanner: () => Promise<ResultadoBannerMailClub>;
+  /** Solo para la vista previa: reemplaza el PUT a Storage. */
+  enviarArchivo?: (url: string, archivo: File) => Promise<boolean>;
 }

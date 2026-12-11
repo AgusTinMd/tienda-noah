@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type {
   AdminMailClub,
+  CambiosGuardados,
   DatosEdicion,
   EdicionGuardada,
   RepositorioPanelMailClub,
@@ -41,9 +42,9 @@ export class RepositorioPanelMailClubPrisma implements RepositorioPanelMailClub 
       tematica: e.tematica,
       textoBanner: e.textoBanner,
       imagenBanner: e.imagenBanner,
-      activa: e.activa,
+      publicada: e.activa,
       visible: f.visible,
-      precioFisico: f.formatoFisico?.precio ?? null,
+      precioPapel: f.formatoFisico?.precio ?? null,
       precioDigital: f.formatoDigital?.precio ?? null,
       archivosDigitales: f.formatoDigital?._count.archivos ?? 0,
       vendidas: vendidas.get(f.id) ?? 0,
@@ -68,7 +69,13 @@ export class RepositorioPanelMailClubPrisma implements RepositorioPanelMailClub 
     return f ? this.aEdicion(f, await this.vendidas([f.id])) : null;
   }
 
-  async crear(d: DatosEdicion & { nombre: string; slug: string }) {
+  async crear(
+    d: Omit<DatosEdicion, "rutaBanner" | "publicada"> & {
+      nombre: string;
+      slug: string;
+      imagenBanner: string | null;
+    },
+  ) {
     const f = await this.db.producto.create({
       data: {
         slug: d.slug,
@@ -76,10 +83,16 @@ export class RepositorioPanelMailClubPrisma implements RepositorioPanelMailClub 
         tipo: "mail_club",
         visible: true,
         edicionMailClub: {
-          create: { mes: d.mes, tematica: d.tematica, textoBanner: d.textoBanner, activa: false },
+          create: {
+            mes: d.mes,
+            tematica: d.tematica,
+            textoBanner: d.textoBanner,
+            imagenBanner: d.imagenBanner,
+            activa: false,
+          },
         },
         formatoFisico:
-          d.precioFisico !== null ? { create: { precio: d.precioFisico, stock: null } } : undefined,
+          d.precioPapel !== null ? { create: { precio: d.precioPapel, stock: null } } : undefined,
         formatoDigital:
           d.precioDigital !== null ? { create: { precio: d.precioDigital } } : undefined,
       },
@@ -88,24 +101,27 @@ export class RepositorioPanelMailClubPrisma implements RepositorioPanelMailClub 
     return this.aEdicion(f, new Map());
   }
 
-  async actualizar(
-    id: string,
-    c: Partial<DatosEdicion & { nombre: string; slug: string; activa: boolean }>,
-  ) {
+  async actualizar(id: string, c: CambiosGuardados) {
     await this.db.$transaction(async (tx) => {
       await tx.edicionMailClub.update({
         where: { productoId: id },
-        data: { mes: c.mes, tematica: c.tematica, textoBanner: c.textoBanner, activa: c.activa },
+        data: {
+          mes: c.mes,
+          tematica: c.tematica,
+          textoBanner: c.textoBanner,
+          imagenBanner: c.imagenBanner,
+          activa: c.publicada,
+        },
       });
       if (c.nombre !== undefined || c.slug !== undefined) {
         await tx.producto.update({ where: { id }, data: { nombre: c.nombre, slug: c.slug } });
       }
-      if (c.precioFisico === null) await tx.formatoFisico.deleteMany({ where: { productoId: id } });
-      if (typeof c.precioFisico === "number") {
+      if (c.precioPapel === null) await tx.formatoFisico.deleteMany({ where: { productoId: id } });
+      if (typeof c.precioPapel === "number") {
         await tx.formatoFisico.upsert({
           where: { productoId: id },
-          create: { productoId: id, precio: c.precioFisico, stock: null },
-          update: { precio: c.precioFisico },
+          create: { productoId: id, precio: c.precioPapel, stock: null },
+          update: { precio: c.precioPapel },
         });
       }
       // Quitar el digital borra sus archivos (cascade). Solo si la edición no tiene pedidos.

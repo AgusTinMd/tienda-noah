@@ -5,10 +5,12 @@ import {
   estadoEdicion,
   listarEdiciones,
   periodoDeVenta,
+  prepararBanner,
   publicarEdicion,
   type DatosEdicion,
   type DependenciasPanelMailClub,
 } from "./panel-mail-club";
+import { AlmacenCatalogoFalso } from "./pruebas/panel-en-memoria";
 import { RepositorioPanelMailClubEnMemoria } from "./pruebas/panel-mail-club-en-memoria";
 
 const NOAH = { usuarioId: "u1", email: "noah@example.com" };
@@ -19,15 +21,22 @@ const DIC_21 = new Date("2026-12-21T15:00:00Z");
 
 let ahora: Date;
 let repo: RepositorioPanelMailClubEnMemoria;
+let almacen: AlmacenCatalogoFalso;
 let deps: DependenciasPanelMailClub;
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
 beforeEach(() => {
   ahora = DIC_10;
   repo = new RepositorioPanelMailClubEnMemoria();
+  almacen = new AlmacenCatalogoFalso();
+  let n = 0;
   deps = {
     repositorio: repo,
     configuracion: { diaCorteMailClub: async () => 20 },
     reloj: { ahora: () => ahora },
+    almacen,
+    aleatorio: () => `r${++n}`,
+    urlImagen: (ruta) => `https://cdn.test/${ruta}`,
   };
 });
 
@@ -35,7 +44,7 @@ const enero: DatosEdicion = {
   mes: "2027-01",
   tematica: "Verano en el cerro",
   textoBanner: "¡Unite a mi mail club de enero!",
-  precioFisico: 450000,
+  precioPapel: 450000,
   precioDigital: 220000,
 };
 
@@ -52,7 +61,7 @@ describe("periodo de venta y estado", () => {
   });
 
   it("estado según el mes de entrega de hoy, si está publicada y si es visible", () => {
-    const e = (mes: string, activa: boolean) => ({ mes, activa, visible: true });
+    const e = (mes: string, publicada: boolean) => ({ mes, publicada, visible: true });
     expect(estadoEdicion(e("2026-12", true), DIC_10, 20)).toBe("a_la_venta");
     expect(estadoEdicion(e("2026-12", false), DIC_10, 20)).toBe("oculta");
     expect(estadoEdicion(e("2027-01", true), DIC_10, 20)).toBe("publicada");
@@ -72,9 +81,9 @@ describe("crearEdicion", () => {
       nombre: "Mail club de enero 2027",
       slug: "mail-club-2027-01",
       tematica: "Verano en el cerro",
-      activa: false,
+      publicada: false,
       estado: "oculta",
-      precioFisico: 450000,
+      precioPapel: 450000,
       precioDigital: 220000,
       periodo: { desde: "2026-12-21", hasta: "2027-01-20" },
       vendidas: 0,
@@ -87,15 +96,21 @@ describe("crearEdicion", () => {
 
   it("una edición por mes, y no de un mes que ya cerró", async () => {
     await nueva();
-    expect(await crearEdicion(deps, enero, NOAH)).toEqual({ ok: false, error: "mes_repetido" });
+    expect(await crearEdicion(deps, enero, NOAH)).toEqual({
+      ok: false,
+      error: "mes_repetido",
+      campo: "mes",
+    });
     expect(await crearEdicion(deps, { ...enero, mes: "2026-11" }, NOAH)).toEqual({
       ok: false,
       error: "mes_cerrado",
+      campo: "mes",
     });
     ahora = DIC_21;
     expect(await crearEdicion(deps, { ...enero, mes: "2026-12" }, NOAH)).toEqual({
       ok: false,
       error: "mes_cerrado",
+      campo: "mes",
     });
   });
 
@@ -104,13 +119,20 @@ describe("crearEdicion", () => {
       const r = await crearEdicion(deps, { ...enero, ...d }, NOAH);
       return r.ok ? null : r.error;
     };
+    const campo = async (d: Partial<DatosEdicion>) => {
+      const r = await crearEdicion(deps, { ...enero, ...d }, NOAH);
+      return r.ok ? null : r.campo;
+    };
+    expect(await campo({ textoBanner: "x".repeat(201) })).toBe("textoBanner");
+    expect(await campo({ precioDigital: 0 })).toBe("precioDigital");
+    expect(await campo({ precioPapel: null, precioDigital: null })).toBe("precioPapel");
     expect(await error({ mes: "2027-13" })).toBe("mes_invalido");
     expect(await error({ mes: "enero" })).toBe("mes_invalido");
     expect(await error({ tematica: "x".repeat(121) })).toBe("tematica_larga");
     expect(await error({ textoBanner: "x".repeat(201) })).toBe("texto_banner_largo");
-    expect(await error({ precioFisico: 0 })).toBe("precio_invalido");
+    expect(await error({ precioPapel: 0 })).toBe("precio_invalido");
     expect(await error({ precioDigital: 1.5 })).toBe("precio_invalido");
-    expect(await error({ precioFisico: null, precioDigital: null })).toBe("sin_formatos");
+    expect(await error({ precioPapel: null, precioDigital: null })).toBe("sin_formatos");
     expect(await error({ tematica: "" })).toBeNull();
   });
 });
@@ -121,11 +143,11 @@ describe("publicar y despublicar", () => {
     const ene = await nueva();
     expect(await publicarEdicion(deps, dic.id, true, NOAH)).toMatchObject({
       ok: true,
-      edicion: { activa: true, estado: "a_la_venta" },
+      edicion: { publicada: true, estado: "a_la_venta" },
     });
     expect(await publicarEdicion(deps, ene.id, true, NOAH)).toMatchObject({
       ok: true,
-      edicion: { activa: true, estado: "publicada" },
+      edicion: { publicada: true, estado: "publicada" },
     });
     expect(repo.cambios.at(-1)!.detalle).toBe("Mail club: publicó la edición de enero 2027");
     expect(await publicarEdicion(deps, dic.id, false, NOAH)).toMatchObject({
@@ -151,8 +173,8 @@ describe("publicar y despublicar", () => {
 describe("editarEdicion", () => {
   it("cambia temática, banner y precios, y registra qué cambió", async () => {
     const e = await nueva();
-    const r = await editarEdicion(deps, e.id, { tematica: "Sorpresa", precioFisico: 500000 }, NOAH);
-    expect(r).toMatchObject({ ok: true, edicion: { tematica: "Sorpresa", precioFisico: 500000 } });
+    const r = await editarEdicion(deps, e.id, { tematica: "Sorpresa", precioPapel: 500000 }, NOAH);
+    expect(r).toMatchObject({ ok: true, edicion: { tematica: "Sorpresa", precioPapel: 500000 } });
     expect(repo.cambios.at(-1)!.detalle).toBe(
       "Mail club: enero 2027: temática, precio en papel $4.500 → $5.000",
     );
@@ -164,6 +186,7 @@ describe("editarEdicion", () => {
     expect(await editarEdicion(deps, e.id, { mes: "2027-02" }, NOAH)).toEqual({
       ok: false,
       error: "mes_repetido",
+      campo: "mes",
     });
     const r = await editarEdicion(deps, e.id, { mes: "2027-03" }, NOAH);
     expect(r).toMatchObject({
@@ -174,6 +197,7 @@ describe("editarEdicion", () => {
     expect(await editarEdicion(deps, e.id, { mes: "2027-04" }, NOAH)).toEqual({
       ok: false,
       error: "tiene_pedidos",
+      campo: "mes",
     });
   });
 
@@ -183,6 +207,7 @@ describe("editarEdicion", () => {
     expect(await editarEdicion(deps, e.id, { precioDigital: null }, NOAH)).toEqual({
       ok: false,
       error: "tiene_pedidos",
+      campo: "precioDigital",
     });
     expect((await editarEdicion(deps, e.id, { precioDigital: 250000 }, NOAH)).ok).toBe(true);
   });
@@ -206,5 +231,74 @@ describe("listarEdiciones", () => {
       ["2026-12", "oculta", 0],
       ["2026-11", "cerrada", 31],
     ]);
+  });
+});
+
+describe("publicada en los datos", () => {
+  it("se puede crear ya publicada y publicar o despublicar al editar", async () => {
+    const e = await nueva({ publicada: true });
+    expect(e).toMatchObject({ publicada: true, estado: "publicada" });
+    expect(repo.cambios.at(-1)!.detalle).toBe(
+      "Mail club: creó la edición de enero 2027 (publicada)",
+    );
+    const r = await editarEdicion(deps, e.id, { publicada: false, tematica: "Otra" }, NOAH);
+    expect(r).toMatchObject({ ok: true, edicion: { publicada: false, estado: "oculta" } });
+    expect(repo.cambios.at(-1)!.detalle).toBe("Mail club: enero 2027: temática, despublicada");
+  });
+});
+
+describe("banner", () => {
+  async function subido(contenido = PNG) {
+    const p = await prepararBanner(deps);
+    if (!p.ok) throw new Error();
+    almacen.subir("imagenes", p.ruta, contenido);
+    return p;
+  }
+
+  it("se prepara la subida al bucket imagenes, con la URL para la vista previa", async () => {
+    expect(await prepararBanner(deps)).toEqual({
+      ok: true,
+      ruta: "mail-club/r1",
+      urlSubida: "https://storage.test/subir/imagenes/mail-club/r1",
+      url: "https://cdn.test/mail-club/r1",
+      limites: {
+        tiposPermitidos: ["image/jpeg", "image/png", "image/webp"],
+        tamanioMaximoBytes: 5242880,
+      },
+    });
+  });
+
+  it("se valida al crear y la edición trae su URL", async () => {
+    const p = await subido();
+    const e = await nueva({ rutaBanner: p.ruta });
+    expect(e).toMatchObject({ imagenBanner: p.ruta, banner: p.url });
+  });
+
+  it("al reemplazarlo se borra el anterior; sin rutaBanner queda como estaba", async () => {
+    const viejo = await subido();
+    const e = await nueva({ rutaBanner: viejo.ruta });
+    const nuevo = await subido();
+    const r = await editarEdicion(deps, e.id, { rutaBanner: nuevo.ruta }, NOAH);
+    expect(r).toMatchObject({ ok: true, edicion: { imagenBanner: nuevo.ruta } });
+    expect(almacen.borrados).toEqual([`imagenes/${viejo.ruta}`]);
+    expect(repo.cambios.at(-1)!.detalle).toBe("Mail club: enero 2027: imagen del banner");
+    const sinCambio = await editarEdicion(deps, e.id, { tematica: "Otra" }, NOAH);
+    expect(sinCambio).toMatchObject({ ok: true, edicion: { imagenBanner: nuevo.ruta } });
+  });
+
+  it("rechaza lo que no es imagen, rutas ajenas y archivos que no llegaron", async () => {
+    const pdf = await subido(new TextEncoder().encode("%PDF-1.7 hola"));
+    expect(await crearEdicion(deps, { ...enero, rutaBanner: pdf.ruta }, NOAH)).toEqual({
+      ok: false,
+      error: "banner_invalido",
+      campo: "banner",
+    });
+    expect(almacen.borrados).toEqual([`imagenes/${pdf.ruta}`]);
+    for (const ruta of ["productos/x/r1", "mail-club/../x", "mail-club/nada"]) {
+      expect(await crearEdicion(deps, { ...enero, rutaBanner: ruta }, NOAH)).toMatchObject({
+        error: "banner_invalido",
+      });
+    }
+    expect(repo.ediciones.size).toBe(0);
   });
 });

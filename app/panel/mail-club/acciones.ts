@@ -2,6 +2,7 @@ import {
   crearEdicion,
   despublicarEdicion,
   editarEdicion,
+  prepararBannerMailClub,
   publicarEdicion,
 } from "@/app/acciones/panel/mail-club";
 import { verConfiguracionPanel } from "@/app/acciones/panel/configuracion";
@@ -15,6 +16,7 @@ export const accionesMailClub: AccionesMailClub = {
   editar: editarEdicion,
   publicar: publicarEdicion,
   despublicar: despublicarEdicion,
+  prepararBanner: prepararBannerMailClub,
 };
 
 /** Los meses que se pueden elegir hoy, con el día de corte de la configuración. */

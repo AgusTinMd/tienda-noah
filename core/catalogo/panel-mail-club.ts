@@ -2,13 +2,17 @@ import type { Centavos } from "../compartido/dinero";
 import { sumarMeses, type Mes } from "../compartido/fechas";
 import type { Reloj } from "../puertos/reloj";
 import { mesDeEntrega } from "./mail-club";
+import type { AlmacenCatalogo } from "./panel-tipos";
+import { FOTOS, tipoDeFoto } from "./panel-reglas";
+import { BYTES_PARA_DETECTAR } from "../pagos/tipo-archivo";
 import type { ConfiguracionCatalogo } from "./puertos";
 
 /*
  * Ediciones del mail club desde el panel (solo admin). Cada edición es un producto de tipo
  * mail_club con su carta del mes: se vende desde el día después del corte del mes anterior
  * hasta el día de corte (ConfigTienda, 20 por defecto). Pueden estar publicadas varias a la vez;
- * se vende solo la que le toca por fecha. El banner de portada queda para otra tarea.
+ * se vende solo la que le toca por fecha. El banner se sube directo al bucket `imagenes` (como
+ * las fotos de productos) y se valida al guardar la edición.
  */
 
 export const MAIL_CLUB = { maxTematica: 120, maxTextoBanner: 200 } as const;
@@ -51,13 +55,13 @@ export function periodoDeVenta(mes: Mes, diaCorte: number): { desde: string; has
 }
 
 export function estadoEdicion(
-  e: { mes: Mes; activa: boolean; visible: boolean },
+  e: { mes: Mes; publicada: boolean; visible: boolean },
   ahora: Date,
   diaCorte: number,
 ): EstadoEdicion {
   const vigente = mesDeEntrega(ahora, diaCorte);
   if (e.mes < vigente) return "cerrada";
-  if (!e.activa || !e.visible) return "oculta";
+  if (!e.publicada || !e.visible) return "oculta";
   return e.mes === vigente ? "a_la_venta" : "publicada";
 }
 
@@ -70,10 +74,11 @@ export interface EdicionGuardada {
   mes: Mes;
   tematica: string;
   textoBanner: string;
+  /** Ruta de la imagen del banner en el bucket `imagenes`. */
   imagenBanner: string | null;
-  activa: boolean;
+  publicada: boolean;
   visible: boolean;
-  precioFisico: Centavos | null;
+  precioPapel: Centavos | null;
   precioDigital: Centavos | null;
   /** Archivos cargados del formato digital (sin archivo, el digital no se vende). */
   archivosDigitales: number;
@@ -86,6 +91,8 @@ export interface EdicionGuardada {
 export interface EdicionPanel extends EdicionGuardada {
   estado: EstadoEdicion;
   periodo: { desde: string; hasta: string };
+  /** URL pública del banner, o null. */
+  banner: string | null;
 }
 
 export interface DatosEdicion {
@@ -94,10 +101,23 @@ export interface DatosEdicion {
   tematica: string;
   textoBanner: string;
   /** Precio en papel; null si no se vende en papel. */
-  precioFisico: Centavos | null;
+  precioPapel: Centavos | null;
   /** Precio digital; null si no se vende digital. */
   precioDigital: Centavos | null;
+  /** Sin el campo: al crear queda oculta; al editar, como estaba. */
+  publicada?: boolean;
+  /** Ruta de un banner recién subido (prepararBanner). Sin el campo, el banner queda como estaba. */
+  rutaBanner?: string;
 }
+
+export type CambiosGuardados = Partial<
+  Omit<DatosEdicion, "rutaBanner" | "publicada"> & {
+    nombre: string;
+    slug: string;
+    publicada: boolean;
+    imagenBanner: string | null;
+  }
+>;
 
 export interface AdminMailClub {
   usuarioId: string;
@@ -109,11 +129,14 @@ export interface RepositorioPanelMailClub {
   listar(): Promise<EdicionGuardada[]>;
   obtener(id: string): Promise<EdicionGuardada | null>;
   /** Crea el producto mail_club (visible, papel sin límite de stock) con su edición, no publicada. */
-  crear(datos: DatosEdicion & { nombre: string; slug: string }): Promise<EdicionGuardada>;
-  actualizar(
-    id: string,
-    cambios: Partial<DatosEdicion & { nombre: string; slug: string; activa: boolean }>,
+  crear(
+    datos: Omit<DatosEdicion, "rutaBanner" | "publicada"> & {
+      nombre: string;
+      slug: string;
+      imagenBanner: string | null;
+    },
   ): Promise<EdicionGuardada>;
+  actualizar(id: string, cambios: CambiosGuardados): Promise<EdicionGuardada>;
   registrarCambio(cambio: { detalle: string; admin: AdminMailClub; en: Date }): Promise<void>;
 }
 
@@ -121,6 +144,11 @@ export interface DependenciasPanelMailClub {
   repositorio: RepositorioPanelMailClub;
   configuracion: ConfiguracionCatalogo;
   reloj: Reloj;
+  almacen: AlmacenCatalogo;
+  /** Parte aleatoria de las rutas nuevas (letras, números, "_" y "-"). */
+  aleatorio: () => string;
+  /** URL pública de una ruta del bucket `imagenes`. */
+  urlImagen: (ruta: string) => string;
 }
 
 export type ErrorEdicion =
@@ -133,24 +161,35 @@ export type ErrorEdicion =
   | "texto_banner_largo"
   | "precio_invalido"
   | "sin_formatos"
-  | "tiene_pedidos";
+  | "tiene_pedidos"
+  | "banner_invalido";
 
-export type ResultadoEdicion =
-  { ok: true; edicion: EdicionPanel } | { ok: false; error: ErrorEdicion };
+/** El campo del formulario que hay que marcar. */
+export type CampoEdicion =
+  "mes" | "tematica" | "textoBanner" | "precioPapel" | "precioDigital" | "banner";
 
-const fallo = (error: ErrorEdicion) => ({ ok: false as const, error });
+export type FalloEdicion = { ok: false; error: ErrorEdicion; campo?: CampoEdicion };
+export type ResultadoEdicion = { ok: true; edicion: EdicionPanel } | FalloEdicion;
+
+const fallo = (error: ErrorEdicion, campo?: CampoEdicion): FalloEdicion =>
+  campo ? { ok: false, error, campo } : { ok: false, error };
 
 const mesValido = (mes: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(mes);
 const precioValido = (p: Centavos | null) => p === null || (Number.isInteger(p) && p > 0);
 const pesos = (c: Centavos | null) =>
   c === null ? "sin" : `$${(c / 100).toLocaleString("es-AR")}`;
 
-function validar(d: DatosEdicion): ErrorEdicion | null {
-  if (!mesValido(d.mes)) return "mes_invalido";
-  if (d.tematica.length > MAIL_CLUB.maxTematica) return "tematica_larga";
-  if (d.textoBanner.length > MAIL_CLUB.maxTextoBanner) return "texto_banner_largo";
-  if (!precioValido(d.precioFisico) || !precioValido(d.precioDigital)) return "precio_invalido";
-  if (d.precioFisico === null && d.precioDigital === null) return "sin_formatos";
+function validar(d: DatosEdicion): FalloEdicion | null {
+  if (!mesValido(d.mes)) return fallo("mes_invalido", "mes");
+  if (d.tematica.length > MAIL_CLUB.maxTematica) return fallo("tematica_larga", "tematica");
+  if (d.textoBanner.length > MAIL_CLUB.maxTextoBanner) {
+    return fallo("texto_banner_largo", "textoBanner");
+  }
+  if (!precioValido(d.precioPapel)) return fallo("precio_invalido", "precioPapel");
+  if (!precioValido(d.precioDigital)) return fallo("precio_invalido", "precioDigital");
+  if (d.precioPapel === null && d.precioDigital === null) {
+    return fallo("sin_formatos", "precioPapel");
+  }
   return null;
 }
 
@@ -159,12 +198,15 @@ const identidad = (mes: Mes) => ({
   slug: `mail-club-${mes}`,
 });
 
+const CARPETA_BANNERS = "mail-club/";
+
 async function vista(deps: DependenciasPanelMailClub, e: EdicionGuardada): Promise<EdicionPanel> {
   const diaCorte = await deps.configuracion.diaCorteMailClub();
   return {
     ...e,
     estado: estadoEdicion(e, deps.reloj.ahora(), diaCorte),
     periodo: periodoDeVenta(e.mes, diaCorte),
+    banner: e.imagenBanner ? deps.urlImagen(e.imagenBanner) : null,
   };
 }
 
@@ -190,6 +232,56 @@ export async function verEdicion(
   return e ? { ok: true, edicion: await vista(deps, e) } : fallo("no_existe");
 }
 
+export type ResultadoPreparacionBanner =
+  | {
+      ok: true;
+      ruta: string;
+      urlSubida: string;
+      /** URL pública para la vista previa, una vez subido. */
+      url: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | FalloEdicion;
+
+/**
+ * Paso 1 del banner: URL firmada para subir la imagen al bucket `imagenes`. Después se manda la
+ * ruta como `rutaBanner` al crear o editar la edición, que la valida. Una subida que nunca se
+ * guarda queda huérfana en el bucket (no rompe nada).
+ */
+export async function prepararBanner(
+  deps: DependenciasPanelMailClub,
+): Promise<ResultadoPreparacionBanner> {
+  const ruta = `${CARPETA_BANNERS}${deps.aleatorio()}`;
+  return {
+    ok: true,
+    ruta,
+    urlSubida: await deps.almacen.urlDeSubida("imagenes", ruta),
+    url: deps.urlImagen(ruta),
+    limites: {
+      tiposPermitidos: FOTOS.tiposPermitidos,
+      tamanioMaximoBytes: FOTOS.tamanioMaximoBytes,
+    },
+  };
+}
+
+/** Valida el banner subido: ruta de prepararBanner, JPG, PNG o WebP por contenido, hasta 5 MB. */
+async function bannerValido(deps: DependenciasPanelMailClub, ruta: string): Promise<boolean> {
+  const resto = ruta.slice(CARPETA_BANNERS.length);
+  if (!ruta.startsWith(CARPETA_BANNERS) || !/^[A-Za-z0-9_-]+$/.test(resto)) return false;
+  const archivo = await deps.almacen.leerInicio("imagenes", ruta, BYTES_PARA_DETECTAR);
+  if (!archivo) return false;
+  const sirve =
+    tipoDeFoto(archivo.inicio) !== null && archivo.tamanioBytes <= FOTOS.tamanioMaximoBytes;
+  if (!sirve) await deps.almacen.borrar("imagenes", ruta).catch(() => {});
+  return sirve;
+}
+
+/** Borra del bucket un banner que se reemplazó (sin cortar si falla). */
+const borrarBanner = (deps: DependenciasPanelMailClub, ruta: string | null) =>
+  ruta?.startsWith(CARPETA_BANNERS)
+    ? deps.almacen.borrar("imagenes", ruta).catch(() => {})
+    : Promise.resolve();
+
 /** El mes ya cerró si su carta ya no se puede vender (es anterior al mes de entrega de hoy). */
 async function mesCerrado(deps: DependenciasPanelMailClub, mes: Mes) {
   const diaCorte = await deps.configuracion.diaCorteMailClub();
@@ -202,7 +294,10 @@ const limpiar = (d: DatosEdicion): DatosEdicion => ({
   textoBanner: d.textoBanner.trim(),
 });
 
-/** Crea la edición sin publicar (oculta). Una por mes, y no de un mes que ya cerró. */
+/**
+ * Crea la edición, oculta salvo que venga `publicada: true`. Una por mes, y no de un mes que ya
+ * cerró. Con `rutaBanner`, valida y guarda el banner.
+ */
 export async function crearEdicion(
   deps: DependenciasPanelMailClub,
   datos: DatosEdicion,
@@ -210,18 +305,36 @@ export async function crearEdicion(
 ): Promise<ResultadoEdicion> {
   const d = limpiar(datos);
   const problema = validar(d);
-  if (problema) return fallo(problema);
-  if (await mesCerrado(deps, d.mes)) return fallo("mes_cerrado");
-  if ((await deps.repositorio.listar()).some((e) => e.mes === d.mes)) return fallo("mes_repetido");
-  const e = await deps.repositorio.crear({ ...d, ...identidad(d.mes) });
-  await registrar(deps, admin, `creó la edición de ${nombreDelMes(d.mes)}`);
+  if (problema) return problema;
+  if (await mesCerrado(deps, d.mes)) return fallo("mes_cerrado", "mes");
+  if ((await deps.repositorio.listar()).some((e) => e.mes === d.mes)) {
+    return fallo("mes_repetido", "mes");
+  }
+  if (d.rutaBanner !== undefined && !(await bannerValido(deps, d.rutaBanner))) {
+    return fallo("banner_invalido", "banner");
+  }
+  let e = await deps.repositorio.crear({
+    mes: d.mes,
+    tematica: d.tematica,
+    textoBanner: d.textoBanner,
+    precioPapel: d.precioPapel,
+    precioDigital: d.precioDigital,
+    imagenBanner: d.rutaBanner ?? null,
+    ...identidad(d.mes),
+  });
+  if (d.publicada) e = await deps.repositorio.actualizar(e.id, { publicada: true });
+  await registrar(
+    deps,
+    admin,
+    `creó la edición de ${nombreDelMes(d.mes)}${d.publicada ? " (publicada)" : ""}`,
+  );
   return { ok: true, edicion: await vista(deps, e) };
 }
 
 /**
  * Cambia solo lo que se manda. El mes se puede cambiar si la edición no tiene pedidos y el mes
  * nuevo está libre y no cerró (cambian también el nombre y el slug). Con pedidos no se quita un
- * formato. Una cerrada no se edita.
+ * formato. Una cerrada no se edita. `publicada` y `rutaBanner` también se aplican acá.
  */
 export async function editarEdicion(
   deps: DependenciasPanelMailClub,
@@ -236,40 +349,58 @@ export async function editarEdicion(
     mes: cambios.mes ?? antes.mes,
     tematica: cambios.tematica ?? antes.tematica,
     textoBanner: cambios.textoBanner ?? antes.textoBanner,
-    precioFisico: cambios.precioFisico !== undefined ? cambios.precioFisico : antes.precioFisico,
+    precioPapel: cambios.precioPapel !== undefined ? cambios.precioPapel : antes.precioPapel,
     precioDigital:
       cambios.precioDigital !== undefined ? cambios.precioDigital : antes.precioDigital,
   });
   const problema = validar(despues);
-  if (problema) return fallo(problema);
+  if (problema) return problema;
 
-  const quitaFormato =
-    (antes.precioFisico !== null && despues.precioFisico === null) ||
-    (antes.precioDigital !== null && despues.precioDigital === null);
-  if (quitaFormato && antes.enPedidos > 0) return fallo("tiene_pedidos");
+  if (antes.enPedidos > 0) {
+    if (antes.precioPapel !== null && despues.precioPapel === null) {
+      return fallo("tiene_pedidos", "precioPapel");
+    }
+    if (antes.precioDigital !== null && despues.precioDigital === null) {
+      return fallo("tiene_pedidos", "precioDigital");
+    }
+  }
 
   const partes: string[] = [];
-  const extra: { nombre?: string; slug?: string } = {};
+  const extra: CambiosGuardados = {};
   if (despues.mes !== antes.mes) {
-    if (antes.enPedidos > 0) return fallo("tiene_pedidos");
-    if (await mesCerrado(deps, despues.mes)) return fallo("mes_cerrado");
+    if (antes.enPedidos > 0) return fallo("tiene_pedidos", "mes");
+    if (await mesCerrado(deps, despues.mes)) return fallo("mes_cerrado", "mes");
     if ((await deps.repositorio.listar()).some((e) => e.mes === despues.mes && e.id !== id)) {
-      return fallo("mes_repetido");
+      return fallo("mes_repetido", "mes");
     }
     Object.assign(extra, identidad(despues.mes));
     partes.push(`mes → ${nombreDelMes(despues.mes)}`);
   }
+  const nuevoBanner =
+    cambios.rutaBanner !== undefined && cambios.rutaBanner !== antes.imagenBanner
+      ? cambios.rutaBanner
+      : null;
+  if (nuevoBanner !== null) {
+    if (!(await bannerValido(deps, nuevoBanner))) return fallo("banner_invalido", "banner");
+    extra.imagenBanner = nuevoBanner;
+  }
   if (despues.tematica !== antes.tematica) partes.push("temática");
   if (despues.textoBanner !== antes.textoBanner) partes.push("texto del banner");
-  if (despues.precioFisico !== antes.precioFisico) {
-    partes.push(`precio en papel ${pesos(antes.precioFisico)} → ${pesos(despues.precioFisico)}`);
+  if (nuevoBanner !== null) partes.push("imagen del banner");
+  if (despues.precioPapel !== antes.precioPapel) {
+    partes.push(`precio en papel ${pesos(antes.precioPapel)} → ${pesos(despues.precioPapel)}`);
   }
   if (despues.precioDigital !== antes.precioDigital) {
     partes.push(`precio digital ${pesos(antes.precioDigital)} → ${pesos(despues.precioDigital)}`);
   }
+  if (cambios.publicada !== undefined && cambios.publicada !== antes.publicada) {
+    extra.publicada = cambios.publicada;
+    partes.push(cambios.publicada ? "publicada" : "despublicada");
+  }
   if (partes.length === 0) return { ok: true, edicion: await vista(deps, antes) };
 
   const e = await deps.repositorio.actualizar(id, { ...despues, ...extra });
+  if (nuevoBanner !== null) await borrarBanner(deps, antes.imagenBanner);
   await registrar(deps, admin, `${nombreDelMes(antes.mes)}: ${partes.join(", ")}`);
   return { ok: true, edicion: await vista(deps, e) };
 }
@@ -287,8 +418,8 @@ export async function publicarEdicion(
   const antes = await deps.repositorio.obtener(id);
   if (!antes) return fallo("no_existe");
   if (await mesCerrado(deps, antes.mes)) return fallo("edicion_cerrada");
-  if (antes.activa === publicada) return { ok: true, edicion: await vista(deps, antes) };
-  const e = await deps.repositorio.actualizar(id, { activa: publicada });
+  if (antes.publicada === publicada) return { ok: true, edicion: await vista(deps, antes) };
+  const e = await deps.repositorio.actualizar(id, { publicada });
   await registrar(
     deps,
     admin,

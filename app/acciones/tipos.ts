@@ -17,7 +17,8 @@ import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
 import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
 import type { Configuracion } from "@/core/configuracion/tipos";
-import type { EdicionPanel } from "@/core/catalogo/panel-mail-club";
+import type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
+import type { CampoEdicion, EdicionPanel } from "@/core/catalogo/panel-mail-club";
 import type { ResumenPanel } from "@/core/pedidos/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
 import type { DetallePedidoPanel, FilaPedidoPanel } from "@/core/pedidos/vista-panel";
@@ -643,30 +644,103 @@ export type FalloConfiguracion = Fallo<ErrorConfiguracionPanel> & { campo?: Camp
 export type ResultadoGuardarConfiguracion =
   { ok: true; configuracion: Configuracion } | FalloConfiguracion;
 
+// ─────────────────────────────── Panel: zonas de envío (app/acciones/panel/zonas.ts) ───────────────────────────────
+//
+//   listarZonas(): Promise<ResultadoListaZonas>
+//     (todas, activas y pausadas, en orden; y `provinciasSinZona`: las provincias que no tienen
+//     ninguna zona activa, para el aviso de la maqueta)
+//   crearZona(datos: DatosZonaEntrada): Promise<ResultadoZonaPanel>   (queda última)
+//   editarZona(id, cambios: Partial<DatosZonaEntrada>): Promise<ResultadoZonaPanel>
+//     (cambia solo lo que se manda)
+//   activarZona(id) / pausarZona(id): Promise<ResultadoZonaPanel>
+//     (pausada no cotiza: sus provincias no pueden comprar con envío)
+//   borrarZona(id): Promise<ResultadoAccionZona>
+//     (solo si ningún pedido la usó; si no, "tiene_pedidos" y se ofrece pausar)
+//   ordenarZonas(ids: string[]): Promise<ResultadoAccionZona>   (todas, en el orden nuevo)
+//
+// Reglas:
+// - Provincias: las 24 de PROVINCIAS (se aceptan sin tildes o con nombres comunes como "CABA";
+//   vuelven con el nombre oficial). Una provincia puede estar en dos zonas: gana la de más arriba.
+// - Códigos postales: sueltos ("4000", o el CPA "T4000ABC") o rangos ("4000-4199"). Vuelven
+//   normalizados. El código gana sobre la provincia. Un mismo código (o rangos que se
+//   pisan) no puede estar en dos zonas activas: "codigo_en_otra_zona" trae `conflicto`.
+// - Al menos una provincia o un código. Precio en centavos, de 0 para arriba (0 = gratis).
+// Solo para admin. Cada cambio queda registrado con el email del admin.
+
+export type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
+
+export interface DatosZonaEntrada {
+  nombre: string;
+  provincias: string[];
+  codigosPostales: string[];
+  precio: Centavos;
+  plazoEstimado: string;
+  /** Por defecto true al crear. */
+  activa?: boolean;
+}
+
+export type ErrorZonaPanel =
+  | "no_autorizado"
+  | "no_existe"
+  | "falta_nombre"
+  | "nombre_largo"
+  | "precio_invalido"
+  | "plazo_largo"
+  | "provincia_invalida"
+  | "codigo_invalido"
+  /** Ni provincias ni códigos postales. */
+  | "sin_cobertura"
+  /** Un código o rango ya está en otra zona activa: ver `conflicto`. */
+  | "codigo_en_otra_zona"
+  /** Borrar una zona que usó algún pedido: pausarla. */
+  | "tiene_pedidos"
+  | "lista_invalida";
+
+export type FalloZona = Fallo<ErrorZonaPanel> & {
+  /** Solo en "codigo_en_otra_zona": el código o rango de esta zona y la zona con la que choca. */
+  conflicto?: { codigo: string; zona: string };
+};
+
+export type ResultadoListaZonas =
+  { ok: true; zonas: ZonaPanel[]; provinciasSinZona: string[] } | NoAutorizado;
+
+export type ResultadoZonaPanel = { ok: true; zona: ZonaPanel } | FalloZona;
+
+export type ResultadoAccionZona = { ok: true } | FalloZona;
+
 // ─────────────────────────────── Panel: mail club (app/acciones/panel/mail-club.ts) ───────────────────────────────
 //
 //   listarEdiciones(): Promise<ResultadoListaEdiciones>   (de la más nueva a la más vieja)
 //   verEdicion(id): Promise<ResultadoEdicionPanel>
 //   crearEdicion(datos: DatosEdicionEntrada): Promise<ResultadoEdicionPanel>
-//     (queda oculta; nombre "Mail club de enero 2027" y slug "mail-club-2027-01" salen del mes.
-//     Una por mes, y no de un mes que ya cerró)
+//     (oculta salvo `publicada: true`; nombre "Mail club de enero 2027" y slug
+//     "mail-club-2027-01" salen del mes. Una por mes, y no de un mes que ya cerró)
 //   editarEdicion(id, cambios: Partial<DatosEdicionEntrada>): Promise<ResultadoEdicionPanel>
-//     (solo lo que se manda. El mes se cambia solo sin pedidos; con pedidos tampoco se saca un
-//     formato. Una edición cerrada no se edita)
+//     (solo lo que se manda, `publicada` incluido. El mes se cambia solo sin pedidos; con
+//     pedidos tampoco se saca un formato. Una edición cerrada no se edita)
 //   publicarEdicion(id) / despublicarEdicion(id): Promise<ResultadoEdicionPanel>
+//
+// Banner, en tres pasos como las fotos de productos (JPG, PNG o WebP de hasta 5 MB):
+//   1. prepararBannerMailClub(): Promise<ResultadoBannerMailClub>   → { ruta, urlSubida, url }
+//   2. En el navegador: fetch(urlSubida, { method: "PUT", body: archivo,
+//      headers: { "content-type": archivo.type } }). `url` sirve para la vista previa.
+//   3. `rutaBanner: ruta` en crearEdicion o editarEdicion: se valida al guardar (por el
+//      contenido) y reemplaza al anterior, que se borra. Sin `rutaBanner`, queda como estaba.
 //
 // Reglas (corte: ConfigTienda.diaCorteMailClub, 20 por defecto):
 // - La carta de un mes se vende desde el día después del corte del mes anterior hasta el corte
 //   (`periodo`, fechas AAAA-MM-DD). Ej.: enero 2027, del 21/12 al 20/01.
 // - Pueden estar publicadas varias a la vez: se vende solo la que le toca por fecha.
-// - `estado`: "a_la_venta" (se puede comprar hoy), "publicada" (lista, abre el `periodo.desde`),
-//   "oculta" (sin publicar) o "cerrada" (ya pasó su corte; `vendidas` queda como registro).
+// - `estado`, ya calculado: "a_la_venta" (se puede comprar hoy), "publicada" (lista, abre el
+//   `periodo.desde`), "oculta" (sin publicar) o "cerrada" (ya pasó su corte).
+// - `vendidas`: unidades en pedidos pagos.
 // - Precios en centavos; null = no se vende en ese formato (al menos uno). El papel no tiene
 //   límite de stock. Para vender el digital hace falta cargar su archivo: todavía no hay acción
-//   para eso en el mail club (ver `archivosDigitales`). El banner de portada va en otra tarea.
+//   para eso en el mail club (ver `archivosDigitales`).
+// - Los errores traen `campo` para marcar el dato del formulario.
 // Solo para admin. Cada cambio queda registrado con el email del admin.
 
-export type { EdicionPanel, EstadoEdicion } from "@/core/catalogo/panel-mail-club";
+export type { CampoEdicion, EdicionPanel, EstadoEdicion } from "@/core/catalogo/panel-mail-club";
 
 export interface DatosEdicionEntrada {
   /** AAAA-MM. */
@@ -674,8 +748,12 @@ export interface DatosEdicionEntrada {
   /** Vacía si es sorpresa. */
   tematica: string;
   textoBanner: string;
-  precioFisico: Centavos | null;
+  precioPapel: Centavos | null;
   precioDigital: Centavos | null;
+  /** Al crear, por defecto false. */
+  publicada?: boolean;
+  /** Ruta de un banner recién subido (prepararBannerMailClub). */
+  rutaBanner?: string;
 }
 
 export type ErrorEdicionPanel =
@@ -694,8 +772,23 @@ export type ErrorEdicionPanel =
   /** Sin precio en papel ni digital. */
   | "sin_formatos"
   /** Cambiar el mes o sacar un formato de una edición con pedidos. */
-  | "tiene_pedidos";
+  | "tiene_pedidos"
+  /** El banner no es JPG, PNG o WebP de hasta 5 MB, o no llegó. */
+  | "banner_invalido";
+
+export type FalloEdicionPanel = Fallo<ErrorEdicionPanel> & { campo?: CampoEdicion };
 
 export type ResultadoListaEdiciones = { ok: true; ediciones: EdicionPanel[] } | NoAutorizado;
 
-export type ResultadoEdicionPanel = { ok: true; edicion: EdicionPanel } | Fallo<ErrorEdicionPanel>;
+export type ResultadoEdicionPanel = { ok: true; edicion: EdicionPanel } | FalloEdicionPanel;
+
+export type ResultadoBannerMailClub =
+  | {
+      ok: true;
+      ruta: string;
+      urlSubida: string;
+      /** URL pública, para la vista previa una vez subido. */
+      url: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | FalloEdicionPanel;

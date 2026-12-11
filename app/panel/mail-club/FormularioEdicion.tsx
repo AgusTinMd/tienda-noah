@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoSelector } from "@/componentes/Campo";
 import { IconoAlerta, IconoArchivo } from "@/componentes/iconos";
@@ -10,18 +10,23 @@ import { Tarjeta } from "@/componentes/Tarjeta";
 import type { Mes } from "@/core/compartido/fechas";
 import { Interruptor } from "../_piezas/Interruptor";
 import { leerPrecio, precioEnCampo } from "../productos/vista";
-import {
-  CAMPO_DEL_ERROR,
-  type AccionesMailClub,
-  type CampoEdicion,
-  type DatosEdicionEntrada,
-  type EdicionPanel,
-} from "./tipos";
+import type { AccionesMailClub, CampoEdicion, DatosEdicionEntrada, EdicionPanel } from "./tipos";
 import { diaYMes, digitalSinArchivo, hrefEdicion, hrefMailClub, mesConAnio } from "./vista";
 
 type Errores = Partial<Record<CampoEdicion, string>>;
 
 const enCampo = (precio: number | null) => (precio !== null ? precioEnCampo(precio) : "");
+const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
+
+/** PUT directo a la URL firmada de Storage. */
+async function enviarAStorage(url: string, archivo: File) {
+  const r = await fetch(url, {
+    method: "PUT",
+    body: archivo,
+    headers: { "content-type": archivo.type || "application/octet-stream" },
+  });
+  return r.ok;
+}
 
 /** Crear o editar una edición del mail club, con publicar y despublicar. */
 export function FormularioEdicion({
@@ -42,9 +47,15 @@ export function FormularioEdicion({
   const [mes, setMes] = useState<Mes>(inicial?.mes ?? meses[0]);
   const [tematica, setTematica] = useState(inicial?.tematica ?? "");
   const [textoBanner, setTextoBanner] = useState(inicial?.textoBanner ?? "");
-  const [papel, setPapel] = useState(enCampo(inicial?.precioFisico ?? null));
+  const [papel, setPapel] = useState(enCampo(inicial?.precioPapel ?? null));
   const [digital, setDigital] = useState(enCampo(inicial?.precioDigital ?? null));
-  const [publicada, setPublicada] = useState(inicial?.activa ?? false);
+  const [publicada, setPublicada] = useState(inicial?.publicada ?? false);
+  const [banner, setBanner] = useState<{ ruta: string | null; url: string | null }>({
+    ruta: null,
+    url: inicial?.banner ?? null,
+  });
+  const [subiendo, setSubiendo] = useState(false);
+  const inputBanner = useRef<HTMLInputElement>(null);
   const [errores, setErrores] = useState<Errores>({});
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -53,7 +64,7 @@ export function FormularioEdicion({
   const conPedidos = (edicion?.enPedidos ?? 0) > 0;
   // Con pedidos, el mes no se cambia y no se saca un formato que ya se vendía.
   const mesFijo = cerrada || conPedidos;
-  const papelFijo = conPedidos && edicion?.precioFisico !== null;
+  const papelFijo = conPedidos && edicion?.precioPapel !== null;
   const digitalFijo = conPedidos && edicion?.precioDigital !== null;
   const opcionesMes = (meses.includes(mes) ? meses : [mes, ...meses]).map((m) => ({
     valor: m,
@@ -65,23 +76,58 @@ export function FormularioEdicion({
       document.querySelector<HTMLElement>(`#${CSS.escape(id)} [aria-invalid="true"]`)?.focus(),
     );
 
+  /** Sube el banner en tres pasos: URL firmada, PUT directo a Storage y la ruta al guardar. */
+  async function subirBanner(archivo: File | undefined) {
+    if (!archivo) return;
+    setErrores((e) => ({ ...e, banner: undefined }));
+    setSubiendo(true);
+    try {
+      const r = await acciones.prepararBanner().catch(() => null);
+      if (!r || !r.ok) {
+        setErrores((e) => ({ ...e, banner: r?.mensaje ?? "No pudimos subir la imagen." }));
+        return;
+      }
+      const { tiposPermitidos, tamanioMaximoBytes } = r.limites;
+      if (archivo.size > tamanioMaximoBytes || !tiposPermitidos.includes(archivo.type)) {
+        setErrores((e) => ({
+          ...e,
+          banner: `La imagen tiene que ser JPG, PNG o WebP de hasta ${mb(tamanioMaximoBytes)} MB.`,
+        }));
+        return;
+      }
+      const enviado = await (acciones.enviarArchivo ?? enviarAStorage)(r.urlSubida, archivo).catch(
+        () => false,
+      );
+      if (!enviado) {
+        setErrores((e) => ({
+          ...e,
+          banner: `No pudimos subir ${archivo.name}. Revisá la conexión y probá de nuevo.`,
+        }));
+        return;
+      }
+      setBanner({ ruta: r.ruta, url: r.url });
+    } finally {
+      setSubiendo(false);
+    }
+  }
+
   function enviar() {
     if (cerrada) return;
     setError(null);
     setAviso(null);
     const e: Errores = {};
-    const precioFisico = papel.trim() ? leerPrecio(papel) : null;
+    const precioPapel = papel.trim() ? leerPrecio(papel) : null;
     const precioDigital = digital.trim() ? leerPrecio(digital) : null;
-    if (papel.trim() && (precioFisico === null || precioFisico <= 0))
-      e.precioFisico = "Escribí el precio, por ejemplo 4.500.";
+    if (papel.trim() && (precioPapel === null || precioPapel <= 0))
+      e.precioPapel = "Escribí el precio, por ejemplo 4.500.";
     else if (!papel.trim() && papelFijo)
-      e.precioFisico = "Ya tiene pedidos en papel: no se puede dejar de vender este formato.";
+      e.precioPapel = "Ya tiene pedidos en papel: no se puede dejar de vender este formato.";
     if (digital.trim() && (precioDigital === null || precioDigital <= 0))
       e.precioDigital = "Escribí el precio, por ejemplo 2.200.";
     else if (!digital.trim() && digitalFijo)
       e.precioDigital = "Ya tiene pedidos digitales: no se puede dejar de vender este formato.";
     if (!papel.trim() && !digital.trim())
-      e.precioFisico = "Poné al menos un precio: en papel o digital.";
+      e.precioPapel = "Poné al menos un precio: en papel o digital.";
     setErrores(e);
     if (Object.keys(e).length > 0) {
       setError("Revisá los campos marcados.");
@@ -92,20 +138,18 @@ export function FormularioEdicion({
       mes,
       tematica: tematica.trim(),
       textoBanner: textoBanner.trim(),
-      precioFisico,
+      precioPapel,
       precioDigital,
+      publicada,
+      ...(banner.ruta ? { rutaBanner: banner.ruta } : {}),
     };
     iniciar(async () => {
       try {
-        let r = edicion
+        const r = edicion
           ? await acciones.editar(edicion.id, mesFijo ? { ...datos, mes: edicion.mes } : datos)
           : await acciones.crear(datos);
-        // Publicar es una acción aparte; una edición nueva queda oculta.
-        if (r.ok && publicada !== r.edicion.activa) {
-          r = await (publicada ? acciones.publicar : acciones.despublicar)(r.edicion.id);
-        }
         if (!r.ok) {
-          const campo = CAMPO_DEL_ERROR[r.error];
+          const campo = r.campo;
           setErrores(campo ? { [campo]: r.mensaje } : {});
           setError(campo ? "Revisá los campos marcados." : r.mensaje);
           enfocarError();
@@ -116,9 +160,10 @@ export function FormularioEdicion({
           return;
         }
         setEdicion(r.edicion);
-        setPublicada(r.edicion.activa);
+        setPublicada(r.edicion.publicada);
+        setBanner({ ruta: null, url: r.edicion.banner });
         setAviso(
-          r.edicion.activa
+          r.edicion.publicada
             ? "Listo: guardaste la edición. Está publicada."
             : "Listo: guardaste la edición. Está oculta hasta que la publiques.",
         );
@@ -131,7 +176,7 @@ export function FormularioEdicion({
 
   const titulo = edicion ? mesConAnio(edicion.mes) : "Nueva edición";
   const botonGuardar = cerrada ? null : (
-    <Boton type="submit" form={id} disabled={enCurso}>
+    <Boton type="submit" form={id} disabled={enCurso || subiendo}>
       {enCurso ? "Guardando…" : edicion ? "Guardar edición" : "Crear edición"}
     </Boton>
   );
@@ -234,18 +279,55 @@ export function FormularioEdicion({
             />
             <div>
               <p className="mb-1.5 font-extrabold">
-                Imagen del banner{" "}
-                <span className="font-normal text-texto-suave">(próximamente)</span>
+                Imagen del banner <span className="font-normal text-texto-suave">(opcional)</span>
               </p>
-              <div className="flex min-h-14 items-center gap-3 rounded-campo bg-deshabilitado py-2 pr-2 pl-3 text-sobre-deshabilitado">
-                <IconoArchivo />
+              <div
+                className={`flex min-h-14 items-center gap-3 rounded-campo py-2 pr-2 pl-3 ${errores.banner ? "bg-error-claro contorno-interno" : "contorno-interno"}`}
+              >
+                {banner.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={banner.url} alt="" className="size-11 rounded-campo object-cover" />
+                ) : (
+                  <IconoArchivo />
+                )}
                 <span className="flex-1 text-sm">
-                  Muy pronto vas a poder subir la imagen desde acá.
+                  {subiendo
+                    ? "Subiendo…"
+                    : banner.ruta
+                      ? "Imagen nueva: se guarda con la edición."
+                      : banner.url
+                        ? "Imagen cargada"
+                        : "Sin imagen"}
                 </span>
-                <Boton variante="contorno" tamano="chico" disabled>
-                  Subir imagen
+                <input
+                  ref={inputBanner}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onChange={(ev) => {
+                    void subirBanner(ev.target.files?.[0]);
+                    ev.target.value = "";
+                  }}
+                />
+                <Boton
+                  variante="contorno"
+                  tamano="chico"
+                  onClick={() => inputBanner.current?.click()}
+                  disabled={subiendo || cerrada}
+                  aria-invalid={errores.banner ? true : undefined}
+                >
+                  {banner.url ? "Cambiar" : "Subir imagen"}
                 </Boton>
               </div>
+              {errores.banner ? (
+                <p role="alert" className="mt-1 text-sm font-bold text-error">
+                  {errores.banner}
+                </p>
+              ) : (
+                <p className="mt-1 text-sm text-texto-suave">JPG, PNG o WebP de hasta 5 MB.</p>
+              )}
             </div>
           </Tarjeta>
 
@@ -257,7 +339,7 @@ export function FormularioEdicion({
                 placeholder="4.500"
                 value={papel}
                 onChange={(ev) => setPapel(ev.target.value)}
-                error={errores.precioFisico}
+                error={errores.precioPapel}
               />
               <Campo
                 etiqueta="Precio digital ($)"

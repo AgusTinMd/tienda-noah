@@ -11,6 +11,7 @@ import { filtrarProductos, leerVistaProductos } from "@/app/panel/productos/vist
 import { ListaEdiciones } from "@/app/panel/mail-club/ListaEdiciones";
 import { edicionesDePrueba } from "./mail-club";
 import { EdicionDePrueba } from "./PantallasMailClub";
+import { ConfiguracionDePrueba } from "./PantallaConfiguracion";
 import { CategoriasDePrueba, FormularioDePrueba, OrdenDePrueba } from "./PantallasProductos";
 import { categoriasDePrueba, productoDePrueba, productosDePrueba } from "./productos";
 import {
@@ -71,6 +72,7 @@ function Pantalla({ p }: { p: Parametros }) {
       />
     );
   }
+  if (pantalla === "configuracion") return <ConfiguracionDePrueba />;
   if (pantalla === "orden") return <OrdenDePrueba productos={productosDePrueba} />;
   if (pantalla === "categorias") return <CategoriasDePrueba categorias={categoriasDePrueba} />;
   const detalle = detallesDePrueba[pantalla];
@@ -101,9 +103,11 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
             ? "/panel/categorias"
             : pantalla === "mail-club" || pantalla.startsWith("edicion")
               ? "/panel/mail-club"
-              : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
-                ? "/panel/productos"
-                : "/panel/pedidos"
+              : pantalla === "configuracion"
+                ? "/panel/configuracion"
+                : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
+                  ? "/panel/productos"
+                  : "/panel/pedidos"
       }
     >
       <Pantalla p={p} />

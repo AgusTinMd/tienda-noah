@@ -15,7 +15,7 @@ const acciones: AccionesMailClub = {
     await esperar();
     return falla()
       ? { ok: false, error: "mes_repetido", mensaje: "Ya hay una edición para ese mes." }
-      : { ok: true, edicion: { ...edicionesDePrueba[0], ...d, id: "nueva", activa: false } };
+      : { ok: true, edicion: { ...edicionesDePrueba[0], ...d, id: "nueva", publicada: false } };
   },
   editar: async (id, d) => {
     await esperar();
@@ -23,13 +23,28 @@ const acciones: AccionesMailClub = {
       ? { ok: false, error: "mes_repetido", mensaje: "Ya hay una edición para ese mes." }
       : { ok: true, edicion: { ...buscar(id), ...d } };
   },
+  prepararBanner: async () => {
+    await esperar();
+    return {
+      ok: true,
+      ruta: "prueba/banner.png",
+      urlSubida: "about:blank",
+      url: "/emails/gato-naranja.png",
+      limites: {
+        tiposPermitidos: ["image/jpeg", "image/png", "image/webp"],
+        tamanioMaximoBytes: 5 * 1024 * 1024,
+      },
+    };
+  },
+  // La subida de prueba no sale del navegador.
+  enviarArchivo: async () => true,
   publicar: async (id) => (
     await esperar(),
-    { ok: true, edicion: { ...buscar(id), activa: true, estado: "publicada" } }
+    { ok: true, edicion: { ...buscar(id), publicada: true, estado: "publicada" } }
   ),
   despublicar: async (id) => (
     await esperar(),
-    { ok: true, edicion: { ...buscar(id), activa: false, estado: "oculta" } }
+    { ok: true, edicion: { ...buscar(id), publicada: false, estado: "oculta" } }
   ),
 };
 

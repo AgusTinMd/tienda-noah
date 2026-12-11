@@ -5,8 +5,9 @@ export const mesesDePrueba = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-
 
 const base = {
   imagenBanner: null,
+  banner: null,
   visible: true,
-  precioFisico: 450000,
+  precioPapel: 450000,
   precioDigital: 220000,
   archivosDigitales: 1,
 } as const;
@@ -20,7 +21,7 @@ export const edicionesDePrueba: EdicionPanel[] = [
     mes: "2027-01",
     tematica: "Verano en el cerro",
     textoBanner: "¡Unite a mi mail club de enero!",
-    activa: false,
+    publicada: false,
     precioDigital: 220000,
     archivosDigitales: 0,
     vendidas: 0,
@@ -36,7 +37,7 @@ export const edicionesDePrueba: EdicionPanel[] = [
     mes: "2026-12",
     tematica: "Gatitos navideños",
     textoBanner: "¡Unite a mi mail club de diciembre!",
-    activa: true,
+    publicada: true,
     vendidas: 18,
     enPedidos: 20,
     estado: "a_la_venta",
@@ -50,7 +51,7 @@ export const edicionesDePrueba: EdicionPanel[] = [
     mes: "2026-11",
     tematica: "Té de la tarde",
     textoBanner: "¡Unite a mi mail club de noviembre!",
-    activa: true,
+    publicada: true,
     vendidas: 31,
     enPedidos: 31,
     estado: "cerrada",

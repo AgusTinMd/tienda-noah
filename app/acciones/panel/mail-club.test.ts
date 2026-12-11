@@ -7,6 +7,7 @@ const panel = vi.hoisted(() => ({
   crear: vi.fn(),
   editar: vi.fn(),
   publicar: vi.fn(),
+  prepararBanner: vi.fn(),
 }));
 vi.mock("@/infra/sesion", () => sesion);
 vi.mock("@/infra/panel-mail-club", () => ({ panelMailClub: panel }));
@@ -32,6 +33,7 @@ describe("acciones del mail club", () => {
       acciones.editarEdicion("mc1", {}),
       acciones.publicarEdicion("mc1"),
       acciones.despublicarEdicion("mc1"),
+      acciones.prepararBannerMailClub(),
     ]);
     for (const r of resultados) expect(r).toMatchObject({ ok: false, error: "no_autorizado" });
     for (const f of Object.values(panel)) expect(f).not.toHaveBeenCalled();
@@ -42,7 +44,7 @@ describe("acciones del mail club", () => {
       mes: " 2027-01 ",
       tematica: "Verano",
       textoBanner: undefined as never,
-      precioFisico: 450000,
+      precioPapel: 450000,
       precioDigital: null,
     });
     expect(panel.crear).toHaveBeenCalledWith(
@@ -50,13 +52,24 @@ describe("acciones del mail club", () => {
         mes: "2027-01",
         tematica: "Verano",
         textoBanner: "",
-        precioFisico: 450000,
+        precioPapel: 450000,
         precioDigital: null,
+        publicada: undefined,
+        rutaBanner: undefined,
       },
       ADMIN,
     );
     await acciones.editarEdicion("mc1", { precioDigital: "2" as never });
     expect(panel.editar).toHaveBeenCalledWith("mc1", { precioDigital: NaN }, ADMIN);
+  });
+
+  it("publicada y rutaBanner pasan al editar", async () => {
+    await acciones.editarEdicion("mc1", { publicada: true, rutaBanner: " mail-club/r1 " });
+    expect(panel.editar).toHaveBeenCalledWith(
+      "mc1",
+      { publicada: true, rutaBanner: "mail-club/r1" },
+      ADMIN,
+    );
   });
 
   it("publicar y despublicar", async () => {
@@ -69,10 +82,11 @@ describe("acciones del mail club", () => {
   });
 
   it("traduce los errores con su mensaje", async () => {
-    panel.crear.mockResolvedValue({ ok: false, error: "mes_repetido" });
+    panel.crear.mockResolvedValue({ ok: false, error: "mes_repetido", campo: "mes" });
     expect(await acciones.crearEdicion({ mes: "2027-01" } as never)).toEqual({
       ok: false,
       error: "mes_repetido",
+      campo: "mes",
       mensaje: expect.stringContaining("Ya hay una edición"),
     });
   });

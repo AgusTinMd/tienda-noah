@@ -1,5 +1,6 @@
 import type {
   AdminMailClub,
+  CambiosGuardados,
   DatosEdicion,
   EdicionGuardada,
   RepositorioPanelMailClub,
@@ -21,9 +22,9 @@ export class RepositorioPanelMailClubEnMemoria implements RepositorioPanelMailCl
       tematica: "",
       textoBanner: "",
       imagenBanner: null,
-      activa: true,
+      publicada: true,
       visible: true,
-      precioFisico: 400000,
+      precioPapel: 400000,
       precioDigital: null,
       archivosDigitales: 0,
       vendidas,
@@ -40,13 +41,18 @@ export class RepositorioPanelMailClubEnMemoria implements RepositorioPanelMailCl
     return e ? { ...e } : null;
   }
 
-  async crear(d: DatosEdicion & { nombre: string; slug: string }) {
+  async crear(
+    d: Omit<DatosEdicion, "rutaBanner" | "publicada"> & {
+      nombre: string;
+      slug: string;
+      imagenBanner: string | null;
+    },
+  ) {
     const id = `mc${++this.n}`;
     const e: EdicionGuardada = {
       id,
       ...d,
-      imagenBanner: null,
-      activa: false,
+      publicada: false,
       visible: true,
       archivosDigitales: 0,
       vendidas: 0,
@@ -56,10 +62,7 @@ export class RepositorioPanelMailClubEnMemoria implements RepositorioPanelMailCl
     return { ...e };
   }
 
-  async actualizar(
-    id: string,
-    cambios: Partial<DatosEdicion & { nombre: string; slug: string; activa: boolean }>,
-  ) {
+  async actualizar(id: string, cambios: CambiosGuardados) {
     const e = { ...this.ediciones.get(id)!, ...cambios };
     this.ediciones.set(id, e);
     return { ...e };
