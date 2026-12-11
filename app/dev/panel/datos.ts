@@ -222,6 +222,7 @@ export const detallesDePrueba: Record<string, DetallePedidoPanel> = {
   }),
   camino: detalle(filas[4], {
     numeroSeguimiento: "360002123450038",
+    urlSeguimiento: "https://seguimiento.example.com/360002123450038",
     pagadoEn: hace(60),
     despachadoEn: hace(48),
     acciones: { ...SIN_ACCIONES, marcarEntregado: true },

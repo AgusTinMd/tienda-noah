@@ -8,6 +8,7 @@ import { leerVista } from "@/app/panel/pedidos/filtros";
 import { ListaPedidos } from "@/app/panel/pedidos/ListaPedidos";
 import { ListaProductos } from "@/app/panel/productos/ListaProductos";
 import { filtrarProductos, leerVistaProductos } from "@/app/panel/productos/vista";
+import { ConfiguracionDePrueba } from "./PantallaConfiguracion";
 import { ZonaDePrueba, ZonasDePrueba } from "./PantallasZonas";
 import { CategoriasDePrueba, FormularioDePrueba, OrdenDePrueba } from "./PantallasProductos";
 import { categoriasDePrueba, productoDePrueba, productosDePrueba } from "./productos";
@@ -58,6 +59,7 @@ function Pantalla({ p }: { p: Parametros }) {
   if (pantalla === "zonas") return <ZonasDePrueba vacia={p.vacia !== undefined} />;
   if (pantalla === "zona" || pantalla === "zona-nueva")
     return <ZonaDePrueba nueva={pantalla === "zona-nueva"} />;
+  if (pantalla === "configuracion") return <ConfiguracionDePrueba />;
   if (pantalla === "orden") return <OrdenDePrueba productos={productosDePrueba} />;
   if (pantalla === "categorias") return <CategoriasDePrueba categorias={categoriasDePrueba} />;
   const detalle = detallesDePrueba[pantalla];
@@ -88,9 +90,11 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
             ? "/panel/categorias"
             : pantalla.startsWith("zona")
               ? "/panel/zonas"
-              : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
-                ? "/panel/productos"
-                : "/panel/pedidos"
+              : pantalla === "configuracion"
+                ? "/panel/configuracion"
+                : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
+                  ? "/panel/productos"
+                  : "/panel/pedidos"
       }
     >
       <Pantalla p={p} />
