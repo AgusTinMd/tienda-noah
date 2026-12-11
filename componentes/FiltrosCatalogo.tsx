@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition, type FormEvent } from "react";
+import { useId, useState, useTransition, type FocusEvent, type FormEvent } from "react";
 import type { Categoria } from "@/core/catalogo/tipos";
 import { unir } from "./clases";
 import { CampoSelector } from "./Campo";
-import { ORDENES, urlTienda, type FiltrosUrl } from "./filtros-catalogo";
+import { ORDENES, leerPesos, urlTienda, type FiltrosUrl } from "./filtros-catalogo";
 import { IconoBuscar } from "./iconos";
 
 const chip =
@@ -45,11 +45,25 @@ export function FiltrosCatalogo({
         q: leer("q"),
         formato: leer("formato") as FiltrosUrl["formato"],
         disponibles: leer("disponibles") === "1" ? "1" : "",
+        precioMin: leerPesos(leer("precioMin")),
+        precioMax: leerPesos(leer("precioMax")),
         orden: (leer("orden") || "destacados") as FiltrosUrl["orden"],
       },
       accion,
     );
     iniciar(() => router.push(url, { scroll: false }));
+  }
+
+  /** El precio se aplica al salir del rango (o con Enter), no en cada tecla. */
+  function alSalirDelPrecio(evento: FocusEvent<HTMLFieldSetElement>) {
+    if (evento.currentTarget.contains(evento.relatedTarget as Node | null)) return;
+    const formulario = evento.currentTarget.form;
+    if (!formulario) return;
+    const datos = new FormData(formulario);
+    const cambio =
+      leerPesos(String(datos.get("precioMin") ?? "")) !== filtros.precioMin ||
+      leerPesos(String(datos.get("precioMax") ?? "")) !== filtros.precioMax;
+    if (cambio) aplicar(formulario);
   }
 
   function alEnviar(evento: FormEvent<HTMLFormElement>) {
@@ -67,9 +81,9 @@ export function FiltrosCatalogo({
       method="get"
       onSubmit={alEnviar}
       onChange={(evento) => {
-        // La búsqueda se aplica al apretar Enter o el botón; el resto, al cambiar.
-        if ((evento.target as unknown as HTMLInputElement).name !== "q")
-          aplicar(evento.currentTarget);
+        // La búsqueda y el precio se aplican con Enter o al salir; el resto, al cambiar.
+        const nombre = (evento.target as unknown as HTMLInputElement).name;
+        if (!["q", "precioMin", "precioMax"].includes(nombre)) aplicar(evento.currentTarget);
       }}
       className={unir("flex flex-col gap-4", className)}
     >
@@ -170,6 +184,35 @@ export function FiltrosCatalogo({
             />
             Ocultar agotados
           </label>
+        </fieldset>
+        <fieldset onBlur={alSalirDelPrecio}>
+          <legend className="mb-1 text-sm font-extrabold">Precio</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { nombre: "precioMin", texto: "Desde", valor: filtros.precioMin },
+                { nombre: "precioMax", texto: "Hasta", valor: filtros.precioMax },
+              ] as const
+            ).map((campo) => (
+              <label key={campo.nombre} className="flex flex-col gap-1 text-sm">
+                <span>{campo.texto}</span>
+                <span className="flex min-h-11 items-center gap-1 rounded-campo bg-fondo px-3 contorno-interno has-[:focus-visible]:anillo-foco">
+                  <span aria-hidden="true" className="text-texto-suave">
+                    $
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    name={campo.nombre}
+                    defaultValue={campo.valor ? Number(campo.valor).toLocaleString("es-AR") : ""}
+                    placeholder={campo.nombre === "precioMin" ? "0" : "Sin tope"}
+                    autoComplete="off"
+                    className="w-full min-w-0 bg-transparent py-2 text-base outline-none placeholder:text-texto-suave"
+                  />
+                </span>
+              </label>
+            ))}
+          </div>
         </fieldset>
         <button
           type="submit"

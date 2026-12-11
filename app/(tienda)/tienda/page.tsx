@@ -5,9 +5,11 @@ import { FiltrosCatalogo } from "@/componentes/FiltrosCatalogo";
 import {
   aFiltrosProductos,
   leerFiltros,
+  textoPrecio,
   urlTienda,
   type FiltrosUrl,
 } from "@/componentes/filtros-catalogo";
+import { formatearPrecio } from "@/componentes/formato";
 import { leerCatalogo } from "../datos";
 import { EsqueletoGrilla, GrillaProductos, SinProductos } from "../piezas";
 
@@ -39,6 +41,7 @@ async function Resultados({ filtros }: { filtros: FiltrosUrl }) {
     catalogo.listarProductos(aFiltrosProductos(filtros)),
   ]);
   const categoria = categorias.find((c) => c.slug === filtros.categoria);
+  const precio = textoPrecio(filtros, (pesos) => formatearPrecio(pesos * 100));
   const activos = [
     categoria && { texto: categoria.nombre, sin: { ...filtros, categoria: "" } },
     filtros.q && { texto: `“${filtros.q}”`, sin: { ...filtros, q: "" } },
@@ -47,6 +50,7 @@ async function Resultados({ filtros }: { filtros: FiltrosUrl }) {
       sin: { ...filtros, formato: "" as const },
     },
     filtros.disponibles && { texto: "Sin agotados", sin: { ...filtros, disponibles: "" as const } },
+    precio && { texto: precio, sin: { ...filtros, precioMin: "", precioMax: "" } },
   ].filter((filtro): filtro is { texto: string; sin: FiltrosUrl } => Boolean(filtro));
 
   return (
