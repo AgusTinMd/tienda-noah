@@ -15,6 +15,7 @@
  */
 import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
+import type { PedidoDeCuenta } from "@/core/cuentas/mi-cuenta";
 import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
 import type { Configuracion } from "@/core/configuracion/tipos";
 import type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
@@ -347,6 +348,58 @@ export type ResultadoConfirmarComprobante =
 //     del correo la abriría antes que la persona)
 // Los pedidos de link tienen límite: 3 por hora por email y 10 por IP.
 
+// Mi cuenta (app/acciones/mi-cuenta.ts). Todas piden sesión; sin sesión, error sin_sesion:
+//   misPedidos(): Promise<ResultadoMisPedidos>
+//     (del más nuevo al más viejo. Antes de listar vincula los pedidos que la persona hizo como
+//     invitado con el email de la cuenta, solo si ese email está confirmado: si no lo está, los
+//     de invitado no aparecen hasta que lo confirme. Los hechos con la sesión iniciada ya son de
+//     la cuenta. Cada uno trae `token` para el link a /pedido/<token>)
+//   verMiPedido(token): Promise<ResultadoMiPedido>
+//     (el mismo VistaPedido que verPedido, con las descargas, solo si el pedido es de la cuenta;
+//     si no, no_existe. Sin cuenta, /pedido/<token> sigue andando con verPedido)
+//   misDescargas(): Promise<ResultadoMisDescargas>
+//     (todas las descargas de la cuenta, del pedido más nuevo al más viejo: el link firmado de
+//     cada archivo, que vence a las 24 h y se arma en cada llamada, con `pedidoNumero` y
+//     `pedidoToken` del pedido. Solo de pedidos pagos)
+//   cambiarNombreCuenta({ nombre }): Promise<ResultadoCambiarNombre>
+//     (hasta 120 caracteres; renueva la sesión y devuelve el usuario con el nombre nuevo)
+//   cambiarContraseniaCuenta({ actual, nueva }): Promise<ResultadoCambiarContrasenia>
+//     (pide la actual; 5 intentos fallidos cada 15 minutos. Los errores de un dato traen `campo`:
+//     "actual" en contrasenia_incorrecta y "nueva" en contrasenia_invalida. Una cuenta solo de
+//     Google no tiene contraseña: sin_contrasenia, y para tener una usa "Olvidé mi contraseña";
+//     `tieneContrasenia` en UsuarioActual lo dice de antemano)
+// Los pedidos de invitado también se vinculan al confirmar el email, al elegir otra contraseña
+// con el link, al ingresar y al entrar con Google (siempre con el email confirmado).
+
+export type { PedidoDeCuenta } from "@/core/cuentas/mi-cuenta";
+
+export type ResultadoMisPedidos = { ok: true; pedidos: PedidoDeCuenta[] } | Fallo<"sin_sesion">;
+
+export type ResultadoMiPedido =
+  { ok: true; pedido: VistaPedido } | Fallo<"sin_sesion" | "no_existe">;
+
+export type ResultadoCambiarNombre =
+  { ok: true; usuario: UsuarioActual } | Fallo<"sin_sesion" | "nombre_invalido">;
+
+export type ResultadoCambiarContrasenia =
+  | { ok: true }
+  /** La actual no coincide: marcar el campo "actual". */
+  | (Fallo<"contrasenia_incorrecta"> & { campo: "actual" })
+  /** La nueva no tiene entre 8 y 72 caracteres: marcar el campo "nueva". */
+  | (Fallo<"contrasenia_invalida"> & { campo: "nueva" })
+  | Fallo<"sin_sesion" | "sin_contrasenia" | "demasiados_intentos">;
+
+/** Una descarga de la cuenta: el link (como en el pedido) y el pedido del que sale. */
+export interface DescargaDeCuenta extends DescargaPedido {
+  /** "NS-0012". */
+  pedidoNumero: string;
+  /** Para el link al pedido: /pedido/<token>. */
+  pedidoToken: string;
+}
+
+export type ResultadoMisDescargas =
+  { ok: true; descargas: DescargaDeCuenta[] } | Fallo<"sin_sesion">;
+
 export type Rol = "cliente" | "admin" | "desarrollador";
 
 export interface UsuarioActual {
@@ -362,6 +415,11 @@ export interface UsuarioActual {
    * si es false, /cuenta ofrece "Mandarme el link" (pedirVerificacionEmail).
    */
   emailVerificado: boolean;
+  /**
+   * Tiene contraseña. Una cuenta solo de Google no: /cuenta muestra la explicación ("usá Olvidé
+   * mi contraseña para tener una") en vez del formulario de cambiarla.
+   */
+  tieneContrasenia: boolean;
 }
 
 export type CampoCuenta = "nombre" | "email" | "contrasenia";
