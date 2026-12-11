@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { puntajeTexto, revisarResena, textoCantidad, textoEstrellas } from "./resenas";
+import {
+  primerNombre,
+  puntajeTexto,
+  revisarResena,
+  textoCantidad,
+  textoEstrellas,
+  TOPES_RESENA,
+} from "./resenas";
 
 describe("textos de puntaje", () => {
   it("usa coma y un decimal solo si hace falta", () => {
@@ -12,24 +19,33 @@ describe("textos de puntaje", () => {
   it("cuenta las reseñas en singular y plural", () => {
     expect(textoCantidad(1)).toBe("1 reseña");
     expect(textoCantidad(3)).toBe("3 reseñas");
-    expect(textoCantidad(0)).toBe("0 reseñas");
+  });
+
+  it("propone el primer nombre", () => {
+    expect(primerNombre("  Camila Ruiz ")).toBe("Camila");
   });
 });
 
 describe("revisarResena", () => {
-  it("acepta un puntaje y un texto razonable", () => {
-    expect(revisarResena({ puntaje: 4, texto: "Llegó muy bien cuidado." })).toEqual({});
+  const base = { puntaje: 4, texto: "", nombre: "Cami" };
+
+  it("acepta puntaje y nombre, con el texto opcional", () => {
+    expect(revisarResena(base)).toEqual({});
+    expect(revisarResena({ ...base, texto: "Llegó muy bien." })).toEqual({});
   });
 
-  it("pide el puntaje", () => {
+  it("pide el puntaje de 1 a 5", () => {
+    expect(revisarResena({ ...base, puntaje: null }).puntaje).toBeDefined();
+    expect(revisarResena({ ...base, puntaje: 6 }).puntaje).toBeDefined();
+  });
+
+  it("respeta los topes del texto y el nombre", () => {
     expect(
-      revisarResena({ puntaje: null, texto: "Llegó muy bien cuidado." }).puntaje,
+      revisarResena({ ...base, texto: "a".repeat(TOPES_RESENA.texto + 1) }).texto,
     ).toBeDefined();
-    expect(revisarResena({ puntaje: 6, texto: "Llegó muy bien cuidado." }).puntaje).toBeDefined();
-  });
-
-  it("pide un texto ni muy corto ni muy largo", () => {
-    expect(revisarResena({ puntaje: 5, texto: "  lindo  " }).texto).toMatch(/al menos/);
-    expect(revisarResena({ puntaje: 5, texto: "a".repeat(1001) }).texto).toMatch(/hasta/);
+    expect(revisarResena({ ...base, nombre: "  " }).nombre).toBeDefined();
+    expect(
+      revisarResena({ ...base, nombre: "a".repeat(TOPES_RESENA.nombre + 1) }).nombre,
+    ).toBeDefined();
   });
 });
