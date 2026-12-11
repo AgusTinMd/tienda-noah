@@ -3,6 +3,7 @@
 import { numeroLegible } from "@/core/pedidos/numero";
 import { cliente } from "@/cliente";
 import { checkout } from "@/infra/checkout";
+import { dependenciasCuentas, sesionActual } from "@/infra/sesion";
 import { fallo } from "./mensajes";
 import { carritoActual, guardarItems, leerItems } from "./sesion-carrito";
 import type {
@@ -14,11 +15,19 @@ import type {
 } from "./tipos";
 
 /*
- * Checkout como invitado, con el carrito de la cookie. Contrato en ./tipos.ts.
+ * Checkout con el carrito de la cookie, como invitado o con la sesión iniciada (en ese caso el
+ * pedido queda en la cuenta). Contrato en ./tipos.ts.
  * Todo (precios, envío, total) se calcula en el servidor.
  */
 
 const texto = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Id de la cuenta de la sesión, si sigue existiendo (si no, el pedido va como invitado). */
+async function usuarioDeLaSesion(): Promise<string | null> {
+  const u = await sesionActual();
+  if (!u) return null;
+  return (await dependenciasCuentas().usuarios.porId(u.id)) ? u.id : null;
+}
 
 function destinoDe(valor: unknown) {
   if (!valor || typeof valor !== "object") return null;
@@ -73,7 +82,7 @@ export async function crearPedido(datos: DatosCheckout): Promise<ResultadoPedido
     : null;
 
   const r = await checkout.crearPedido({
-    usuarioId: null,
+    usuarioId: await usuarioDeLaSesion(),
     comprador: {
       email: texto(comprador.email, 254),
       nombre: texto(comprador.nombre, 120),

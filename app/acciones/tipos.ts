@@ -15,6 +15,7 @@
  */
 import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
+import type { PedidoDeCuenta } from "@/core/cuentas/mi-cuenta";
 import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
 import type { Configuracion } from "@/core/configuracion/tipos";
 import type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
@@ -347,6 +348,58 @@ export type ResultadoConfirmarComprobante =
 //     del correo la abriría antes que la persona)
 // Los pedidos de link tienen límite: 3 por hora por email y 10 por IP.
 
+// Mi cuenta (app/acciones/mi-cuenta.ts). Todas piden sesión; sin sesión, error sin_sesion:
+//   misPedidos(): Promise<ResultadoMisPedidos>
+//     (del más nuevo al más viejo. Antes de listar vincula los pedidos que la persona hizo como
+//     invitado con el email de la cuenta, solo si ese email está confirmado: si no lo está, los
+//     de invitado no aparecen hasta que lo confirme. Los hechos con la sesión iniciada ya son de
+//     la cuenta. Cada uno trae `token` para el link a /pedido/<token>)
+//   verMiPedido(token): Promise<ResultadoMiPedido>
+//     (el mismo VistaPedido que verPedido, con las descargas, solo si el pedido es de la cuenta;
+//     si no, no_existe. Sin cuenta, /pedido/<token> sigue andando con verPedido)
+//   misDescargas(): Promise<ResultadoMisDescargas>
+//     (todas las descargas de la cuenta, del pedido más nuevo al más viejo: el link firmado de
+//     cada archivo, que vence a las 24 h y se arma en cada llamada, con `pedidoNumero` y
+//     `pedidoToken` del pedido. Solo de pedidos pagos)
+//   cambiarNombreCuenta({ nombre }): Promise<ResultadoCambiarNombre>
+//     (hasta 120 caracteres; renueva la sesión y devuelve el usuario con el nombre nuevo)
+//   cambiarContraseniaCuenta({ actual, nueva }): Promise<ResultadoCambiarContrasenia>
+//     (pide la actual; 5 intentos fallidos cada 15 minutos. Los errores de un dato traen `campo`:
+//     "actual" en contrasenia_incorrecta y "nueva" en contrasenia_invalida. Una cuenta solo de
+//     Google no tiene contraseña: sin_contrasenia, y para tener una usa "Olvidé mi contraseña";
+//     `tieneContrasenia` en UsuarioActual lo dice de antemano)
+// Los pedidos de invitado también se vinculan al confirmar el email, al elegir otra contraseña
+// con el link, al ingresar y al entrar con Google (siempre con el email confirmado).
+
+export type { PedidoDeCuenta } from "@/core/cuentas/mi-cuenta";
+
+export type ResultadoMisPedidos = { ok: true; pedidos: PedidoDeCuenta[] } | Fallo<"sin_sesion">;
+
+export type ResultadoMiPedido =
+  { ok: true; pedido: VistaPedido } | Fallo<"sin_sesion" | "no_existe">;
+
+export type ResultadoCambiarNombre =
+  { ok: true; usuario: UsuarioActual } | Fallo<"sin_sesion" | "nombre_invalido">;
+
+export type ResultadoCambiarContrasenia =
+  | { ok: true }
+  /** La actual no coincide: marcar el campo "actual". */
+  | (Fallo<"contrasenia_incorrecta"> & { campo: "actual" })
+  /** La nueva no tiene entre 8 y 72 caracteres: marcar el campo "nueva". */
+  | (Fallo<"contrasenia_invalida"> & { campo: "nueva" })
+  | Fallo<"sin_sesion" | "sin_contrasenia" | "demasiados_intentos">;
+
+/** Una descarga de la cuenta: el link (como en el pedido) y el pedido del que sale. */
+export interface DescargaDeCuenta extends DescargaPedido {
+  /** "NS-0012". */
+  pedidoNumero: string;
+  /** Para el link al pedido: /pedido/<token>. */
+  pedidoToken: string;
+}
+
+export type ResultadoMisDescargas =
+  { ok: true; descargas: DescargaDeCuenta[] } | Fallo<"sin_sesion">;
+
 export type Rol = "cliente" | "admin" | "desarrollador";
 
 export interface UsuarioActual {
@@ -362,6 +415,11 @@ export interface UsuarioActual {
    * si es false, /cuenta ofrece "Mandarme el link" (pedirVerificacionEmail).
    */
   emailVerificado: boolean;
+  /**
+   * Tiene contraseña. Una cuenta solo de Google no: /cuenta muestra la explicación ("usá Olvidé
+   * mi contraseña para tener una") en vez del formulario de cambiarla.
+   */
+  tieneContrasenia: boolean;
 }
 
 export type CampoCuenta = "nombre" | "email" | "contrasenia";
@@ -770,6 +828,18 @@ export type ResultadoAccionZona = { ok: true } | FalloZona;
 //   3. `rutaBanner: ruta` en crearEdicion o editarEdicion: se valida al guardar (por el
 //      contenido) y reemplaza al anterior, que se borra. Sin `rutaBanner`, queda como estaba.
 //
+// Archivo digital de la edición, en tres pasos como el de los productos (PNG, JPG, WebP, PDF o
+// ZIP de hasta 50 MB, al bucket privado). La edición tiene que tener precio digital:
+//   1. prepararArchivoMailClub(id, nombre): Promise<ResultadoArchivoMailClub>   → { ruta, urlSubida }
+//   2. En el navegador: fetch(urlSubida, { method: "PUT", body: archivo,
+//      headers: { "content-type": archivo.type } }).
+//   3. confirmarArchivoMailClub(id, ruta, nombre): Promise<ResultadoEdicionPanel>
+//      (lo valida por el contenido; confirmar dos veces la misma ruta no lo duplica)
+//   quitarArchivoMailClub(id, archivoId): Promise<ResultadoEdicionPanel>
+//      (si ya está en un pedido, error archivo_en_pedidos; si no, se borra también del bucket)
+// La edición trae `archivos` (id, nombre, tamanioBytes, enPedidos) y `archivosDigitales`.
+// Sacarle el precio digital (sin pedidos) borra sus archivos.
+//
 // Reglas (corte: ConfigTienda.diaCorteMailClub, 20 por defecto):
 // - La carta de un mes se vende desde el día después del corte del mes anterior hasta el corte
 //   (`periodo`, fechas AAAA-MM-DD). Ej.: enero 2027, del 21/12 al 20/01.
@@ -778,8 +848,8 @@ export type ResultadoAccionZona = { ok: true } | FalloZona;
 //   `periodo.desde`), "oculta" (sin publicar) o "cerrada" (ya pasó su corte).
 // - `vendidas`: unidades en pedidos pagos.
 // - Precios en centavos; null = no se vende en ese formato (al menos uno). El papel no tiene
-//   límite de stock. Para vender el digital hace falta cargar su archivo: todavía no hay acción
-//   para eso en el mail club (ver `archivosDigitales`).
+//   límite de stock. El digital se vende solo con al menos un archivo cargado.
+// - Cada cambio que sale bien renueva el banner de la portada (catalogo.portadaMailClub()).
 // - Los errores traen `campo` para marcar el dato del formulario.
 // Solo para admin. Cada cambio queda registrado con el email del admin.
 
@@ -817,13 +887,33 @@ export type ErrorEdicionPanel =
   /** Cambiar el mes o sacar un formato de una edición con pedidos. */
   | "tiene_pedidos"
   /** El banner no es JPG, PNG o WebP de hasta 5 MB, o no llegó. */
-  | "banner_invalido";
+  | "banner_invalido"
+  /** Subir un archivo a una edición sin precio digital. */
+  | "sin_formato_digital"
+  | "nombre_invalido"
+  /** La ruta no es de prepararArchivoMailClub para esa edición. */
+  | "ruta_invalida"
+  /** El archivo no llegó al bucket. */
+  | "sin_archivo"
+  | "tipo_invalido"
+  | "muy_grande"
+  /** Quitar un archivo que ya está en un pedido. */
+  | "archivo_en_pedidos";
 
 export type FalloEdicionPanel = Fallo<ErrorEdicionPanel> & { campo?: CampoEdicion };
 
 export type ResultadoListaEdiciones = { ok: true; ediciones: EdicionPanel[] } | NoAutorizado;
 
 export type ResultadoEdicionPanel = { ok: true; edicion: EdicionPanel } | FalloEdicionPanel;
+
+export type ResultadoArchivoMailClub =
+  | {
+      ok: true;
+      ruta: string;
+      urlSubida: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | FalloEdicionPanel;
 
 export type ResultadoBannerMailClub =
   | {

@@ -5,8 +5,11 @@ import {
   estadoEdicion,
   listarEdiciones,
   periodoDeVenta,
+  confirmarArchivoEdicion,
+  prepararArchivoEdicion,
   prepararBanner,
   publicarEdicion,
+  quitarArchivoEdicion,
   type DatosEdicion,
   type DependenciasPanelMailClub,
 } from "./panel-mail-club";
@@ -300,5 +303,142 @@ describe("banner", () => {
       });
     }
     expect(repo.ediciones.size).toBe(0);
+  });
+});
+
+describe("archivo digital de la edición", () => {
+  const PDF = new TextEncoder().encode("%PDF-1.7\n%âãÏÓ\n1 0 obj");
+
+  async function subirArchivo(id: string, nombre = "Carta enero.pdf", contenido = PDF) {
+    const p = await prepararArchivoEdicion(deps, id, nombre);
+    if (!p.ok) throw new Error(p.error);
+    almacen.subir("privado", p.ruta, contenido);
+    return p;
+  }
+
+  async function conArchivo() {
+    const e = await nueva();
+    const p = await subirArchivo(e.id);
+    const r = await confirmarArchivoEdicion(deps, e.id, p.ruta, "Carta enero.pdf", NOAH);
+    if (!r.ok) throw new Error(r.error);
+    return { edicion: r.edicion, ruta: p.ruta };
+  }
+
+  it("prepara la subida al bucket privado, en la carpeta del producto", async () => {
+    const e = await nueva();
+    expect(await prepararArchivoEdicion(deps, e.id, "Carta enero.pdf")).toEqual({
+      ok: true,
+      ruta: `digitales/${e.id}/r1-carta-enero.pdf`,
+      urlSubida: `https://storage.test/subir/privado/digitales/${e.id}/r1-carta-enero.pdf`,
+      limites: {
+        tiposPermitidos: [
+          "image/png",
+          "image/jpeg",
+          "image/webp",
+          "application/pdf",
+          "application/zip",
+        ],
+        tamanioMaximoBytes: 52428800,
+      },
+    });
+  });
+
+  it("sin formato digital, sin nombre o sin edición no se prepara", async () => {
+    const e = await nueva({ precioDigital: null });
+    expect(await prepararArchivoEdicion(deps, e.id, "a.pdf")).toEqual({
+      ok: false,
+      error: "sin_formato_digital",
+      campo: "precioDigital",
+    });
+    const d = await nueva({ mes: "2027-02" });
+    expect(await prepararArchivoEdicion(deps, d.id, "  ")).toEqual({
+      ok: false,
+      error: "nombre_invalido",
+      campo: "archivo",
+    });
+    expect(await prepararArchivoEdicion(deps, "nada", "a.pdf")).toEqual({
+      ok: false,
+      error: "no_existe",
+    });
+  });
+
+  it("al confirmarlo queda en la edición (una sola vez) y se registra", async () => {
+    const { edicion, ruta } = await conArchivo();
+    expect(edicion).toMatchObject({
+      archivosDigitales: 1,
+      archivos: [{ nombre: "Carta enero.pdf", ruta, tamanioBytes: PDF.length, enPedidos: 0 }],
+    });
+    expect(repo.cambios.at(-1)!.detalle).toBe("Mail club: enero 2027: archivo Carta enero.pdf");
+    const otra = await confirmarArchivoEdicion(deps, edicion.id, ruta, "Carta enero.pdf", NOAH);
+    expect(otra).toMatchObject({ ok: true, edicion: { archivosDigitales: 1 } });
+  });
+
+  it("rechaza rutas ajenas, archivos que no llegaron y tipos no permitidos (que borra)", async () => {
+    const e = await nueva();
+    const otra = await nueva({ mes: "2027-02" });
+    for (const ruta of [`digitales/${otra.id}/r9-a.pdf`, `digitales/${e.id}/../x.pdf`, "x.pdf"]) {
+      expect(await confirmarArchivoEdicion(deps, e.id, ruta, "a.pdf", NOAH)).toEqual({
+        ok: false,
+        error: "ruta_invalida",
+        campo: "archivo",
+      });
+    }
+    const p = await prepararArchivoEdicion(deps, e.id, "a.pdf");
+    if (!p.ok) throw new Error();
+    expect(await confirmarArchivoEdicion(deps, e.id, p.ruta, "a.pdf", NOAH)).toEqual({
+      ok: false,
+      error: "sin_archivo",
+      campo: "archivo",
+    });
+    const exe = await subirArchivo(e.id, "a.pdf", new TextEncoder().encode("MZ ejecutable"));
+    expect(await confirmarArchivoEdicion(deps, e.id, exe.ruta, "a.pdf", NOAH)).toEqual({
+      ok: false,
+      error: "tipo_invalido",
+      campo: "archivo",
+    });
+    expect(almacen.borrados).toEqual([`privado/${exe.ruta}`]);
+    expect(repo.ediciones.get(e.id)!.archivos).toEqual([]);
+  });
+
+  it("se quita si nadie lo compró, y se borra del bucket", async () => {
+    const { edicion, ruta } = await conArchivo();
+    const q = await quitarArchivoEdicion(deps, edicion.id, edicion.archivos[0].id, NOAH);
+    expect(q).toMatchObject({ ok: true, edicion: { archivosDigitales: 0, archivos: [] } });
+    expect(almacen.borrados).toEqual([`privado/${ruta}`]);
+    expect(repo.cambios.at(-1)!.detalle).toBe(
+      "Mail club: enero 2027: quitó el archivo Carta enero.pdf",
+    );
+  });
+
+  it("un archivo que ya está en un pedido no se quita", async () => {
+    const { edicion } = await conArchivo();
+    repo.ediciones.get(edicion.id)!.archivos[0].enPedidos = 1;
+    expect(await quitarArchivoEdicion(deps, edicion.id, edicion.archivos[0].id, NOAH)).toEqual({
+      ok: false,
+      error: "archivo_en_pedidos",
+      campo: "archivo",
+    });
+    expect(await quitarArchivoEdicion(deps, edicion.id, "nada", NOAH)).toEqual({
+      ok: false,
+      error: "no_existe",
+    });
+    expect(almacen.borrados).toEqual([]);
+  });
+
+  it("una edición cerrada no cambia sus archivos", async () => {
+    repo.sembrarCerrada("2026-11", 3);
+    const [cerrada] = await repo.listar();
+    repo.ediciones.get(cerrada.id)!.precioDigital = 200000;
+    expect(await prepararArchivoEdicion(deps, cerrada.id, "a.pdf")).toEqual({
+      ok: false,
+      error: "edicion_cerrada",
+    });
+  });
+
+  it("al sacarle el formato digital (sin pedidos) se borran sus archivos del bucket", async () => {
+    const { edicion, ruta } = await conArchivo();
+    const r = await editarEdicion(deps, edicion.id, { precioDigital: null }, NOAH);
+    expect(r).toMatchObject({ ok: true, edicion: { precioDigital: null, archivos: [] } });
+    expect(almacen.borrados).toEqual([`privado/${ruta}`]);
   });
 });

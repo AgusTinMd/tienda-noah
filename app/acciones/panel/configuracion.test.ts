@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sesion = vi.hoisted(() => ({ usuarioAdmin: vi.fn() }));
 const panel = vi.hoisted(() => ({ ver: vi.fn(), guardar: vi.fn() }));
+const cache = vi.hoisted(() => ({ updateTag: vi.fn() }));
+vi.mock("next/cache", () => cache);
 vi.mock("@/infra/sesion", () => sesion);
 vi.mock("@/infra/panel-configuracion", () => ({ panelConfiguracion: panel }));
 
@@ -68,5 +70,13 @@ describe("acciones de configuración", () => {
       campo: "cbu",
       mensaje: expect.stringContaining("CBU"),
     });
+  });
+
+  it("cambiar el día de corte renueva el banner del mail club de la portada", async () => {
+    panel.guardar.mockResolvedValue({ ok: true, configuracion: {} });
+    await guardarConfiguracionPanel({ alias: "noah.mp" });
+    expect(cache.updateTag).not.toHaveBeenCalled();
+    await guardarConfiguracionPanel({ diaCorteMailClub: 15 });
+    expect(cache.updateTag).toHaveBeenCalledWith("mail-club");
   });
 });

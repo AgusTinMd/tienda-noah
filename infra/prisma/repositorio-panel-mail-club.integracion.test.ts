@@ -1,10 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { verMailClub } from "@/core/catalogo/casos-de-uso";
+import { datosPortadaMailClub, edicionDePortada, verMailClub } from "@/core/catalogo/casos-de-uso";
 import {
+  confirmarArchivoEdicion,
   crearEdicion,
   editarEdicion,
   listarEdiciones,
+  prepararArchivoEdicion,
   publicarEdicion,
+  quitarArchivoEdicion,
 } from "@/core/catalogo/panel-mail-club";
 import { AlmacenCatalogoFalso } from "@/core/catalogo/pruebas/panel-en-memoria";
 import { clienteDePruebas, vaciarEsquemaDePruebas } from "./pruebas/base-de-pruebas";
@@ -18,11 +21,12 @@ afterAll(() => db.$disconnect());
 const AHORA = new Date("2026-12-10T15:00:00Z");
 const reloj = { ahora: () => AHORA };
 const configuracion = new ConfiguracionCatalogoPrisma(db);
+const almacen = new AlmacenCatalogoFalso();
 const deps = {
   repositorio: new RepositorioPanelMailClubPrisma(db),
   configuracion,
   reloj,
-  almacen: new AlmacenCatalogoFalso(),
+  almacen,
   aleatorio: () => "r1",
   urlImagen: (ruta: string) => `https://cdn.test/${ruta}`,
 };
@@ -111,5 +115,44 @@ describe("ediciones del mail club con Prisma", () => {
       "Mail club: creó la edición de enero 2027",
       "Mail club: enero 2027: mes → febrero 2027, precio en papel $4.500 → $5.000, precio digital $2.200 → sin",
     ]);
+  });
+
+  it("con el archivo cargado se vende el digital; la portada muestra la edición del día", async () => {
+    const e = await crearEdicion(deps, { ...datos, publicada: true }, admin);
+    if (!e.ok) throw new Error(e.error);
+    const catalogo = { repositorio: new RepositorioCatalogoPrisma(db), configuracion, reloj };
+    expect((await verMailClub(catalogo)).edicion?.formatoDigital).toBeNull();
+    expect(edicionDePortada(await datosPortadaMailClub(catalogo), AHORA)).toMatchObject({
+      slug: "mail-club-2026-12",
+      precioPapel: 450000,
+      precioDigital: null,
+    });
+
+    const p = await prepararArchivoEdicion(deps, e.edicion.id, "Carta diciembre.pdf");
+    if (!p.ok) throw new Error(p.error);
+    almacen.subir("privado", p.ruta, new TextEncoder().encode("%PDF-1.7\n1 0 obj"));
+    const r = await confirmarArchivoEdicion(
+      deps,
+      e.edicion.id,
+      p.ruta,
+      "Carta diciembre.pdf",
+      admin,
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      edicion: {
+        archivosDigitales: 1,
+        archivos: [{ nombre: "Carta diciembre.pdf", enPedidos: 0 }],
+      },
+    });
+    expect((await verMailClub(catalogo)).edicion?.formatoDigital).toEqual({ precio: 220000 });
+    expect(edicionDePortada(await datosPortadaMailClub(catalogo), AHORA)).toMatchObject({
+      precioDigital: 220000,
+    });
+
+    if (!r.ok) throw new Error();
+    const q = await quitarArchivoEdicion(deps, e.edicion.id, r.edicion.archivos[0].id, admin);
+    expect(q).toMatchObject({ ok: true, edicion: { archivosDigitales: 0, archivos: [] } });
+    expect(await db.archivoDigital.count()).toBe(0);
   });
 });

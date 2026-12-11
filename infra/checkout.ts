@@ -67,7 +67,7 @@ export const checkout = {
  * Si Storage falla, el pedido se muestra igual, con la descarga como pendiente: es mejor que no
  * poder ver el pedido. El error queda en el log.
  */
-async function linksDeDescarga(pedido: Pedido): Promise<DescargasDelPedido> {
+export async function linksDeDescarga(pedido: Pedido): Promise<DescargasDelPedido> {
   try {
     return await descargasDelPedido(dependenciasDescargas(), pedido);
   } catch (error) {

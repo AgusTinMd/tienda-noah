@@ -34,6 +34,8 @@ export interface AccionesProducto {
   prepararArchivo: (id: string, nombre: string) => Promise<ResultadoSubidaPanel>;
   confirmarArchivo: (id: string, ruta: string, nombre: string) => Promise<ResultadoProductoPanel>;
   quitarArchivo: (id: string, archivoId: string) => Promise<ResultadoProductoPanel>;
+  /** Vuelve a leer el producto cuando una subida o un cambio quedó en duda. */
+  ver?: (id: string) => Promise<ResultadoProductoPanel>;
   /** Solo para la vista previa: reemplaza el PUT a Storage. */
   enviarArchivo?: EnviarArchivo;
 }
