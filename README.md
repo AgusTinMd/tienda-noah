@@ -237,6 +237,19 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 - **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.
 - **Historial:** tabla `eventos_pedido`. Cada cambio de estado guarda quién lo hizo y cuándo, en la misma transacción.
 
+## Zonas de envío (admin)
+
+Acciones en `app/acciones/panel/zonas.ts`; el contrato está en `app/acciones/tipos.ts`. Es la misma tabla `zonas_envio` que usa el cotizador del checkout.
+
+- **Operaciones:** listar, crear, editar, pausar o reactivar, borrar (solo si ningún pedido la usó) y ordenar.
+- **Provincias:** las 24 oficiales. Una provincia puede estar en dos zonas: gana la de más arriba.
+- **Códigos postales:** sueltos (`4000`, o el CPA `T4000ABC`) o rangos (`4000-4199`).
+  - Ganan sobre la provincia.
+  - Un mismo código no puede estar en dos zonas activas: el error dice qué código y con qué zona choca.
+- **Aviso:** la lista trae `provinciasSinZona`, las provincias sin ninguna zona activa.
+- **Auditoría:** va a `cambios_configuracion`, con el detalle empezando por "Zonas de envío:". No hizo falta tabla nueva.
+- **Lógica:** `core/envios/panel-zonas.ts`. Los rangos los entiende `zonaPara` en `core/envios/zonas.ts`.
+
 ## Configuración de la tienda (admin)
 
 Acciones en `app/acciones/panel/configuracion.ts`; el contrato está en `app/acciones/tipos.ts`. Los datos viven en `ConfigTienda`, una sola fila.

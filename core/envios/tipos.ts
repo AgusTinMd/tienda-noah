@@ -4,7 +4,10 @@ export interface ZonaEnvio {
   id: string;
   nombre: string;
   provincias: string[];
-  /** Códigos postales de 4 dígitos que entran en la zona (ganan sobre la provincia). */
+  /**
+   * Códigos postales que entran en la zona (ganan sobre la provincia): sueltos ("4000") o
+   * rangos ("4000-4199").
+   */
   codigosPostales: string[];
   /** Precio único por pedido. */
   precio: Centavos;
