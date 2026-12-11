@@ -1,7 +1,7 @@
 import type { Usuario } from "./tipos";
 
 export type CambiosUsuario = Partial<
-  Pick<Usuario, "nombre" | "rol" | "passwordHash" | "emailVerificado" | "imagen">
+  Pick<Usuario, "nombre" | "rol" | "passwordHash" | "emailVerificado" | "imagen" | "versionSesion">
 >;
 
 export interface RepositorioUsuarios {
@@ -9,8 +9,8 @@ export interface RepositorioUsuarios {
   porId(id: string): Promise<Usuario | null>;
   /** Usuario vinculado a esa cuenta de Google (por su id de Google, no por email). */
   porCuentaGoogle(idGoogle: string): Promise<Usuario | null>;
-  /** Crea el usuario. Devuelve null si ya existe uno con ese email. */
-  crear(datos: Omit<Usuario, "id">): Promise<Usuario | null>;
+  /** Crea el usuario (con versión de sesión 0). Devuelve null si ya existe uno con ese email. */
+  crear(datos: Omit<Usuario, "id" | "versionSesion">): Promise<Usuario | null>;
   vincularGoogle(usuarioId: string, idGoogle: string): Promise<void>;
   actualizar(id: string, cambios: CambiosUsuario): Promise<Usuario>;
 }

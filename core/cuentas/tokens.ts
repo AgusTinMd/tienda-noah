@@ -6,9 +6,14 @@ import type { UsuarioSesion } from "./tipos";
 /*
  * Recuperar la contraseña y verificar el email, con links de un solo uso por email.
  * - El token va solo en el link; la base guarda su hash (si se filtra la base, no sirve).
- * - Un link nuevo anula el anterior del mismo tipo. Se borra al usarse.
- * - Pedir recuperación responde igual exista o no la cuenta.
- * - Abrir el link de recuperación también verifica el email (prueba que es de quien lo abre).
+ * - Un link nuevo anula el anterior del mismo tipo. Se borra al usarse, de forma atómica: si
+ *   llegan dos usos a la vez, sirve uno solo.
+ * - Pedir recuperación responde igual exista o no la cuenta, y sin esperar el envío (el
+ *   tiempo de respuesta no delata si la cuenta existe).
+ * - Abrir el link de verificación no lo gasta (un escáner de correo lo abre antes que la
+ *   persona): se gasta al confirmar, desde un botón.
+ * - Abrir el link de recuperación también verifica el email (prueba que es de quien lo abre) y
+ *   cierra las demás sesiones de la cuenta.
  */
 
 const MINUTO = 60_000;
@@ -26,6 +31,8 @@ export const TOKENS_CUENTA = {
 export interface TokensCuenta {
   guardar(identificador: string, hash: string, vence: Date): Promise<void>;
   buscar(hash: string): Promise<{ identificador: string; vence: Date } | null>;
+  /** Borra el token con ese hash; true solo si lo borró esta llamada (uso único). */
+  consumir(hash: string): Promise<boolean>;
   borrarTodos(identificador: string): Promise<void>;
 }
 
@@ -62,6 +69,11 @@ export interface DependenciasTokensCuenta extends DependenciasCuentas {
   plantillas: PlantillasEmailCuenta;
   links: { recuperar(token: string): string; verificar(token: string): string };
   tienda: string;
+  /**
+   * Corre una tarea después de responder (en el servidor, `after` de Next). Lo que falle ahí no
+   * llega a quien hizo el pedido.
+   */
+  enSegundoPlano(tarea: () => Promise<unknown>): void;
 }
 
 type Tipo = "recuperar" | "verificar";
@@ -138,7 +150,7 @@ export async function pedirRecuperacion(
     return { ok: false, error: "demasiados_intentos" };
   }
   const usuario = await deps.usuarios.porEmail(email);
-  if (usuario) await mandarLink(deps, "recuperar", usuario);
+  if (usuario) deps.enSegundoPlano(() => mandarLink(deps, "recuperar", usuario));
   return { ok: true };
 }
 
@@ -157,9 +169,14 @@ export async function restablecerContrasenia(
   if (typeof nueva !== "string" || !contraseniaValida(nueva)) {
     return { ok: false, error: "contrasenia_invalida" };
   }
+  if (!(await deps.tokens.consumir(deps.generador.hash(token)))) {
+    return { ok: false, error: "token_invalido" };
+  }
   const actualizado = await deps.usuarios.actualizar(usuario.id, {
     passwordHash: await deps.hasheador.hashear(nueva),
     emailVerificado: usuario.emailVerificado ?? deps.reloj.ahora(),
+    // Cierra las sesiones abiertas (pudo entrar otra persona con la contraseña vieja).
+    versionSesion: usuario.versionSesion + 1,
   });
   await deps.tokens.borrarTodos(identificador("recuperar", email));
   await deps.intentos.limpiar(`ingreso:email:${email}`);
@@ -188,7 +205,20 @@ export async function pedirVerificacion(
     : { ok: false, error: "no_se_pudo_enviar" };
 }
 
-/** Con el link: marca el email como verificado y anula el link. */
+/**
+ * Si el link de verificación sirve (existe, es de verificación, no venció y su cuenta existe),
+ * sin gastarlo. La página lo usa al abrirse; el link se gasta con `verificarEmail`.
+ */
+export async function linkDeVerificacionValido(
+  deps: DependenciasTokensCuenta,
+  token: string,
+): Promise<{ ok: true } | { ok: false; error: "token_invalido" }> {
+  const email = await emailDelToken(deps, "verificar", token);
+  const usuario = email ? await deps.usuarios.porEmail(email) : null;
+  return usuario ? { ok: true } : { ok: false, error: "token_invalido" };
+}
+
+/** Con el link (desde el botón "Confirmar"): marca el email como verificado y anula el link. */
 export async function verificarEmail(
   deps: DependenciasTokensCuenta,
   token: string,
@@ -196,6 +226,9 @@ export async function verificarEmail(
   const email = await emailDelToken(deps, "verificar", token);
   const usuario = email ? await deps.usuarios.porEmail(email) : null;
   if (!email || !usuario) return { ok: false, error: "token_invalido" };
+  if (!(await deps.tokens.consumir(deps.generador.hash(token)))) {
+    return { ok: false, error: "token_invalido" };
+  }
   const actualizado = usuario.emailVerificado
     ? usuario
     : await deps.usuarios.actualizar(usuario.id, { emailVerificado: deps.reloj.ahora() });

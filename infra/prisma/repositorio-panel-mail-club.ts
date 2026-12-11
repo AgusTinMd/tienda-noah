@@ -10,7 +10,14 @@ import type {
 const incluir = {
   edicionMailClub: true,
   formatoFisico: true,
-  formatoDigital: { include: { _count: { select: { archivos: true } } } },
+  formatoDigital: {
+    include: {
+      archivos: {
+        orderBy: { nombre: "asc" },
+        include: { _count: { select: { descargas: true } } },
+      },
+    },
+  },
   _count: { select: { itemsPedido: true } },
 } satisfies Prisma.ProductoInclude;
 
@@ -46,7 +53,15 @@ export class RepositorioPanelMailClubPrisma implements RepositorioPanelMailClub 
       visible: f.visible,
       precioPapel: f.formatoFisico?.precio ?? null,
       precioDigital: f.formatoDigital?.precio ?? null,
-      archivosDigitales: f.formatoDigital?._count.archivos ?? 0,
+      archivosDigitales: f.formatoDigital?.archivos.length ?? 0,
+      archivos: (f.formatoDigital?.archivos ?? []).map((a) => ({
+        id: a.id,
+        nombre: a.nombre,
+        ruta: a.ruta,
+        tamanioBytes: a.tamanioBytes,
+        // Un archivo está en un pedido cuando tiene una descarga asignada.
+        enPedidos: a._count.descargas,
+      })),
       vendidas: vendidas.get(f.id) ?? 0,
       enPedidos: f._count.itemsPedido,
     };
@@ -137,6 +152,22 @@ export class RepositorioPanelMailClubPrisma implements RepositorioPanelMailClub 
       }
     });
     return (await this.obtener(id))!;
+  }
+
+  async agregarArchivo(id: string, a: { nombre: string; ruta: string; tamanioBytes: number }) {
+    const formato = await this.db.formatoDigital.findUniqueOrThrow({ where: { productoId: id } });
+    await this.db.archivoDigital.create({
+      data: {
+        formatoDigitalId: formato.id,
+        nombre: a.nombre,
+        ruta: a.ruta,
+        tamanioBytes: a.tamanioBytes,
+      },
+    });
+  }
+
+  async quitarArchivo(archivoId: string) {
+    await this.db.archivoDigital.deleteMany({ where: { id: archivoId } });
   }
 
   async registrarCambio(c: { detalle: string; admin: AdminMailClub; en: Date }) {

@@ -10,13 +10,23 @@ import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { leerCatalogo } from "./datos";
 import { EsqueletoGrilla, GrillaProductos, SinProductos } from "./piezas";
 
+/** El banner con la edición a la venta hoy (o el estado vacío con el newsletter). */
 async function MailClub() {
-  const { edicion, mesEntrega, diaCorte } = await (await leerCatalogo()).verMailClub();
+  const portada = await (await leerCatalogo()).portadaMailClub();
   return (
     <BannerMailClub
-      edicion={edicion}
-      mesEntrega={mesEntrega}
-      diaCorte={diaCorte}
+      edicion={
+        portada && {
+          nombre: portada.nombre,
+          edicionMailClub: {
+            textoBanner: portada.textoBanner,
+            tematica: portada.tematica,
+            urlBanner: portada.urlBanner,
+          },
+        }
+      }
+      mesEntrega={portada?.mes}
+      diaCorte={portada?.diaCorte}
       href="/mail-club"
       sinEdicion={
         <FormNewsletter

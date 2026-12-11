@@ -8,25 +8,26 @@ import { Campo, CampoSelector } from "@/componentes/Campo";
 import { IconoAlerta, IconoArchivo } from "@/componentes/iconos";
 import { Tarjeta } from "@/componentes/Tarjeta";
 import type { Mes } from "@/core/compartido/fechas";
+import { ArchivosDigitales } from "../_piezas/ArchivosDigitales";
+import { Dialogo } from "../_piezas/Dialogo";
 import { Interruptor } from "../_piezas/Interruptor";
+import { AGOTADO, ESPERAS, conTiempo, enviarAStorage } from "../_piezas/subida";
+import { subirDirecto, type ResultadoSubida } from "../productos/subir";
 import { leerPrecio, precioEnCampo } from "../productos/vista";
 import type { AccionesMailClub, CampoEdicion, DatosEdicionEntrada, EdicionPanel } from "./tipos";
+
+type ResultadoArchivo = ResultadoSubida<
+  { ok: true; edicion: EdicionPanel } | { ok: false; mensaje: string; campo?: CampoEdicion }
+>;
+
+const DEMORA =
+  "Tardó demasiado y no sabemos si quedó hecho. Fijate en la lista; si no está, probá de nuevo.";
 import { diaYMes, digitalSinArchivo, hrefEdicion, hrefMailClub, mesConAnio } from "./vista";
 
 type Errores = Partial<Record<CampoEdicion, string>>;
 
 const enCampo = (precio: number | null) => (precio !== null ? precioEnCampo(precio) : "");
 const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
-
-/** PUT directo a la URL firmada de Storage. */
-async function enviarAStorage(url: string, archivo: File) {
-  const r = await fetch(url, {
-    method: "PUT",
-    body: archivo,
-    headers: { "content-type": archivo.type || "application/octet-stream" },
-  });
-  return r.ok;
-}
 
 /** Crear o editar una edición del mail club, con publicar y despublicar. */
 export function FormularioEdicion({
@@ -59,6 +60,9 @@ export function FormularioEdicion({
   const [errores, setErrores] = useState<Errores>({});
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [archivoOcupado, setArchivoOcupado] = useState<"subiendo" | "quitando" | null>(null);
+  const [errorArchivo, setErrorArchivo] = useState<string | undefined>();
+  const [confirmarSinDigital, setConfirmarSinDigital] = useState(false);
 
   const cerrada = edicion?.estado === "cerrada";
   const conPedidos = (edicion?.enPedidos ?? 0) > 0;
@@ -82,9 +86,11 @@ export function FormularioEdicion({
     setErrores((e) => ({ ...e, banner: undefined }));
     setSubiendo(true);
     try {
-      const r = await acciones.prepararBanner().catch(() => null);
-      if (!r || !r.ok) {
-        setErrores((e) => ({ ...e, banner: r?.mensaje ?? "No pudimos subir la imagen." }));
+      const r = await conTiempo(acciones.prepararBanner(), ESPERAS.preparar).catch(() => null);
+      if (r === AGOTADO || !r || !r.ok) {
+        const mensaje =
+          r && r !== AGOTADO ? r.mensaje : "No pudimos subir la imagen. Probá de nuevo.";
+        setErrores((e) => ({ ...e, banner: mensaje }));
         return;
       }
       const { tiposPermitidos, tamanioMaximoBytes } = r.limites;
@@ -111,7 +117,60 @@ export function FormularioEdicion({
     }
   }
 
-  function enviar() {
+  /** Corre una acción de archivos; si quedó en duda, vuelve a leer la edición. */
+  async function conArchivos(
+    tipo: "subiendo" | "quitando",
+    accion: () => Promise<ResultadoArchivo>,
+  ): Promise<boolean> {
+    if (!edicion) return false;
+    setErrorArchivo(undefined);
+    setArchivoOcupado(tipo);
+    try {
+      const r = await accion().catch(() => null);
+      if (r && r.ok) {
+        setEdicion(r.edicion);
+        return true;
+      }
+      setErrorArchivo(r ? r.mensaje : "Algo falló de nuestro lado. Probá de nuevo en un rato.");
+      if (r && "campo" in r && r.campo === "precioDigital") {
+        setErrores((e) => ({ ...e, precioDigital: r.mensaje }));
+      }
+      if (r && "sinConfirmar" in r && r.sinConfirmar && acciones.ver) {
+        const v = await conTiempo(acciones.ver(edicion.id), ESPERAS.preparar).catch(() => null);
+        if (v && v !== AGOTADO && v.ok) setEdicion(v.edicion);
+      }
+      return false;
+    } finally {
+      setArchivoOcupado(null);
+    }
+  }
+
+  async function subirArchivos(lista: FileList) {
+    if (!edicion) return;
+    const idEdicion = edicion.id;
+    for (const archivo of Array.from(lista)) {
+      const ok = await conArchivos("subiendo", () =>
+        subirDirecto(
+          archivo,
+          () => acciones.prepararArchivo(idEdicion, archivo.name),
+          (ruta) => acciones.confirmarArchivo(idEdicion, ruta, archivo.name),
+          acciones.enviarArchivo,
+        ),
+      );
+      if (!ok) break;
+    }
+  }
+
+  function quitarArchivo(archivoId: string) {
+    if (!edicion) return;
+    const idEdicion = edicion.id;
+    void conArchivos("quitando", async () => {
+      const r = await conTiempo(acciones.quitarArchivo(idEdicion, archivoId), ESPERAS.confirmar);
+      return r === AGOTADO ? { ok: false, mensaje: DEMORA, sinConfirmar: true } : r;
+    });
+  }
+
+  function enviar(confirmado = false) {
     if (cerrada) return;
     setError(null);
     setAviso(null);
@@ -134,6 +193,13 @@ export function FormularioEdicion({
       enfocarError();
       return;
     }
+    // Sacarle el precio digital borra sus archivos: se confirma antes.
+    const archivosCargados = edicion?.archivos.length ?? 0;
+    if (!confirmado && precioDigital === null && archivosCargados > 0) {
+      setConfirmarSinDigital(true);
+      return;
+    }
+    setConfirmarSinDigital(false);
     const datos: DatosEdicionEntrada = {
       mes,
       tematica: tematica.trim(),
@@ -176,7 +242,7 @@ export function FormularioEdicion({
 
   const titulo = edicion ? mesConAnio(edicion.mes) : "Nueva edición";
   const botonGuardar = cerrada ? null : (
-    <Boton type="submit" form={id} disabled={enCurso || subiendo}>
+    <Boton type="submit" form={id} disabled={enCurso || subiendo || archivoOcupado !== null}>
       {enCurso ? "Guardando…" : edicion ? "Guardar edición" : "Crear edición"}
     </Boton>
   );
@@ -355,6 +421,31 @@ export function FormularioEdicion({
                 ? "Ya tiene pedidos: podés cambiar los precios, pero no dejar de vender un formato."
                 : "Dejá vacío el formato que no vendas este mes. La carta en papel no tiene límite de stock."}
             </p>
+            <div className="mt-4 flex flex-col gap-2">
+              <h3 className="font-texto text-base font-extrabold">
+                Archivo digital · {edicion?.archivos.length ?? 0}
+              </h3>
+              {!edicion || edicion.precioDigital === null ? (
+                <p className="text-sm leading-relaxed text-texto-suave">
+                  {edicion
+                    ? "Para subir el archivo, primero poné el precio digital y guardá."
+                    : "Primero creá la edición con su precio digital. Después vas a poder subir el archivo."}
+                </p>
+              ) : (
+                <ArchivosDigitales
+                  archivos={edicion.archivos}
+                  sePuedeQuitar={(a) => !cerrada && a.enPedidos === 0}
+                  alElegir={(lista) => void subirArchivos(lista)}
+                  alQuitar={(a) => quitarArchivo(a.id)}
+                  ocupado={archivoOcupado !== null || enCurso}
+                  subiendo={archivoOcupado === "subiendo"}
+                  error={errorArchivo ?? errores.archivo}
+                  inactivo={cerrada}
+                  sinArchivos="Sin archivo, la carta digital no se vende."
+                  ayuda="PNG, JPG, WebP, PDF o ZIP de hasta 50 MB. Se descargan todos juntos. Un archivo que ya está en pedidos no se puede quitar."
+                />
+              )}
+            </div>
           </Tarjeta>
 
           <Tarjeta className="p-4 md:p-5">
@@ -380,6 +471,33 @@ export function FormularioEdicion({
           <div className="flex [&>*]:flex-1">{botonGuardar}</div>
         </div>
       ) : null}
+
+      <Dialogo
+        abierto={confirmarSinDigital}
+        alCerrar={() => setConfirmarSinDigital(false)}
+        titulo="¿Dejar de vender la carta digital?"
+      >
+        <p className="mt-2 leading-relaxed">
+          Sin precio digital, la edición se vende solo en papel y se{" "}
+          {edicion?.archivos.length === 1
+            ? "borra su archivo digital"
+            : `borran sus ${edicion?.archivos.length ?? 0} archivos digitales`}
+          .
+        </p>
+        <p className="mt-2 font-extrabold">No se puede deshacer.</p>
+        <div className="mt-5 flex flex-col gap-2 md:flex-row-reverse">
+          <Boton onClick={() => enviar(true)} disabled={enCurso} className="md:flex-1">
+            {enCurso ? "Un momento…" : "Sí, guardar sin digital"}
+          </Boton>
+          <Boton
+            variante="contorno"
+            onClick={() => setConfirmarSinDigital(false)}
+            className="md:flex-1"
+          >
+            Volver
+          </Boton>
+        </div>
+      </Dialogo>
     </div>
   );
 }

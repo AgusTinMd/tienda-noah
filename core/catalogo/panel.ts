@@ -1,11 +1,7 @@
 import type { Centavos } from "../compartido/dinero";
-import {
-  ARCHIVOS_DIGITALES,
-  rutaArchivoDigital,
-  tipoArchivoDigital,
-  validarArchivoDigital,
-} from "../descargas/reglas";
+import { rutaArchivoDigital } from "../descargas/reglas";
 import { BYTES_PARA_DETECTAR } from "../pagos/tipo-archivo";
+import { LIMITES_ARCHIVOS, revisarArchivoSubido, rutaDelProducto } from "./archivos-subidos";
 import type {
   AdminCatalogo,
   CambioCatalogo,
@@ -448,13 +444,6 @@ export async function quitarFoto(
 
 // ───────────────────────────── Archivos digitales ─────────────────────────────
 
-const LIMITES_ARCHIVOS: LimitesSubida = {
-  tiposPermitidos: ARCHIVOS_DIGITALES.tiposPermitidos,
-  tamanioMaximoBytes: ARCHIVOS_DIGITALES.tamanioMaximoBytes,
-};
-
-const carpetaArchivos = (productoId: string) => `${ARCHIVOS_DIGITALES.carpeta}/${productoId}/`;
-
 /** Paso 1: URL firmada para subir un archivo del formato digital al bucket privado. */
 export async function prepararArchivo(
   deps: Deps,
@@ -484,34 +473,12 @@ export async function confirmarArchivo(
 ): Promise<ResultadoProductoAdmin> {
   const p = await productoNormal(deps, id);
   if (!p) return fallo("no_existe");
-  const carpeta = carpetaArchivos(id);
-  if (
-    !ruta.startsWith(carpeta) ||
-    !/^[A-Za-z0-9_-]+(\.[a-z0-9]+)?$/.test(ruta.slice(carpeta.length))
-  ) {
-    return fallo("ruta_invalida");
-  }
+  if (!rutaDelProducto(id, ruta)) return fallo("ruta_invalida");
   if (!p.digital) return fallo("sin_formato_digital");
   if (p.digital.archivos.some((a) => a.ruta === ruta)) return { ok: true, producto: p };
 
-  const archivo = await deps.almacen.leerInicio("privado", ruta, BYTES_PARA_DETECTAR);
-  if (!archivo) return fallo("sin_archivo");
-  const tipoMime = tipoArchivoDigital(archivo.inicio);
-  const problema = validarArchivoDigital({
-    nombre,
-    tipoMime: tipoMime ?? "",
-    tamanioBytes: archivo.tamanioBytes,
-  });
-  if (problema) {
-    await borrarSinFallar(deps, "privado", ruta);
-    return fallo(
-      problema === "nombre_invalido"
-        ? "nombre_invalido"
-        : problema === "tipo_invalido" || archivo.tamanioBytes === 0
-          ? "tipo_invalido"
-          : "muy_grande",
-    );
-  }
+  const archivo = await revisarArchivoSubido(deps.almacen, ruta, nombre);
+  if (!archivo.ok) return fallo(archivo.error);
   await deps.repositorio.agregarArchivo(id, {
     nombre: nombre.trim(),
     ruta,
