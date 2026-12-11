@@ -1,5 +1,6 @@
 "use client";
 
+import { FormMisDatos } from "@/app/(tienda)/_cuenta/FormMisDatos";
 import {
   AvisoConfirmarEmail,
   FormPedirRecuperacion,
@@ -57,5 +58,43 @@ export function AvisoDePrueba() {
         )}
       />
     </div>
+  );
+}
+
+/**
+ * "Mis datos" con acciones simuladas. La contraseña actual "incorrecta" da ese error; con ?falla,
+ * guardar el nombre responde que no es válido.
+ */
+export function MisDatosDePrueba({ tieneContrasenia }: { tieneContrasenia: boolean }) {
+  return (
+    <FormMisDatos
+      nombre="Camila Ruiz"
+      email="cami@ejemplo.com"
+      tieneContrasenia={tieneContrasenia}
+      acciones={{
+        cambiarNombre: async (nombre) => (
+          await esperar(),
+          falla()
+            ? {
+                ok: false,
+                error: "nombre_invalido",
+                campo: "nombre",
+                mensaje: "Ese nombre no se puede usar. Probá con otro.",
+              }
+            : { ok: true, nombre }
+        ),
+        cambiarContrasenia: async ({ actual }) => (
+          await esperar(),
+          actual === "incorrecta"
+            ? {
+                ok: false,
+                error: "contrasenia_incorrecta",
+                campo: "actual",
+                mensaje: "La contraseña actual no es esa. Revisala y probá de nuevo.",
+              }
+            : { ok: true }
+        ),
+      }}
+    />
   );
 }
