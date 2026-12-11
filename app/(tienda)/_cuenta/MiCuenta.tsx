@@ -31,11 +31,14 @@ export function MarcoCuenta({
   activa,
   salir,
   aviso,
+  panel,
   children,
 }: {
   nombre: string;
   activa: Seccion;
   salir: ReactNode;
+  /** Enlace al panel: solo para una cuenta de administración. */
+  panel?: { texto: string; href: string };
   /** Algo para mostrar arriba de todo, p. ej. el aviso de confirmar el email. */
   aviso?: ReactNode;
   children: ReactNode;
@@ -68,6 +71,13 @@ export function MarcoCuenta({
                 </li>
               );
             })}
+            {panel ? (
+              <li>
+                <Link href={panel.href} className={unir(chip, "bg-acento-claro hover:bg-banda")}>
+                  {panel.texto}
+                </Link>
+              </li>
+            ) : null}
           </ul>
         </nav>
         <div className="mt-4 hidden md:block">{salir}</div>

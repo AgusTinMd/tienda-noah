@@ -10,6 +10,8 @@ export const enlacesPrincipales: EnlaceNav[] = [
 
 export const hrefCarrito = "/carrito";
 export const hrefIngresar = "/ingresar";
+/** El panel de administración (solo se enlaza para una cuenta admin). */
+export const enlacePanel = { texto: "Panel", href: "/panel" };
 export const hrefCuenta = "/cuenta";
 /** Pedir el link para elegir otra contraseña. */
 export const hrefRecuperar = "/recuperar";

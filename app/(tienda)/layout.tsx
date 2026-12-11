@@ -14,10 +14,11 @@ import {
   hrefCarrito,
   hrefCuenta,
   hrefIngresar,
+  enlacePanel,
 } from "./navegacion";
 
 /** Mientras no se sabe si hay sesión, el encabezado va sin enlace de cuenta. */
-const encabezado = (cantidadCarrito = 0, sesion?: { iniciada: boolean }) => (
+const encabezado = (cantidadCarrito = 0, sesion?: { iniciada: boolean; admin: boolean }) => (
   <Encabezado
     nombre={cliente.nombre}
     enlaces={enlacesPrincipales}
@@ -30,6 +31,7 @@ const encabezado = (cantidadCarrito = 0, sesion?: { iniciada: boolean }) => (
           : { texto: "Ingresar", href: hrefIngresar }
         : undefined
     }
+    panel={sesion?.admin ? enlacePanel : undefined}
     salir={sesion?.iniciada ? <BotonSalir estilo="enlace" /> : undefined}
   />
 );
@@ -37,7 +39,10 @@ const encabezado = (cantidadCarrito = 0, sesion?: { iniciada: boolean }) => (
 /** El encabezado con el carrito y la sesión del visitante, que se leen en cada visita. */
 async function EncabezadoConDatos() {
   const [carrito, usuario] = await Promise.all([leerCarrito(), leerSesion()]);
-  return encabezado(carrito?.unidades ?? 0, { iniciada: usuario !== null });
+  return encabezado(carrito?.unidades ?? 0, {
+    iniciada: usuario !== null,
+    admin: usuario?.esAdmin === true,
+  });
 }
 
 async function anioActual() {
