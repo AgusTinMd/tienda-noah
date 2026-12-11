@@ -62,39 +62,67 @@ export function AvisoDePrueba() {
 }
 
 /**
- * "Mis datos" con acciones simuladas. La contraseña actual "incorrecta" da ese error; con ?falla,
- * guardar el nombre responde que no es válido.
+ * "Mis datos" con acciones simuladas. La contraseña actual "incorrecta" da ese error; con
+ * `google`, cambiar la contraseña responde sin_contrasenia; con ?falla, guardar el nombre responde
+ * que no es válido.
  */
-export function MisDatosDePrueba({ tieneContrasenia }: { tieneContrasenia: boolean }) {
+export function MisDatosDePrueba({ google }: { google: boolean }) {
   return (
     <FormMisDatos
       nombre="Camila Ruiz"
       email="cami@ejemplo.com"
-      tieneContrasenia={tieneContrasenia}
       acciones={{
-        cambiarNombre: async (nombre) => (
+        cambiarNombre: async ({ nombre }) => (
           await esperar(),
           falla()
             ? {
                 ok: false,
                 error: "nombre_invalido",
-                campo: "nombre",
                 mensaje: "Ese nombre no se puede usar. Probá con otro.",
               }
-            : { ok: true, nombre }
+            : {
+                ok: true,
+                usuario: {
+                  nombre,
+                  email: "cami@ejemplo.com",
+                  rol: "cliente",
+                  imagen: null,
+                  esAdmin: false,
+                  emailVerificado: true,
+                },
+              }
         ),
-        cambiarContrasenia: async ({ actual }) => (
-          await esperar(),
-          actual === "incorrecta"
+        cambiarContrasenia: async ({ actual }) => {
+          await esperar();
+          if (google) {
+            return {
+              ok: false,
+              error: "sin_contrasenia",
+              mensaje: "Tu cuenta entra con Google y no tiene contraseña.",
+            };
+          }
+          return actual === "incorrecta"
             ? {
                 ok: false,
                 error: "contrasenia_incorrecta",
-                campo: "actual",
                 mensaje: "La contraseña actual no es esa. Revisala y probá de nuevo.",
               }
-            : { ok: true }
-        ),
+            : { ok: true };
+        },
       }}
+    />
+  );
+}
+
+/** El aviso de "Mis pedidos" para quien todavía no confirmó el email. */
+export function AvisoPedidosDePrueba() {
+  return (
+    <AvisoConfirmarEmail
+      usuario={{ email: "cami@ejemplo.com" }}
+      titulo="¿Compraste sin cuenta?"
+      texto="Confirmá tu email para ver esos pedidos acá."
+      className=""
+      pedir={async () => (await esperar(), { ok: true })}
     />
   );
 }

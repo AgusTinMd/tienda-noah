@@ -1,33 +1,37 @@
 import { describe, expect, it } from "vitest";
 import {
   accionDePedido,
-  estadoParaCliente,
   hrefPedidoDeCuenta,
+  pedidoPago,
   primerNombre,
   resumenProductos,
+  tonoEstado,
 } from "./vista";
 
-describe("estadoParaCliente", () => {
-  it("distingue el pendiente según el medio de pago", () => {
-    expect(estadoParaCliente({ estado: "pendiente_pago", medioPago: "transferencia" }).texto).toBe(
-      "Falta el comprobante",
-    );
-    expect(estadoParaCliente({ estado: "pendiente_pago", medioPago: "mercadopago" }).texto).toBe(
-      "Esperando el pago",
-    );
+describe("tonoEstado", () => {
+  it("destaca la transferencia que espera el comprobante", () => {
+    expect(tonoEstado({ estado: "pendiente_pago", medioPago: "transferencia" })).toBe("acento");
+    expect(tonoEstado({ estado: "pendiente_pago", medioPago: "mercadopago" })).toBe("neutro");
   });
 
-  it("nombra cada estado como lo lee quien compró", () => {
+  it("da un tono a cada estado", () => {
     const m = "mercadopago" as const;
-    expect(estadoParaCliente({ estado: "en_revision", medioPago: m }).texto).toBe(
-      "Revisando tu pago",
-    );
-    expect(estadoParaCliente({ estado: "despachado", medioPago: m })).toEqual({
-      texto: "En camino",
-      tono: "banda",
-    });
-    expect(estadoParaCliente({ estado: "entregado", medioPago: m }).texto).toBe("Entregado");
-    expect(estadoParaCliente({ estado: "cancelado", medioPago: m }).tono).toBe("apagado");
+    expect(tonoEstado({ estado: "en_revision", medioPago: m })).toBe("neutro");
+    expect(tonoEstado({ estado: "pagado", medioPago: m })).toBe("exito");
+    expect(tonoEstado({ estado: "despachado", medioPago: m })).toBe("banda");
+    expect(tonoEstado({ estado: "entregado", medioPago: m })).toBe("exito");
+    expect(tonoEstado({ estado: "cancelado", medioPago: m })).toBe("apagado");
+  });
+});
+
+describe("pedidoPago", () => {
+  it("solo con el pago hecho", () => {
+    expect(pedidoPago({ estado: "pagado" })).toBe(true);
+    expect(pedidoPago({ estado: "despachado" })).toBe(true);
+    expect(pedidoPago({ estado: "entregado" })).toBe(true);
+    expect(pedidoPago({ estado: "en_revision" })).toBe(false);
+    expect(pedidoPago({ estado: "pendiente_pago" })).toBe(false);
+    expect(pedidoPago({ estado: "cancelado" })).toBe(false);
   });
 });
 

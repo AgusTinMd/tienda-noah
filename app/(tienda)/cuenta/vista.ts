@@ -4,28 +4,29 @@ import type { PedidoDeCuenta } from "./tipos";
 export const hrefMisDatos = "/cuenta/datos";
 export const hrefPedidoDeCuenta = (token: string) => `/pedido/${encodeURIComponent(token)}`;
 
-/** El estado como lo lee quien compró (no como lo ve Noah en el panel). */
-export function estadoParaCliente(p: Pick<PedidoDeCuenta, "estado" | "medioPago">): {
-  texto: string;
-  tono: TonoInsignia;
-} {
+/**
+ * El color de la insignia de estado. El texto lo manda el servidor (`estadoTexto`, el mismo del
+ * detalle del pedido); acá solo se elige cómo se ve: lo que espera algo de quien compró, en acento.
+ */
+export function tonoEstado(p: Pick<PedidoDeCuenta, "estado" | "medioPago">): TonoInsignia {
   switch (p.estado) {
     case "pendiente_pago":
-      return p.medioPago === "transferencia"
-        ? { texto: "Falta el comprobante", tono: "acento" }
-        : { texto: "Esperando el pago", tono: "neutro" };
+      return p.medioPago === "transferencia" ? "acento" : "neutro";
     case "en_revision":
-      return { texto: "Revisando tu pago", tono: "neutro" };
+      return "neutro";
     case "pagado":
-      return { texto: "Pagado", tono: "exito" };
-    case "despachado":
-      return { texto: "En camino", tono: "banda" };
     case "entregado":
-      return { texto: "Entregado", tono: "exito" };
+      return "exito";
+    case "despachado":
+      return "banda";
     case "cancelado":
-      return { texto: "Cancelado", tono: "apagado" };
+      return "apagado";
   }
 }
+
+/** Con el pago hecho, el pedido puede tener descargas. */
+export const pedidoPago = (p: Pick<PedidoDeCuenta, "estado">) =>
+  p.estado === "pagado" || p.estado === "despachado" || p.estado === "entregado";
 
 /**
  * Lo que puede hacer con el pedido, siempre en su página (/pedido/<token>): ahí están el pago, el

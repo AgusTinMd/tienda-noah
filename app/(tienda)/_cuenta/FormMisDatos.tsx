@@ -11,7 +11,7 @@ import { hrefRecuperar } from "../navegacion";
 import { revisarContraseniaNueva } from "./contrasenia";
 
 const FALLA = "Algo falló de nuestro lado. Probá de nuevo en un rato.";
-const MAXIMO_NOMBRE = 80;
+const MAXIMO_NOMBRE = 120;
 
 const enfocarError = (formulario: HTMLFormElement) =>
   requestAnimationFrame(() =>
@@ -53,23 +53,21 @@ function Mensajes({ ok, error }: { ok: string | null; error: string | null }) {
 export function FormMisDatos({
   nombre: inicial,
   email,
-  tieneContrasenia,
   acciones,
 }: {
   nombre: string;
   email: string;
-  /** Las cuentas que entran solo con Google no tienen contraseña. */
-  tieneContrasenia: boolean;
   acciones: AccionesMisDatos;
 }) {
+  // Una cuenta solo de Google no tiene contraseña: se sabe cuando el servidor responde
+  // sin_contrasenia, y ahí se ofrece "¿Olvidaste tu contraseña?" en lugar del formulario.
+  const [sinContrasenia, setSinContrasenia] = useState(false);
   return (
     <div className="flex flex-col gap-6">
       <FormNombre inicial={inicial} email={email} cambiar={acciones.cambiarNombre} />
-      {tieneContrasenia ? (
-        <FormContrasenia cambiar={acciones.cambiarContrasenia} />
-      ) : (
+      {sinContrasenia ? (
         <Tarjeta titulo="Contraseña">
-          <p className="mt-2 leading-relaxed">
+          <p role="status" className="mt-2 leading-relaxed">
             Entrás con Google, así que tu cuenta no tiene contraseña. Si querés una para entrar con
             tu email, pedila desde{" "}
             <Link href={hrefRecuperar} className="font-extrabold">
@@ -77,6 +75,11 @@ export function FormMisDatos({
             </Link>
           </p>
         </Tarjeta>
+      ) : (
+        <FormContrasenia
+          cambiar={acciones.cambiarContrasenia}
+          alNoTener={() => setSinContrasenia(true)}
+        />
       )}
     </div>
   );
@@ -112,16 +115,16 @@ function FormNombre({
     setErrorCampo(problema);
     if (problema) return enfocarError(formulario);
     iniciar(async () => {
-      const r = await cambiar(limpio).catch(() => null);
+      const r = await cambiar({ nombre: limpio }).catch(() => null);
       if (!r) return setError(FALLA);
       if (!r.ok) {
-        if (r.campo === "nombre" || r.error === "nombre_invalido") {
+        if (r.error === "nombre_invalido") {
           setErrorCampo(r.mensaje);
           enfocarError(formulario);
         } else setError(r.mensaje);
         return;
       }
-      setNombre(r.nombre);
+      setNombre(r.usuario.nombre);
       setOk("Listo: guardaste tu nombre.");
       router.refresh();
     });
@@ -156,7 +159,13 @@ function FormNombre({
 
 type ErroresClave = Partial<Record<"actual" | "nueva" | "repetida", string>>;
 
-function FormContrasenia({ cambiar }: { cambiar: AccionesMisDatos["cambiarContrasenia"] }) {
+function FormContrasenia({
+  cambiar,
+  alNoTener,
+}: {
+  cambiar: AccionesMisDatos["cambiarContrasenia"];
+  alNoTener: () => void;
+}) {
   const [enCurso, iniciar] = useTransition();
   const [errores, setErrores] = useState<ErroresClave>({});
   const [ok, setOk] = useState<string | null>(null);
@@ -184,10 +193,11 @@ function FormContrasenia({ cambiar }: { cambiar: AccionesMisDatos["cambiarContra
       const r = await cambiar({ actual, nueva }).catch(() => null);
       if (!r) return setError(FALLA);
       if (!r.ok) {
+        if (r.error === "sin_contrasenia") return alNoTener();
         const campo =
-          r.campo === "actual" || r.error === "contrasenia_incorrecta"
+          r.error === "contrasenia_incorrecta"
             ? "actual"
-            : r.campo === "contrasenia" || r.error === "contrasenia_invalida"
+            : r.error === "contrasenia_invalida"
               ? "nueva"
               : null;
         if (campo) {

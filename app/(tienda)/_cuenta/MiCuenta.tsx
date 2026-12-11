@@ -10,11 +10,11 @@ import { fechaConHora, fechaCorta } from "@/componentes/tiempo";
 import type { DescargaDeCuenta, PedidoDeCuenta } from "../cuenta/tipos";
 import {
   accionDePedido,
-  estadoParaCliente,
   hrefMisDatos,
   hrefPedidoDeCuenta,
   primerNombre,
   resumenProductos,
+  tonoEstado,
 } from "../cuenta/vista";
 
 type Seccion = "pedidos" | "datos";
@@ -81,17 +81,21 @@ export function MarcoCuenta({
   );
 }
 
-/** Lista de "Mis pedidos", del más nuevo al más viejo; sin pedidos, el estado vacío. */
-export function MisPedidos({ pedidos }: { pedidos: PedidoDeCuenta[] }) {
+/**
+ * Lista de "Mis pedidos", del más nuevo al más viejo; sin pedidos, el estado vacío. `aviso` va
+ * arriba de la lista (p. ej. confirmar el email para ver los pedidos hechos sin cuenta).
+ */
+export function MisPedidos({ pedidos, aviso }: { pedidos: PedidoDeCuenta[]; aviso?: ReactNode }) {
   return (
-    <section aria-labelledby="titulo-mis-pedidos">
+    <section aria-labelledby="titulo-mis-pedidos" className="flex flex-col gap-4">
       <h2 id="titulo-mis-pedidos" className="text-2xl">
         Mis pedidos
       </h2>
+      {aviso}
       {pedidos.length === 0 ? (
         <SinPedidos />
       ) : (
-        <ul className="mt-4 flex flex-col gap-3">
+        <ul className="flex flex-col gap-3">
           {pedidos.map((p) => (
             <li key={p.token}>
               <FilaPedido pedido={p} />
@@ -104,7 +108,6 @@ export function MisPedidos({ pedidos }: { pedidos: PedidoDeCuenta[] }) {
 }
 
 function FilaPedido({ pedido: p }: { pedido: PedidoDeCuenta }) {
-  const estado = estadoParaCliente(p);
   const accion = accionDePedido(p);
   const href = hrefPedidoDeCuenta(p.token);
   return (
@@ -121,10 +124,10 @@ function FilaPedido({ pedido: p }: { pedido: PedidoDeCuenta }) {
         </p>
       </div>
       <Insignia
-        tono={estado.tono}
+        tono={tonoEstado(p)}
         className="self-start justify-self-end md:order-3 md:self-center"
       >
-        {estado.texto}
+        {p.estadoTexto}
       </Insignia>
       <p className="col-span-2 text-sm leading-relaxed md:order-2 md:col-span-1 md:text-[15px]">
         {resumenProductos(p.productos)}
@@ -149,12 +152,11 @@ function FilaPedido({ pedido: p }: { pedido: PedidoDeCuenta }) {
 
 function SinPedidos() {
   return (
-    <div className="relative mt-14 rounded-grande bg-banda p-6 text-center contorno">
+    <div className="relative mt-10 rounded-grande bg-banda p-6 text-center contorno">
       <GatoAsomado gato="naranja" lado="centro" ancho={80} />
       <p className="font-titulos text-xl font-bold">Todavía no compraste nada</p>
       <p className="mt-2 text-sm leading-relaxed">
-        Cuando compres, tus pedidos y descargas van a aparecer acá. Si ya compraste sin cuenta con
-        este email, aparecen solos cuando lo confirmás.
+        Cuando compres, tus pedidos y descargas van a aparecer acá.
       </p>
       <Boton href="/tienda" className="mt-4">
         Ir a la tienda
