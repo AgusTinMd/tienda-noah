@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { cliente } from "@/cliente";
 import type { DependenciasCuentas } from "@/core/cuentas/casos-de-uso";
@@ -33,5 +34,7 @@ export function crearDependenciasTokensCuenta(db: PrismaClient): DependenciasTok
       verificar: (token) => `${urlPublica()}${RUTAS.verificarEmail(token)}`,
     },
     tienda: cliente.nombre,
+    // Después de responder: el tiempo de respuesta no depende del envío del email.
+    enSegundoPlano: (tarea) => after(tarea),
   };
 }

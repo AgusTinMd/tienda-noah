@@ -48,6 +48,11 @@ export const MENSAJES = {
   ya_verificado: "Tu email ya está confirmado.",
   sin_sesion: "Ingresá a tu cuenta para pedir el link.",
   no_se_pudo_enviar: "No pudimos mandar el email. Probá de nuevo en un rato.",
+  // Mi cuenta
+  sin_sesion_cuenta: "Ingresá a tu cuenta para ver esto.",
+  contrasenia_incorrecta: "La contraseña actual no es correcta.",
+  sin_contrasenia:
+    "Tu cuenta entra con Google y no tiene contraseña. Si querés una, usá “Olvidé mi contraseña”.",
 } as const;
 
 export type ClaveMensaje = keyof typeof MENSAJES;
@@ -146,4 +151,11 @@ export const MENSAJES_MAIL_CLUB = {
     "Esta edición ya tiene pedidos: no se le puede cambiar el mes ni sacar un formato.",
   banner_invalido:
     "La imagen del banner tiene que ser JPG, PNG o WebP de hasta 5 MB. Probá subirla de nuevo.",
+  sin_formato_digital: "Para subir el archivo, primero poné el precio digital y guardá.",
+  nombre_invalido: "El archivo necesita un nombre (hasta 200 caracteres).",
+  ruta_invalida: "No reconocemos esa subida. Elegí el archivo de nuevo.",
+  sin_archivo: "El archivo no llegó a subirse. Probá de nuevo.",
+  tipo_invalido: "El archivo tiene que ser PDF, ZIP, PNG, JPG o WebP.",
+  muy_grande: "El archivo es demasiado grande: hasta 50 MB.",
+  archivo_en_pedidos: "Alguien ya lo compró: no se puede quitar. Podés sumar otro archivo.",
 } as const;

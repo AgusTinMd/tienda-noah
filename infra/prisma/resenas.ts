@@ -1,8 +1,8 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type {
   AdminResenas,
-  ComprasParaResenar,
   EstadoResena,
+  PedidoParaResenar,
   RepositorioResenas,
   Resena,
 } from "@/core/resenas/resenas";
@@ -16,26 +16,70 @@ const aResena = (f: Fila): Resena => ({
   pedidoId: f.pedidoId,
   puntaje: f.puntaje,
   texto: f.texto,
-  nombre: f.nombre,
+  autor: f.autor,
   estado: f.estado,
-  creadoEn: f.creadoEn,
+  creadaEn: f.creadoEn,
   motivoRechazo: f.motivoRechazo,
   moderadoEn: f.moderadoEn,
+  moderador: f.moderador,
 });
 
-const PRODUCTO = { select: { id: true, nombre: true, slug: true } } as const;
+/** Lo que hace falta de un pedido para reseñar (ver PedidoParaResenar). */
+export const SELECCION_PEDIDO_PARA_RESENAR = {
+  id: true,
+  numero: true,
+  tokenSeguimiento: true,
+  usuarioId: true,
+  emailComprador: true,
+  estado: true,
+  items: { select: { productoId: true, nombreProducto: true, formato: true } },
+} as const satisfies Prisma.PedidoSelect;
+
+export const aPedidoParaResenar = (
+  p: Prisma.PedidoGetPayload<{ select: typeof SELECCION_PEDIDO_PARA_RESENAR }>,
+): PedidoParaResenar => ({
+  id: p.id,
+  numero: p.numero,
+  token: p.tokenSeguimiento,
+  usuarioId: p.usuarioId,
+  emailComprador: p.emailComprador,
+  estado: p.estado,
+  items: p.items.map((i) => ({
+    productoId: i.productoId,
+    nombre: i.nombreProducto,
+    formato: i.formato,
+  })),
+});
 
 /** Reseñas (tabla resenas). La moderación se registra en cambios_configuracion. */
 export class RepositorioResenasPrisma implements RepositorioResenas {
   constructor(private readonly db: PrismaClient) {}
 
   producto(id: string) {
-    return this.db.producto.findUnique({ where: { id }, ...PRODUCTO });
+    return this.db.producto.findUnique({
+      where: { id },
+      select: { id: true, nombre: true, slug: true },
+    });
   }
 
   async usuario(id: string) {
     const u = await this.db.user.findUnique({ where: { id } });
-    return u ? { id: u.id, email: u.email, emailVerificado: u.emailVerified !== null } : null;
+    return u
+      ? {
+          id: u.id,
+          email: u.email,
+          nombre: u.name ?? "",
+          emailVerificado: u.emailVerified !== null,
+        }
+      : null;
+  }
+
+  async pedidoPorToken(token: string) {
+    const p = await this.db.pedido.findUnique({
+      where: { tokenSeguimiento: token },
+      select: SELECCION_PEDIDO_PARA_RESENAR,
+    });
+    return p ? aPedidoParaResenar(p) : null;
   }
 
   async dePersona(usuarioId: string, productoId: string) {
@@ -45,52 +89,60 @@ export class RepositorioResenasPrisma implements RepositorioResenas {
     return f ? aResena(f) : null;
   }
 
+  async delUsuario(usuarioId: string) {
+    return (await this.db.resena.findMany({ where: { usuarioId } })).map(aResena);
+  }
+
   async porId(id: string) {
     const f = await this.db.resena.findUnique({ where: { id } });
     return f ? aResena(f) : null;
   }
 
-  /** Upsert por persona y producto: reemplazarla la vuelve a dejar pendiente. */
-  async guardar(d: Omit<Resena, "id" | "estado" | "motivoRechazo" | "moderadoEn">) {
-    const datos = {
-      pedidoId: d.pedidoId,
-      puntaje: d.puntaje,
-      texto: d.texto,
-      nombre: d.nombre,
-      creadoEn: d.creadoEn,
-      estado: "pendiente" as const,
-      motivoRechazo: null,
-      moderadoEn: null,
-      moderador: null,
-    };
-    const f = await this.db.resena.upsert({
-      where: { usuarioId_productoId: { usuarioId: d.usuarioId, productoId: d.productoId } },
-      create: { ...datos, usuarioId: d.usuarioId, productoId: d.productoId },
-      update: datos,
-    });
-    return aResena(f);
+  async crear(d: Omit<Resena, "id" | "estado" | "motivoRechazo" | "moderadoEn" | "moderador">) {
+    try {
+      const f = await this.db.resena.create({
+        data: {
+          productoId: d.productoId,
+          usuarioId: d.usuarioId,
+          pedidoId: d.pedidoId,
+          puntaje: d.puntaje,
+          texto: d.texto,
+          autor: d.autor,
+          creadoEn: d.creadaEn,
+        },
+      });
+      return aResena(f);
+    } catch (error) {
+      // P2002: ya tiene una de ese producto (dos envíos a la vez).
+      if ((error as { code?: string }).code === "P2002") return null;
+      throw error;
+    }
   }
 
   async moderar(
     id: string,
-    c: {
-      estado: EstadoResena;
-      motivoRechazo: string | null;
-      moderadoEn: Date;
-      moderador: string;
-    },
+    c: Pick<Resena, "estado" | "motivoRechazo" | "moderadoEn" | "moderador">,
   ) {
-    return aResena(await this.db.resena.update({ where: { id }, data: c }));
+    await this.db.resena.update({ where: { id }, data: c });
   }
 
   async listar(filtro: { estado?: EstadoResena }) {
     const filas = await this.db.resena.findMany({
       where: filtro.estado ? { estado: filtro.estado } : {},
-      include: { producto: PRODUCTO, usuario: { select: { email: true } } },
+      include: {
+        producto: { select: { nombre: true, slug: true } },
+        usuario: { select: { email: true } },
+        pedido: { select: { numero: true } },
+      },
       orderBy: { creadoEn: "desc" },
       take: 500,
     });
-    return filas.map((f) => ({ ...aResena(f), producto: f.producto, email: f.usuario.email }));
+    return filas.map((f) => ({
+      ...aResena(f),
+      producto: f.producto,
+      email: f.usuario.email,
+      pedidoNumero: f.pedido.numero,
+    }));
   }
 
   async aprobadas(productoId: string) {
@@ -110,45 +162,5 @@ export class RepositorioResenasPrisma implements RepositorioResenas {
         creadoEn: c.en,
       },
     });
-  }
-}
-
-/**
- * Pedidos de la persona con el producto: los de su cuenta y, con el email confirmado, los de
- * invitado con ese email.
- */
-export class ComprasParaResenarPrisma implements ComprasParaResenar {
-  constructor(private readonly db: PrismaClient) {}
-
-  async deUsuario(
-    usuario: { id: string; email: string; emailVerificado: boolean },
-    productoId: string,
-  ) {
-    const filas = await this.db.pedido.findMany({
-      where: {
-        items: { some: { productoId } },
-        OR: [
-          { usuarioId: usuario.id },
-          ...(usuario.emailVerificado
-            ? [
-                {
-                  usuarioId: null,
-                  emailComprador: { equals: usuario.email, mode: "insensitive" as const },
-                },
-              ]
-            : []),
-        ],
-      },
-      select: {
-        id: true,
-        estado: true,
-        items: { where: { productoId }, select: { formato: true } },
-      },
-    });
-    return filas.map((f) => ({
-      pedidoId: f.id,
-      estado: f.estado,
-      formatos: f.items.map((i) => i.formato),
-    }));
   }
 }

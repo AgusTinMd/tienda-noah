@@ -1,58 +1,68 @@
 /*
  * Contrato de las reseñas (app/acciones/resenas.ts y app/acciones/panel/resenas.ts). Va en su
- * propio archivo para no sumar conflictos en ./tipos.ts.
+ * propio archivo para no sumar conflictos en ./tipos.ts. Coincide con el contrato provisorio del
+ * Visual (componentes/resenas.ts del #75).
  *
- * Tienda (ficha del producto):
+ * Tienda:
  *   resenasDelProducto(productoId): Promise<ResenasDeProducto>
- *     (las aprobadas, de la más nueva a la más vieja, con promedio (un decimal, null si no hay)
- *     y cantidad. Cacheadas: se renuevan solas al moderar. No pide sesión)
- *   miResenaDelProducto(productoId): Promise<ResultadoMiResena>
- *     (con sesión: si puede reseñar y su reseña, si ya dejó una, con su estado. Sin sesión:
- *     sin_sesion. Mostrar el formulario solo con puedeResenar)
- *   dejarResena({ productoId, puntaje, texto, nombre }): Promise<ResultadoDejarResena>
- *     (con sesión. Puede reseñar quien compró el producto: pedido entregado, o pago si compró el
- *     digital. Puntaje entero de 1 a 5; texto opcional, hasta 1000 caracteres; nombre que se
- *     muestra, obligatorio, hasta 60. Una por producto y por persona: mandarla de nuevo la
- *     reemplaza y vuelve a moderación. Entra pendiente: mostrar "La vamos a revisar")
+ *     ({ resumen: { promedio (un decimal, null sin reseñas), cantidad }, resenas: ResenaPublica[] }:
+ *     las aprobadas, de la más nueva a la más vieja. Cacheadas: se renuevan solas al moderar.
+ *     No pide sesión)
+ *   dejarResena({ pedidoToken, productoId, puntaje, texto }): Promise<ResultadoDejarResena>
+ *     (con sesión, desde un pedido propio entregado, o pago si el producto es digital. Puntaje
+ *     entero de 1 a 5; texto de 10 a 1000 caracteres. Una por producto y por persona. El autor
+ *     es el primer nombre de la cuenta. Entra pendiente)
+ *   Mi cuenta: cada pedido trae `productosParaResenar: ProductoParaResenar[]` (vacío si el pedido
+ *   todavía no habilita). Ver PedidoDeCuenta.
  *
- * Panel (solo admin; sin sesión de admin, no_autorizado):
+ * Panel (solo admin):
  *   listarResenasPanel({ estado? }): Promise<ResultadoListaResenasPanel>
- *     (las más nuevas primero, hasta 500; con el producto y el email de quien la dejó)
- *   aprobarResena(id): Promise<ResultadoModerarResena>
- *   rechazarResena(id, motivo): Promise<ResultadoModerarResena>
- *     (motivo obligatorio, hasta 300; no se le manda a nadie. Las dos quedan en el historial de
- *     cambios y renuevan el caché de la ficha. Se puede aprobar una rechazada y al revés)
+ *     (por defecto todas; con estado "pendiente", la cola de moderación. Las más nuevas primero,
+ *     hasta 500)
+ *   aprobarResena(id) / rechazarResena(id, motivo): Promise<ResultadoModerar>
+ *     (motivo de 1 a 300 caracteres. No se manda email: quien la dejó ve "No se publicó" en Mi
+ *     cuenta. Las dos quedan en el historial de cambios y renuevan el caché de la ficha)
  */
 
 import type {
   EstadoResena,
-  MiResena,
-  Resena,
+  ProductoParaResenar,
   ResenaPanel,
+  ResenaPublica,
   ResenasDeProducto,
+  ResumenResenas,
 } from "@/core/resenas/resenas";
 import type { Fallo } from "./tipos";
 
-export type { EstadoResena, MiResena, Resena, ResenaPanel, ResenasDeProducto };
+export type {
+  EstadoResena,
+  ProductoParaResenar,
+  ResenaPanel,
+  ResenaPublica,
+  ResenasDeProducto,
+  ResumenResenas,
+};
 
-export type ResultadoMiResena = ({ ok: true } & MiResena) | Fallo<"sin_sesion">;
+/** Una reseña del panel (pendiente o ya moderada). */
+export type ResenaPendiente = ResenaPanel;
 
-export type CampoResena = "puntaje" | "texto" | "nombre";
+export interface DatosResena {
+  pedidoToken: string;
+  productoId: string;
+  puntaje: number;
+  texto: string;
+}
 
-export type ErrorDejarResena =
-  | "sin_sesion"
-  | "no_existe"
-  | "sin_compra"
-  | "puntaje_invalido"
-  | "texto_largo"
-  | "nombre_invalido";
+export type CampoResena = "puntaje" | "texto";
 
 export type ResultadoDejarResena =
-  | { ok: true; resena: NonNullable<MiResena["resena"]> }
-  | (Fallo<ErrorDejarResena> & { campo?: CampoResena });
+  | { ok: true }
+  | (Fallo<"datos_invalidos" | "no_entregado" | "ya_resenado" | "sin_sesion"> & {
+      campo?: CampoResena;
+    });
 
 export type ResultadoListaResenasPanel =
   { ok: true; resenas: ResenaPanel[] } | Fallo<"no_autorizado">;
 
-export type ResultadoModerarResena =
-  { ok: true; resena: Resena } | Fallo<"no_autorizado" | "no_existe" | "falta_motivo">;
+export type ResultadoModerar =
+  { ok: true } | Fallo<"no_autorizado" | "no_existe" | "motivo_invalido">;
