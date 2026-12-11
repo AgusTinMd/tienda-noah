@@ -8,7 +8,12 @@ const panel = vi.hoisted(() => ({
   editar: vi.fn(),
   publicar: vi.fn(),
   prepararBanner: vi.fn(),
+  prepararArchivo: vi.fn(),
+  confirmarArchivo: vi.fn(),
+  quitarArchivo: vi.fn(),
 }));
+const cache = vi.hoisted(() => ({ updateTag: vi.fn() }));
+vi.mock("next/cache", () => cache);
 vi.mock("@/infra/sesion", () => sesion);
 vi.mock("@/infra/panel-mail-club", () => ({ panelMailClub: panel }));
 
@@ -34,9 +39,13 @@ describe("acciones del mail club", () => {
       acciones.publicarEdicion("mc1"),
       acciones.despublicarEdicion("mc1"),
       acciones.prepararBannerMailClub(),
+      acciones.prepararArchivoMailClub("mc1", "a.pdf"),
+      acciones.confirmarArchivoMailClub("mc1", "digitales/mc1/r1-a.pdf", "a.pdf"),
+      acciones.quitarArchivoMailClub("mc1", "a1"),
     ]);
     for (const r of resultados) expect(r).toMatchObject({ ok: false, error: "no_autorizado" });
     for (const f of Object.values(panel)) expect(f).not.toHaveBeenCalled();
+    expect(cache.updateTag).not.toHaveBeenCalled();
   });
 
   it("limpia la entrada: textos, precios en número o null", async () => {
@@ -94,5 +103,55 @@ describe("acciones del mail club", () => {
   it("devuelve la lista", async () => {
     panel.listar.mockResolvedValue([{ id: "mc1" }]);
     expect(await acciones.listarEdiciones()).toEqual({ ok: true, ediciones: [{ id: "mc1" }] });
+  });
+
+  it("archivo digital: prepara, confirma y quita", async () => {
+    panel.prepararArchivo.mockResolvedValue({ ok: true, ruta: "digitales/mc1/r1-a.pdf" });
+    expect(await acciones.prepararArchivoMailClub(" mc1 ", " Carta.pdf ")).toEqual({
+      ok: true,
+      ruta: "digitales/mc1/r1-a.pdf",
+    });
+    expect(panel.prepararArchivo).toHaveBeenCalledWith("mc1", "Carta.pdf");
+    await acciones.confirmarArchivoMailClub("mc1", "digitales/mc1/r1-a.pdf", "Carta.pdf");
+    expect(panel.confirmarArchivo).toHaveBeenCalledWith(
+      "mc1",
+      "digitales/mc1/r1-a.pdf",
+      "Carta.pdf",
+      ADMIN,
+    );
+    await acciones.quitarArchivoMailClub("mc1", "a1");
+    expect(panel.quitarArchivo).toHaveBeenCalledWith("mc1", "a1", ADMIN);
+  });
+
+  it("un archivo en pedidos no se quita, con su mensaje", async () => {
+    panel.quitarArchivo.mockResolvedValue({
+      ok: false,
+      error: "archivo_en_pedidos",
+      campo: "archivo",
+    });
+    expect(await acciones.quitarArchivoMailClub("mc1", "a1")).toEqual({
+      ok: false,
+      error: "archivo_en_pedidos",
+      campo: "archivo",
+      mensaje: expect.stringContaining("ya lo compró"),
+    });
+  });
+
+  it("cada cambio que sale bien renueva la portada; leer o fallar, no", async () => {
+    await acciones.crearEdicion({ mes: "2027-01" } as never);
+    await acciones.editarEdicion("mc1", {});
+    await acciones.publicarEdicion("mc1");
+    await acciones.despublicarEdicion("mc1");
+    await acciones.confirmarArchivoMailClub("mc1", "digitales/mc1/r1-a.pdf", "a.pdf");
+    await acciones.quitarArchivoMailClub("mc1", "a1");
+    expect(cache.updateTag.mock.calls).toEqual(Array(6).fill(["mail-club"]));
+
+    cache.updateTag.mockClear();
+    panel.editar.mockResolvedValue({ ok: false, error: "no_existe" });
+    await acciones.editarEdicion("mc1", {});
+    await acciones.verEdicion("mc1");
+    await acciones.listarEdiciones();
+    await acciones.prepararArchivoMailClub("mc1", "a.pdf");
+    expect(cache.updateTag).not.toHaveBeenCalled();
   });
 });

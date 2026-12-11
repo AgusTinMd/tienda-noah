@@ -9,6 +9,7 @@ import { IconoAlerta, IconoArchivo } from "@/componentes/iconos";
 import { Tarjeta } from "@/componentes/Tarjeta";
 import type { Mes } from "@/core/compartido/fechas";
 import { Interruptor } from "../_piezas/Interruptor";
+import { AGOTADO, ESPERAS, conTiempo, enviarAStorage } from "../_piezas/subida";
 import { leerPrecio, precioEnCampo } from "../productos/vista";
 import type { AccionesMailClub, CampoEdicion, DatosEdicionEntrada, EdicionPanel } from "./tipos";
 import { diaYMes, digitalSinArchivo, hrefEdicion, hrefMailClub, mesConAnio } from "./vista";
@@ -17,16 +18,6 @@ type Errores = Partial<Record<CampoEdicion, string>>;
 
 const enCampo = (precio: number | null) => (precio !== null ? precioEnCampo(precio) : "");
 const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
-
-/** PUT directo a la URL firmada de Storage. */
-async function enviarAStorage(url: string, archivo: File) {
-  const r = await fetch(url, {
-    method: "PUT",
-    body: archivo,
-    headers: { "content-type": archivo.type || "application/octet-stream" },
-  });
-  return r.ok;
-}
 
 /** Crear o editar una edición del mail club, con publicar y despublicar. */
 export function FormularioEdicion({
@@ -82,9 +73,11 @@ export function FormularioEdicion({
     setErrores((e) => ({ ...e, banner: undefined }));
     setSubiendo(true);
     try {
-      const r = await acciones.prepararBanner().catch(() => null);
-      if (!r || !r.ok) {
-        setErrores((e) => ({ ...e, banner: r?.mensaje ?? "No pudimos subir la imagen." }));
+      const r = await conTiempo(acciones.prepararBanner(), ESPERAS.preparar).catch(() => null);
+      if (r === AGOTADO || !r || !r.ok) {
+        const mensaje =
+          r && r !== AGOTADO ? r.mensaje : "No pudimos subir la imagen. Probá de nuevo.";
+        setErrores((e) => ({ ...e, banner: mensaje }));
         return;
       }
       const { tiposPermitidos, tamanioMaximoBytes } = r.limites;

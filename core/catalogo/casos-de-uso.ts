@@ -38,7 +38,42 @@ export interface FiltrosProductos {
   formato?: Formato;
   /** Oculta los agotados. Por defecto se muestran, marcados como agotados. */
   soloDisponibles?: boolean;
+  /** Precio mínimo y máximo, en centavos (incluidos). Con `formato`, cuenta el de ese formato. */
+  precioMin?: Centavos;
+  precioMax?: Centavos;
   orden?: OrdenProductos;
+}
+
+/** Minúsculas y sin tildes, para comparar textos como los escribe la gente. */
+const normalizar = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/** Todas las palabras buscadas aparecen en el nombre, la descripción o la categoría. */
+function coincideTexto(producto: Producto, texto: string): boolean {
+  const palabras = normalizar(texto).split(/\s+/).filter(Boolean);
+  if (palabras.length === 0) return true;
+  const donde = normalizar(
+    [producto.nombre, producto.descripcion, producto.categoria?.nombre ?? ""].join(" "),
+  );
+  return palabras.every((palabra) => donde.includes(palabra));
+}
+
+/** Algún formato a la venta (o el elegido) tiene precio dentro del rango. */
+function enRangoDePrecio(producto: Producto, filtros: FiltrosProductos): boolean {
+  const { precioMin, precioMax } = filtros;
+  if (precioMin === undefined && precioMax === undefined) return true;
+  const [min, max] =
+    precioMin !== undefined && precioMax !== undefined && precioMin > precioMax
+      ? [precioMax, precioMin]
+      : [precioMin ?? -Infinity, precioMax ?? Infinity];
+  const formatos: Formato[] = filtros.formato ? [filtros.formato] : ["fisico", "digital"];
+  return formatos.some((formato) => {
+    const precio = precioDe(producto, formato);
+    return precio !== null && precio >= min && precio <= max;
+  });
 }
 
 function aPublico(producto: Producto): ProductoPublico {
@@ -93,19 +128,23 @@ export async function listarCategorias(deps: DependenciasCatalogo): Promise<Cate
 
 /**
  * Productos del catálogo. El mail club no aparece acá: se muestra con `verMailClub`.
+ * Búsqueda por texto (todas las palabras, sin tildes ni mayúsculas, en nombre, descripción y
+ * categoría), filtros por categoría, formato, precio y disponibles, y orden.
  */
 export async function listarProductos(
   deps: DependenciasCatalogo,
   filtros: FiltrosProductos = {},
 ): Promise<ProductoPublico[]> {
+  // El texto se filtra acá (sin tildes ni mayúsculas), no en la base: el catálogo es chico.
   const encontrados = await deps.repositorio.buscarProductos({
     categoriaSlug: filtros.categoriaSlug,
-    texto: filtros.texto?.trim() || undefined,
     tipo: "normal",
   });
   return encontrados
     .filter((p) => esVisible(p) && !digitalSinArchivo(p))
+    .filter((p) => coincideTexto(p, filtros.texto ?? ""))
     .filter((p) => !filtros.formato || disponibilidadDe(p, filtros.formato) !== null)
+    .filter((p) => enRangoDePrecio(p, filtros))
     .map(aPublico)
     .filter((p) => !filtros.soloDisponibles || !p.agotado)
     .sort(comparadores[filtros.orden ?? "destacados"]);
@@ -138,6 +177,58 @@ export async function verMailClub(deps: DependenciasCatalogo): Promise<MailClubA
     mesEntrega: mesDeEntrega(deps.reloj.ahora(), diaCorte),
     diaCorte,
   };
+}
+
+/** Lo que muestra el banner de la portada de la edición a la venta. */
+export interface EdicionPortada {
+  id: string;
+  slug: string;
+  nombre: string;
+  mes: Mes;
+  tematica: string;
+  textoBanner: string;
+  /** Ruta en el bucket `imagenes`, o null. */
+  imagenBanner: string | null;
+  /** Null si no se vende en papel. */
+  precioPapel: Centavos | null;
+  /** Null si no se vende digital (o todavía no tiene archivo). */
+  precioDigital: Centavos | null;
+}
+
+/**
+ * Datos de la portada que no dependen de la hora (se pueden cachear hasta que cambie una
+ * edición o el día de corte): las ediciones publicadas y visibles, y el día de corte.
+ */
+export interface DatosPortadaMailClub {
+  ediciones: EdicionPortada[];
+  diaCorte: number;
+}
+
+export async function datosPortadaMailClub(
+  deps: DependenciasCatalogo,
+): Promise<DatosPortadaMailClub> {
+  const productos = await deps.repositorio.buscarProductos({ tipo: "mail_club" });
+  const ediciones = productos
+    .filter((p) => p.tipo === "mail_club" && p.edicionMailClub?.activa && esVisible(p))
+    .map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      nombre: p.nombre,
+      mes: p.edicionMailClub!.mes,
+      tematica: p.edicionMailClub!.tematica,
+      textoBanner: p.edicionMailClub!.textoBanner,
+      imagenBanner: p.edicionMailClub!.imagenBanner,
+      precioPapel: precioDe(p, "fisico"),
+      precioDigital: precioDe(p, "digital"),
+    }))
+    .filter((e) => e.precioPapel !== null || e.precioDigital !== null);
+  return { ediciones, diaCorte: await deps.configuracion.diaCorteMailClub() };
+}
+
+/** La edición que se puede comprar en `ahora` (la del mes de entrega), o null. */
+export function edicionDePortada(datos: DatosPortadaMailClub, ahora: Date): EdicionPortada | null {
+  const mes = mesDeEntrega(ahora, datos.diaCorte);
+  return datos.ediciones.find((e) => e.mes === mes) ?? null;
 }
 
 export interface ItemSolicitado {

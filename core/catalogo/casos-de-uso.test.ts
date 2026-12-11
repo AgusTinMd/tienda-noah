@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  datosPortadaMailClub,
+  edicionDePortada,
   listarCategorias,
   listarProductos,
   verificarDisponibilidad,
@@ -86,6 +88,52 @@ describe("listarProductos", () => {
     ];
     const resultado = await listarProductos(deps, { categoriaSlug: "stickers", texto: "gato" });
     expect(resultado.map((p) => p.slug)).toEqual(["gato"]);
+  });
+
+  it("busca sin importar tildes ni mayúsculas, en nombre, descripción y categoría", async () => {
+    const lamina = categoriaDePrueba({ slug: "laminas", nombre: "Láminas" });
+    repositorio.productos = [
+      productoDePrueba({ slug: "cafe", nombre: "Print Café con gatos" }),
+      productoDePrueba({ slug: "taza", nombre: "Taza", descripcion: "Ideal para el CAFÉ" }),
+      productoDePrueba({ slug: "bosque", nombre: "Bosque", categoria: lamina }),
+      productoDePrueba({ slug: "otro", nombre: "Pin luna" }),
+    ];
+    const buscar = async (texto: string) =>
+      (await listarProductos(deps, { texto })).map((p) => p.slug).sort();
+    expect(await buscar("cafe")).toEqual(["cafe", "taza"]);
+    expect(await buscar("  Café  ")).toEqual(["cafe", "taza"]);
+    expect(await buscar("lamina")).toEqual(["bosque"]);
+    // Varias palabras: tienen que estar todas, en cualquier orden.
+    expect(await buscar("gatos print")).toEqual(["cafe"]);
+    expect(await buscar("gatos luna")).toEqual([]);
+    expect(await buscar("   ")).toEqual(["bosque", "cafe", "otro", "taza"]);
+  });
+
+  it("filtra por precio: algún formato a la venta dentro del rango (en centavos)", async () => {
+    repositorio.productos = [
+      productoDePrueba({ slug: "barato", formatoFisico: { precio: 1000, stock: 3 } }),
+      productoDePrueba({
+        slug: "mixto",
+        formatoFisico: { precio: 9000, stock: 3 },
+        formatoDigital: { precio: 2000, tieneArchivo: true },
+      }),
+      productoDePrueba({ slug: "caro", formatoFisico: { precio: 9000, stock: 3 } }),
+      // El digital sin archivo no se vende: su precio no cuenta.
+      productoDePrueba({
+        slug: "sin-archivo",
+        formatoFisico: { precio: 9500, stock: 3 },
+        formatoDigital: { precio: 1500, tieneArchivo: false },
+      }),
+    ];
+    const slugs = async (f: Parameters<typeof listarProductos>[1]) =>
+      (await listarProductos(deps, f)).map((p) => p.slug).sort();
+    expect(await slugs({ precioMin: 1500, precioMax: 5000 })).toEqual(["mixto"]);
+    expect(await slugs({ precioMax: 2000 })).toEqual(["barato", "mixto"]);
+    expect(await slugs({ precioMin: 9000 })).toEqual(["caro", "mixto", "sin-archivo"]);
+    // Con formato elegido, cuenta el precio de ese formato.
+    expect(await slugs({ formato: "fisico", precioMax: 2000 })).toEqual(["barato"]);
+    // Un rango invertido se da vuelta.
+    expect(await slugs({ precioMin: 5000, precioMax: 1500 })).toEqual(["mixto"]);
   });
 
   it("filtra por formato y por disponibles", async () => {
@@ -202,6 +250,82 @@ describe("verMailClub", () => {
     const resultado = await verMailClub(deps);
     expect(resultado.edicion).toBeNull();
     expect(resultado.mesEntrega).toBe("2026-12");
+  });
+});
+
+describe("portada del mail club", () => {
+  it("devuelve la edición a la venta hoy con banner, textos y precios", async () => {
+    repositorio.productos = [
+      mailClub("2026-12", {
+        id: "dic",
+        nombre: "Mail club de diciembre 2026",
+        edicionMailClub: {
+          mes: "2026-12",
+          tematica: "Bosque",
+          textoBanner: "¡Unite!",
+          imagenBanner: "mail-club/abc",
+          activa: true,
+        },
+      }),
+      mailClub("2027-01"),
+    ];
+    const datos = await datosPortadaMailClub(deps);
+    expect(edicionDePortada(datos, AHORA)).toEqual({
+      id: "dic",
+      slug: "mail-club-2026-12",
+      nombre: "Mail club de diciembre 2026",
+      mes: "2026-12",
+      tematica: "Bosque",
+      textoBanner: "¡Unite!",
+      imagenBanner: "mail-club/abc",
+      precioPapel: 9000,
+      precioDigital: 4000,
+    });
+  });
+
+  it("pasado el corte cambia sola a la del mes siguiente, con los mismos datos", async () => {
+    repositorio.productos = [mailClub("2026-12"), mailClub("2027-01")];
+    const datos = await datosPortadaMailClub(deps);
+    const despuesDelCorte = new Date("2026-12-21T00:30:00-03:00");
+    expect(edicionDePortada(datos, despuesDelCorte)?.mes).toBe("2027-01");
+    expect(edicionDePortada(datos, new Date("2026-12-20T23:59:00-03:00"))?.mes).toBe("2026-12");
+  });
+
+  it("el digital sin archivo no tiene precio; sin edición vigente devuelve null", async () => {
+    repositorio.productos = [
+      mailClub("2026-12", { formatoDigital: { precio: 4000, tieneArchivo: false } }),
+    ];
+    const datos = await datosPortadaMailClub(deps);
+    expect(edicionDePortada(datos, AHORA)).toMatchObject({
+      precioPapel: 9000,
+      precioDigital: null,
+    });
+    expect(edicionDePortada(datos, new Date("2027-01-25T12:00:00-03:00"))).toBeNull();
+  });
+
+  it("no muestra ediciones sin publicar, ocultas ni sin un formato que se pueda comprar", async () => {
+    const sinPublicar = mailClub("2026-12");
+    sinPublicar.edicionMailClub!.activa = false;
+    repositorio.productos = [sinPublicar];
+    expect(edicionDePortada(await datosPortadaMailClub(deps), AHORA)).toBeNull();
+    repositorio.productos = [mailClub("2026-12", { visible: false })];
+    expect(edicionDePortada(await datosPortadaMailClub(deps), AHORA)).toBeNull();
+    repositorio.productos = [
+      mailClub("2026-12", {
+        formatoFisico: null,
+        formatoDigital: { precio: 4000, tieneArchivo: false },
+      }),
+    ];
+    expect(edicionDePortada(await datosPortadaMailClub(deps), AHORA)).toBeNull();
+  });
+
+  it("los datos para cachear traen el día de corte y solo las publicadas", async () => {
+    const sinPublicar = mailClub("2027-01");
+    sinPublicar.edicionMailClub!.activa = false;
+    repositorio.productos = [mailClub("2026-12"), sinPublicar];
+    const datos = await datosPortadaMailClub(deps);
+    expect(datos.diaCorte).toBe(20);
+    expect(datos.ediciones.map((e) => e.mes)).toEqual(["2026-12"]);
   });
 });
 

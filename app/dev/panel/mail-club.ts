@@ -3,6 +3,16 @@ import type { EdicionPanel } from "@/app/panel/mail-club/tipos";
 // Ediciones de ejemplo para la vista previa, con "hoy" el 10 de diciembre de 2026 y corte el 20.
 export const mesesDePrueba = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"];
 
+const archivos: EdicionPanel["archivos"] = [
+  {
+    id: "a1",
+    nombre: "Carta.pdf",
+    ruta: "digitales/x/a1-carta.pdf",
+    tamanioBytes: 2400000,
+    enPedidos: 0,
+  },
+];
+
 const base = {
   imagenBanner: null,
   banner: null,
@@ -24,6 +34,7 @@ export const edicionesDePrueba: EdicionPanel[] = [
     publicada: false,
     precioDigital: 220000,
     archivosDigitales: 0,
+    archivos: [],
     vendidas: 0,
     enPedidos: 0,
     estado: "oculta",
@@ -31,6 +42,7 @@ export const edicionesDePrueba: EdicionPanel[] = [
   },
   {
     ...base,
+    archivos,
     id: "2026-12",
     slug: "mail-club-2026-12",
     nombre: "Mail club de diciembre 2026",
@@ -45,6 +57,7 @@ export const edicionesDePrueba: EdicionPanel[] = [
   },
   {
     ...base,
+    archivos,
     id: "2026-11",
     slug: "mail-club-2026-11",
     nombre: "Mail club de noviembre 2026",

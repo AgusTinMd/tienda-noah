@@ -1,10 +1,13 @@
 import "server-only";
 import {
+  confirmarArchivoEdicion,
   crearEdicion,
   editarEdicion,
   listarEdiciones,
   publicarEdicion,
+  prepararArchivoEdicion,
   prepararBanner,
+  quitarArchivoEdicion,
   verEdicion,
   type AdminMailClub,
   type DatosEdicion,
@@ -49,4 +52,9 @@ export const panelMailClub = {
     editarEdicion(deps(), id, cambios, admin),
   publicar: (id: string, publicada: boolean, admin: AdminMailClub) =>
     publicarEdicion(deps(), id, publicada, admin),
+  prepararArchivo: (id: string, nombre: string) => prepararArchivoEdicion(deps(), id, nombre),
+  confirmarArchivo: (id: string, ruta: string, nombre: string, admin: AdminMailClub) =>
+    confirmarArchivoEdicion(deps(), id, ruta, nombre, admin),
+  quitarArchivo: (id: string, archivoId: string, admin: AdminMailClub) =>
+    quitarArchivoEdicion(deps(), id, archivoId, admin),
 };

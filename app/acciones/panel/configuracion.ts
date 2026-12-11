@@ -1,6 +1,8 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import type { CambiosConfiguracion } from "@/core/configuracion/tipos";
+import { ETIQUETA_MAIL_CLUB } from "@/infra/etiquetas-cache";
 import { panelConfiguracion } from "@/infra/panel-configuracion";
 import { usuarioAdmin } from "@/infra/sesion";
 import { MENSAJES_CONFIGURACION } from "../mensajes";
@@ -61,5 +63,8 @@ export async function guardarConfiguracionPanel(
     usuarioId: admin.id,
     email: admin.email,
   });
-  return r.ok ? { ok: true, configuracion: r.configuracion } : falloEnCampo(r.error, r.campo);
+  if (!r.ok) return falloEnCampo(r.error, r.campo);
+  // El día de corte decide qué edición del mail club muestra la portada (cacheada).
+  if (cambios?.diaCorteMailClub !== undefined) updateTag(ETIQUETA_MAIL_CLUB);
+  return { ok: true, configuracion: r.configuracion };
 }
