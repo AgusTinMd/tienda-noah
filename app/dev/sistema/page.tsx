@@ -6,6 +6,8 @@ import { BannerMailClub } from "@/componentes/BannerMailClub";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoSelector } from "@/componentes/Campo";
 import { Encabezado, type EnlaceNav } from "@/componentes/Encabezado";
+import { FiltrosCatalogo } from "@/componentes/FiltrosCatalogo";
+import { leerFiltros } from "@/componentes/filtros-catalogo";
 import { FormNewsletter } from "@/componentes/FormNewsletter";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import { IconoDescargar } from "@/componentes/iconos";
@@ -303,6 +305,19 @@ export default function SistemaDeDiseno() {
               </li>
             ))}
           </ul>
+        </Seccion>
+
+        <Seccion titulo="Filtros de la tienda">
+          <div className="max-w-xs">
+            <FiltrosCatalogo
+              categorias={[
+                { slug: "stickers", nombre: "Stickers" },
+                { slug: "prints", nombre: "Prints" },
+              ]}
+              filtros={leerFiltros({ precioMin: "1000", formato: "fisico" })}
+              accion="/dev/sistema"
+            />
+          </div>
         </Seccion>
 
         <Seccion titulo="Banner del mail club">
