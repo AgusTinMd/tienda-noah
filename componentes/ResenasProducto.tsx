@@ -1,16 +1,11 @@
 import { Estrellas } from "./Estrellas";
-import type { ReactNode } from "react";
-import { textoCantidad, textoEstrellas, type ResenasDeProducto } from "./resenas";
+import { textoCantidad, textoEstrellas, type ResenaPublica, type ResumenResenas } from "./resenas";
 import { fechaCorta } from "./tiempo";
 
 export const idResenas = "resenas";
 
 /** Junto al precio: estrellas del promedio y "3 reseñas", que lleva a la lista. Sin reseñas, nada. */
-export function ResumenEnFicha({
-  resumen,
-}: {
-  resumen: Pick<ResenasDeProducto, "promedio" | "cantidad">;
-}) {
+export function ResumenEnFicha({ resumen }: { resumen: ResumenResenas }) {
   if (resumen.promedio === null || resumen.cantidad === 0) return null;
   return (
     <p className="mt-2 flex items-center gap-2 text-sm">
@@ -22,18 +17,14 @@ export function ResumenEnFicha({
   );
 }
 
-/**
- * La sección "Reseñas" del producto: promedio, cantidad y las aprobadas, de la más nueva. `mia`
- * va arriba de la lista: la reseña propia o el formulario para dejarla.
- */
+/** La sección "Reseñas" del producto: promedio, cantidad y las aprobadas, de la más nueva. */
 export function ResenasProducto({
-  datos: resumen,
-  mia,
+  resumen,
+  resenas,
 }: {
-  datos: ResenasDeProducto;
-  mia?: ReactNode;
+  resumen: ResumenResenas;
+  resenas: ResenaPublica[];
 }) {
-  const { resenas } = resumen;
   return (
     <section
       id={idResenas}
@@ -52,25 +43,23 @@ export function ResenasProducto({
           </p>
         ) : null}
       </div>
-      {mia}
       {resenas.length === 0 ? (
         <p className="mt-3 max-w-xl leading-relaxed text-texto-suave">
-          Todavía no hay reseñas. Quien lo compró puede contar qué le pareció cuando lo recibe.
+          Todavía no hay reseñas. Cuando alguien que lo compró lo reciba, puede contar qué le
+          pareció.
         </p>
       ) : (
         <ul className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-2">
-          {resenas.map((r, i) => (
-            <li key={i} className="border-t-2 border-banda pt-3">
+          {resenas.map((r) => (
+            <li key={r.id} className="border-t-2 border-banda pt-3">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <strong className="break-words">{r.nombre}</strong>
+                <strong>{r.autor}</strong>
                 <Estrellas puntaje={r.puntaje} tamanio={14} />
-                <time dateTime={r.fecha.toISOString()} className="text-sm text-texto-suave">
-                  {fechaCorta(r.fecha)}
+                <time dateTime={r.creadaEn.toISOString()} className="text-sm text-texto-suave">
+                  {fechaCorta(r.creadaEn)}
                 </time>
               </div>
-              {r.texto ? (
-                <p className="mt-1 leading-relaxed break-words whitespace-pre-line">{r.texto}</p>
-              ) : null}
+              <p className="mt-1 leading-relaxed break-words whitespace-pre-line">{r.texto}</p>
             </li>
           ))}
         </ul>

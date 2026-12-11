@@ -8,12 +8,10 @@ import { GaleriaProducto } from "@/componentes/GaleriaProducto";
 import { Insignia } from "@/componentes/Insignia";
 import { ResenasProducto, ResumenEnFicha } from "@/componentes/ResenasProducto";
 import { cliente } from "@/cliente";
-import { dejarResena, miResenaDelProducto, resenasDelProducto } from "@/app/acciones/resenas";
+import { resenasDelProducto } from "@/app/acciones/resenas";
 import { urlTienda } from "@/componentes/filtros-catalogo";
 import { AgregarAlCarrito } from "../../_compra/AgregarAlCarrito";
-import { hrefProducto, leerCatalogo, leerSesion, presentacionDe } from "../../datos";
-import { MiResena } from "../../_resenas/MiResena";
-import { hrefIngresar } from "../../navegacion";
+import { leerCatalogo, presentacionDe } from "../../datos";
 
 const buscarProducto = cache(async (slug: string) =>
   (await leerCatalogo()).verProducto(decodeURIComponent(slug)),
@@ -88,7 +86,7 @@ async function Ficha({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) {
               {formatearPrecio(producto.precioDesde)}
             </p>
           ) : null}
-          {resenas ? <ResumenEnFicha resumen={resenas} /> : null}
+          {resenas ? <ResumenEnFicha resumen={resenas.resumen} /> : null}
           {producto.descripcion ? (
             <div className="mt-4 max-w-[520px] space-y-3 leading-relaxed md:text-lg">
               {producto.descripcion
@@ -110,48 +108,8 @@ async function Ficha({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) {
           ) : null}
         </div>
       </div>
-      {resenas ? (
-        <ResenasProducto
-          datos={resenas}
-          mia={
-            <Suspense fallback={null}>
-              <TuResena productoId={producto.id} slug={producto.slug} />
-            </Suspense>
-          }
-        />
-      ) : null}
+      {resenas ? <ResenasProducto resumen={resenas.resumen} resenas={resenas.resenas} /> : null}
     </>
-  );
-}
-
-/**
- * La reseña propia o el formulario, con la sesión. Sin sesión, la invitación a ingresar; si no
- * lo compró (o no le llegó), nada.
- */
-async function TuResena({ productoId, slug }: { productoId: string; slug: string }) {
-  const usuario = await leerSesion();
-  if (!usuario) {
-    return (
-      <p className="mt-3 text-sm">
-        ¿Lo compraste?{" "}
-        <Link
-          href={`${hrefIngresar}?volver=${encodeURIComponent(hrefProducto(slug))}`}
-          className="font-extrabold"
-        >
-          Ingresá para dejar tu reseña
-        </Link>
-      </p>
-    );
-  }
-  const r = await miResenaDelProducto(productoId).catch(() => null);
-  if (!r?.ok) return null;
-  return (
-    <MiResena
-      productoId={productoId}
-      inicial={r}
-      nombreCuenta={usuario.nombre}
-      dejar={dejarResena}
-    />
   );
 }
 

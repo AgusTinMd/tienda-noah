@@ -8,18 +8,18 @@ import { Estrellas } from "@/componentes/Estrellas";
 import {
   estadoResenaTexto,
   textoCantidad,
-  TOPES_RESENA,
+  MAXIMO_MOTIVO,
   type EstadoResena,
   type ResenaPanel,
-  type ResultadoModerarResena,
+  type ResultadoModerar,
 } from "@/componentes/resenas";
 import { Tarjeta } from "@/componentes/Tarjeta";
 import { fechaConHora } from "@/componentes/tiempo";
 import { Dialogo } from "../_piezas/Dialogo";
 
 export interface AccionesResenasPanel {
-  aprobar: (id: string) => Promise<ResultadoModerarResena>;
-  rechazar: (id: string, motivo: string) => Promise<ResultadoModerarResena>;
+  aprobar: (id: string) => Promise<ResultadoModerar>;
+  rechazar: (id: string, motivo: string) => Promise<ResultadoModerar>;
 }
 
 const FILTROS: { estado: EstadoResena; texto: string }[] = [
@@ -55,7 +55,7 @@ export function ModeracionResenas({
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [, iniciar] = useTransition();
 
-  function moderar(r: ResenaPanel, accion: () => Promise<ResultadoModerarResena>, listo: string) {
+  function moderar(r: ResenaPanel, accion: () => Promise<ResultadoModerar>, listo: string) {
     setError("");
     setAviso("");
     setOcupada(r.id);
@@ -77,7 +77,7 @@ export function ModeracionResenas({
     <div className="mx-auto max-w-4xl px-4 pt-5 md:px-10 md:pt-8">
       <h1 className="text-[1.6rem] md:text-4xl">Reseñas</h1>
       <p className="mt-2 leading-relaxed">
-        Las aprobadas se publican en la página del producto con el nombre que eligió quien la
+        Las aprobadas se publican en la página del producto con el primer nombre de quien la
         escribió.
       </p>
       <nav aria-label="Filtrar reseñas" className="mt-4 mb-4">
@@ -139,16 +139,18 @@ export function ModeracionResenas({
                         </Link>
                       </h2>
                       <time
-                        dateTime={r.creadoEn.toISOString()}
+                        dateTime={r.creadaEn.toISOString()}
                         className="text-sm text-texto-suave"
                       >
-                        {fechaConHora(r.creadoEn)}
+                        {fechaConHora(r.creadaEn)}
                       </time>
                     </div>
                     <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
                       <Estrellas puntaje={r.puntaje} />
-                      <strong className="break-words">{r.nombre}</strong>
-                      <span className="break-all text-texto-suave">{r.email}</span>
+                      <strong className="break-words">{r.autor}</strong>
+                      <span className="break-all text-texto-suave">
+                        {r.email} · pedido {r.pedidoNumero}
+                      </span>
                     </p>
                     {r.texto ? (
                       <p className="mt-3 leading-relaxed break-words whitespace-pre-line">
@@ -172,7 +174,7 @@ export function ModeracionResenas({
                             moderar(
                               r,
                               () => acciones.aprobar(r.id),
-                              `Publicada la reseña de ${r.nombre}.`,
+                              `Publicada la reseña de ${r.autor}.`,
                             )
                           }
                         >
@@ -208,7 +210,7 @@ export function ModeracionResenas({
           moderar(
             rechazando,
             () => acciones.rechazar(rechazando.id, motivo),
-            `Rechazada la reseña de ${rechazando.nombre}.`,
+            `Rechazada la reseña de ${rechazando.autor}.`,
           )
         }
       />
@@ -253,7 +255,7 @@ function DialogoRechazo({
     <Dialogo abierto={resena !== null} alCerrar={cerrar} titulo="¿Rechazar la reseña?">
       <form onSubmit={alMandar} noValidate className="mt-3 flex flex-col gap-3">
         <p className="leading-relaxed">
-          No se publica. {resena?.nombre ?? "Quien la escribió"} va a ver que no se publicó y el
+          No se publica. {resena?.autor ?? "Quien la escribió"} va a ver que no se publicó y el
           motivo en su cuenta.
         </p>
         <div className="flex flex-col gap-1.5">
@@ -265,7 +267,7 @@ function DialogoRechazo({
             value={motivo}
             onChange={(ev) => setMotivo(ev.target.value)}
             rows={3}
-            maxLength={TOPES_RESENA.motivo}
+            maxLength={MAXIMO_MOTIVO}
             placeholder="Por ejemplo: habla de otro producto."
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
