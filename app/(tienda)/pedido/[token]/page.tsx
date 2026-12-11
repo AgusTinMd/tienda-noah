@@ -247,6 +247,9 @@ async function BloqueTransferencia({
         <DatoCopiable etiqueta="Alias" valor={datos.alias} />
         <DatoCopiable etiqueta="CBU" valor={datos.cbu} />
         <DatoCopiable etiqueta="Titular" valor={datos.titular} copiable={false} />
+        {datos.banco ? (
+          <DatoCopiable etiqueta="Banco" valor={datos.banco} copiable={false} />
+        ) : null}
         <div className="flex items-baseline justify-between gap-4 py-3">
           <span className="font-extrabold">Total a transferir</span>
           <span className="font-titulos text-2xl font-bold">{formatearPrecio(datos.total)}</span>
