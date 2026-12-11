@@ -9,6 +9,7 @@ export type ClaveSeccion =
   | "categorias"
   | "mail-club"
   | "zonas"
+  | "resenas"
   | "configuracion"
   | "mas";
 
@@ -39,6 +40,7 @@ export const secciones = {
   ),
   mailClub: seccion("mail-club", "Mail club", "mail-club", "Las cartas de cada mes"),
   zonas: seccion("zonas", "Zonas de envío", "zonas", "Precios de Andreani por provincia"),
+  resenas: seccion("resenas", "Reseñas", "resenas", "Aprobar o rechazar las nuevas"),
   configuracion: seccion(
     "configuracion",
     "Configuración",
@@ -56,6 +58,7 @@ export const seccionesLaterales: SeccionPanel[] = [
   secciones.categorias,
   secciones.mailClub,
   secciones.zonas,
+  secciones.resenas,
   secciones.configuracion,
 ];
 
@@ -72,6 +75,7 @@ export const seccionesDeMas: SeccionPanel[] = [
   secciones.categorias,
   secciones.mailClub,
   secciones.zonas,
+  secciones.resenas,
   secciones.configuracion,
 ];
 
