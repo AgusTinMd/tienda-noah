@@ -91,19 +91,29 @@ export function FormRestablecer({
 
   function alEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const datos = new FormData(evento.currentTarget);
+    const formulario = evento.currentTarget;
+    const enfocarError = () =>
+      requestAnimationFrame(() =>
+        formulario.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
+    const datos = new FormData(formulario);
     const contrasenia = String(datos.get("contrasenia") ?? "");
     const repetida = String(datos.get("repetida") ?? "");
     setError(null);
     const e = revisarContraseniaNueva(contrasenia, repetida);
     setErrores(e);
-    if (Object.keys(e).length > 0) return;
+    if (Object.keys(e).length > 0) {
+      enfocarError();
+      return;
+    }
     iniciar(async () => {
       const r = await restablecer({ token, contrasenia }).catch(() => null);
       if (!r) return setError(FALLA);
       if (!r.ok) {
         if (r.error === "token_invalido") return setVencido(true);
-        return setErrores({ contrasenia: r.mensaje });
+        setErrores({ contrasenia: r.mensaje });
+        enfocarError();
+        return;
       }
       router.push(hrefCuenta);
       router.refresh();
