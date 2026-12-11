@@ -1,15 +1,16 @@
 "use server";
 
-import { esAdmin } from "@/core/cuentas/casos-de-uso";
 import { miCuenta } from "@/infra/mi-cuenta";
-import { dependenciasCuentas, iniciarSesion, sesionActual } from "@/infra/sesion";
+import { iniciarSesion, sesionActual } from "@/infra/sesion";
 import { fallo } from "./mensajes";
 import type {
   ResultadoCambiarContrasenia,
   ResultadoCambiarNombre,
   ResultadoMiPedido,
+  ResultadoMisDescargas,
   ResultadoMisPedidos,
 } from "./tipos";
+import { paraMostrar } from "./usuario-actual";
 
 /*
  * Mi cuenta: pedidos de la persona y sus datos. Contrato en ./tipos.ts. Todas piden sesión:
@@ -23,6 +24,16 @@ export async function misPedidos(): Promise<ResultadoMisPedidos> {
   const u = await sesionActual();
   if (!u) return fallo("sin_sesion", "sin_sesion_cuenta");
   return { ok: true, pedidos: await miCuenta.pedidos(u.id) };
+}
+
+/**
+ * Todas las descargas de la cuenta (links firmados en el momento, vencen a las 24 h), con el
+ * pedido del que salen. Para la sección "Descargas", sin abrir pedido por pedido.
+ */
+export async function misDescargas(): Promise<ResultadoMisDescargas> {
+  const u = await sesionActual();
+  if (!u) return fallo("sin_sesion", "sin_sesion_cuenta");
+  return { ok: true, descargas: await miCuenta.descargas(u.id) };
 }
 
 /** Detalle de un pedido de la cuenta (lo mismo que verPedido, con las descargas). */
@@ -44,18 +55,7 @@ export async function cambiarNombreCuenta(datos: {
   }
   // El nombre viaja en la cookie de la sesión: se emite de nuevo con el nombre nuevo.
   await iniciarSesion(r.usuario);
-  const enBase = await dependenciasCuentas().usuarios.porId(r.usuario.id);
-  return {
-    ok: true,
-    usuario: {
-      nombre: r.usuario.nombre,
-      email: r.usuario.email,
-      rol: r.usuario.rol,
-      imagen: r.usuario.imagen,
-      esAdmin: esAdmin(r.usuario.rol),
-      emailVerificado: !!enBase?.emailVerificado,
-    },
-  };
+  return { ok: true, usuario: await paraMostrar(r.usuario) };
 }
 
 /** Cambia la contraseña con la actual. Una cuenta solo de Google no tiene: sin_contrasenia. */
@@ -68,5 +68,9 @@ export async function cambiarContraseniaCuenta(datos: {
   const d = (datos ?? {}) as Record<string, unknown>;
   const r = await miCuenta.cambiarContrasenia(u.id, texto(d.actual, 200), texto(d.nueva, 200));
   if (r.ok) return { ok: true };
-  return r.error === "no_existe" ? fallo("sin_sesion", "sin_sesion_cuenta") : fallo(r.error);
+  if (r.error === "no_existe") return fallo("sin_sesion", "sin_sesion_cuenta");
+  // El campo del formulario que hay que marcar.
+  if (r.error === "contrasenia_incorrecta") return { ...fallo(r.error), campo: "actual" };
+  if (r.error === "contrasenia_invalida") return { ...fallo(r.error), campo: "nueva" };
+  return fallo(r.error);
 }

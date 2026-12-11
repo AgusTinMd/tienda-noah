@@ -6,6 +6,7 @@ import {
   cambiarNombre,
   listarMisPedidos,
   miPedido,
+  pedidosConDescargas,
   vincularPedidosDeInvitado,
   type DependenciasMiCuenta,
   type PedidosDeCuenta,
@@ -170,6 +171,40 @@ describe("mis pedidos", () => {
     expect(await miPedido(deps, ana, "tx")).toBeNull();
     expect(await miPedido(deps, ana, "tg")).toBeNull();
     expect(await miPedido(deps, ana, "nada")).toBeNull();
+  });
+});
+
+describe("pedidos con descargas", () => {
+  it("solo los pagos con algo digital, del más nuevo al más viejo (vinculando antes)", async () => {
+    await verificar();
+    const soloFisico = pedidoDePrueba({
+      id: "f",
+      usuarioId: ana,
+      estado: "pagado",
+      items: [
+        {
+          productoId: "s",
+          nombreProducto: "Sticker",
+          formato: "fisico",
+          cantidad: 1,
+          precioUnitario: 1000,
+        },
+      ],
+    });
+    pedidos.pedidos = [
+      pedidoDePrueba({
+        id: "viejo",
+        usuarioId: ana,
+        estado: "entregado",
+        creadoEn: new Date("2026-11-01T12:00:00Z"),
+      }),
+      pedidoDePrueba({ id: "sin-pagar", usuarioId: ana, estado: "pendiente_pago" }),
+      soloFisico,
+      // De invitado con su email: se vincula y aparece.
+      pedidoDePrueba({ id: "invitado", estado: "pagado" }),
+      pedidoDePrueba({ id: "ajeno", usuarioId: "otro", estado: "pagado" }),
+    ];
+    expect((await pedidosConDescargas(deps, ana)).map((p) => p.id)).toEqual(["invitado", "viejo"]);
   });
 });
 

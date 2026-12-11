@@ -1,4 +1,5 @@
 import type { Centavos } from "../compartido/dinero";
+import { estaPago } from "../pedidos/estados";
 import type { EstadoPedido, MedioPago, Pedido } from "../pedidos/tipos";
 import { vistaDelPedido } from "../pedidos/vista";
 import type { DependenciasCuentas } from "./casos-de-uso";
@@ -83,6 +84,20 @@ export async function listarMisPedidos(
         productos: [...new Set(p.items.map((i) => i.nombreProducto))],
       };
     });
+}
+
+/**
+ * Los pedidos de la cuenta que ya tienen descargas: pagos y con algún ítem digital, del más
+ * nuevo al más viejo (para la sección "Descargas"). Antes vincula los de invitado.
+ */
+export async function pedidosConDescargas(
+  deps: DependenciasMiCuenta,
+  usuarioId: string,
+): Promise<Pedido[]> {
+  await vincularPedidosDeInvitado(deps, usuarioId);
+  return (await deps.pedidos.deUsuario(usuarioId))
+    .filter((p) => estaPago(p.estado) && p.items.some((i) => i.formato === "digital"))
+    .sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime());
 }
 
 /** El pedido con ese token, solo si es de la cuenta. */
