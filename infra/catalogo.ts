@@ -29,6 +29,8 @@ export type MailClubParaMostrar = Omit<MailClubActual, "edicion"> & {
 export type PortadaMailClub = Omit<EdicionPortada, "imagenBanner"> & {
   /** URL pública del banner (lista para <Image>), o null. */
   urlBanner: string | null;
+  /** Día del mes hasta el cual una compra entra en la carta de `mes` ("Comprá hasta el 20…"). */
+  diaCorte: number;
 };
 
 /**
@@ -84,14 +86,13 @@ export const catalogo = {
    */
   portadaMailClub: async (): Promise<PortadaMailClub | null> => {
     await connection();
-    const edicion = edicionDePortada(
-      await datosPortadaCacheados(),
-      dependenciasCatalogo().reloj.ahora(),
-    );
+    const datos = await datosPortadaCacheados();
+    const edicion = edicionDePortada(datos, dependenciasCatalogo().reloj.ahora());
     if (!edicion) return null;
     const { imagenBanner, ...resto } = edicion;
     return {
       ...resto,
+      diaCorte: datos.diaCorte,
       urlBanner: imagenBanner ? urlPublicaImagen(baseSupabase(), imagenBanner) : null,
     };
   },
