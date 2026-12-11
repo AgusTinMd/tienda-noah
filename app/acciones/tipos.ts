@@ -331,15 +331,21 @@ export type ResultadoConfirmarComprobante =
 //
 // Recuperar la contraseña y confirmar el email (links por email de un solo uso):
 //   pedirRecuperacionContrasenia({ email }): Promise<ResultadoPedirLink>
-//     (responde ok exista o no la cuenta: mostrar "Si hay una cuenta con ese email, te mandamos
-//     un link". El link dura 1 hora y lleva a /recuperar/<token>)
+//     (responde ok exista o no la cuenta, y el email sale después de responder: mostrar
+//     "Si hay una cuenta con ese email, te mandamos un link". El link dura 1 hora y lleva a
+//     /recuperar/<token>)
 //   restablecerContrasenia({ token, contrasenia }): Promise<ResultadoRestablecer>
 //     (la página /recuperar/[token] pide la contraseña nueva; si sale bien, ya queda con la
 //     sesión iniciada y el email confirmado. Un link pedido después anula el anterior)
 //   pedirVerificacionEmail(): Promise<ResultadoPedirLink>
 //     (para la cuenta de la sesión; el link dura 24 horas y lleva a /verificar-email/<token>)
+//   revisarLinkConfirmarEmail(token): Promise<ResultadoConfirmarEmail>
+//     (la página /verificar-email/[token] lo llama al abrir: dice si el link sirve SIN gastarlo,
+//     para mostrar el botón "Confirmar" o el aviso de link vencido)
 //   confirmarEmail(token): Promise<ResultadoConfirmarEmail>
-//     (la página /verificar-email/[token] lo llama al abrir; no inicia sesión)
+//     (desde el botón "Confirmar", en un form o una llamada desde el cliente: gasta el link y
+//     confirma el email; no inicia sesión. No llamarla al abrir la página: un escáner de links
+//     del correo la abriría antes que la persona)
 // Los pedidos de link tienen límite: 3 por hora por email y 10 por IP.
 
 // Mi cuenta (app/acciones/mi-cuenta.ts). Todas piden sesión; sin sesión, error sin_sesion:
@@ -822,6 +828,18 @@ export type ResultadoAccionZona = { ok: true } | FalloZona;
 //   3. `rutaBanner: ruta` en crearEdicion o editarEdicion: se valida al guardar (por el
 //      contenido) y reemplaza al anterior, que se borra. Sin `rutaBanner`, queda como estaba.
 //
+// Archivo digital de la edición, en tres pasos como el de los productos (PNG, JPG, WebP, PDF o
+// ZIP de hasta 50 MB, al bucket privado). La edición tiene que tener precio digital:
+//   1. prepararArchivoMailClub(id, nombre): Promise<ResultadoArchivoMailClub>   → { ruta, urlSubida }
+//   2. En el navegador: fetch(urlSubida, { method: "PUT", body: archivo,
+//      headers: { "content-type": archivo.type } }).
+//   3. confirmarArchivoMailClub(id, ruta, nombre): Promise<ResultadoEdicionPanel>
+//      (lo valida por el contenido; confirmar dos veces la misma ruta no lo duplica)
+//   quitarArchivoMailClub(id, archivoId): Promise<ResultadoEdicionPanel>
+//      (si ya está en un pedido, error archivo_en_pedidos; si no, se borra también del bucket)
+// La edición trae `archivos` (id, nombre, tamanioBytes, enPedidos) y `archivosDigitales`.
+// Sacarle el precio digital (sin pedidos) borra sus archivos.
+//
 // Reglas (corte: ConfigTienda.diaCorteMailClub, 20 por defecto):
 // - La carta de un mes se vende desde el día después del corte del mes anterior hasta el corte
 //   (`periodo`, fechas AAAA-MM-DD). Ej.: enero 2027, del 21/12 al 20/01.
@@ -830,8 +848,8 @@ export type ResultadoAccionZona = { ok: true } | FalloZona;
 //   `periodo.desde`), "oculta" (sin publicar) o "cerrada" (ya pasó su corte).
 // - `vendidas`: unidades en pedidos pagos.
 // - Precios en centavos; null = no se vende en ese formato (al menos uno). El papel no tiene
-//   límite de stock. Para vender el digital hace falta cargar su archivo: todavía no hay acción
-//   para eso en el mail club (ver `archivosDigitales`).
+//   límite de stock. El digital se vende solo con al menos un archivo cargado.
+// - Cada cambio que sale bien renueva el banner de la portada (catalogo.portadaMailClub()).
 // - Los errores traen `campo` para marcar el dato del formulario.
 // Solo para admin. Cada cambio queda registrado con el email del admin.
 
@@ -869,13 +887,33 @@ export type ErrorEdicionPanel =
   /** Cambiar el mes o sacar un formato de una edición con pedidos. */
   | "tiene_pedidos"
   /** El banner no es JPG, PNG o WebP de hasta 5 MB, o no llegó. */
-  | "banner_invalido";
+  | "banner_invalido"
+  /** Subir un archivo a una edición sin precio digital. */
+  | "sin_formato_digital"
+  | "nombre_invalido"
+  /** La ruta no es de prepararArchivoMailClub para esa edición. */
+  | "ruta_invalida"
+  /** El archivo no llegó al bucket. */
+  | "sin_archivo"
+  | "tipo_invalido"
+  | "muy_grande"
+  /** Quitar un archivo que ya está en un pedido. */
+  | "archivo_en_pedidos";
 
 export type FalloEdicionPanel = Fallo<ErrorEdicionPanel> & { campo?: CampoEdicion };
 
 export type ResultadoListaEdiciones = { ok: true; ediciones: EdicionPanel[] } | NoAutorizado;
 
 export type ResultadoEdicionPanel = { ok: true; edicion: EdicionPanel } | FalloEdicionPanel;
+
+export type ResultadoArchivoMailClub =
+  | {
+      ok: true;
+      ruta: string;
+      urlSubida: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | FalloEdicionPanel;
 
 export type ResultadoBannerMailClub =
   | {

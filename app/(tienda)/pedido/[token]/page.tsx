@@ -19,6 +19,8 @@ import { fechaConHora } from "@/componentes/tiempo";
 import { ConfirmandoPago } from "../../_compra/ConfirmandoPago";
 import { PagarMercadoPago } from "../../_compra/PagarMercadoPago";
 import { SubirComprobante } from "../../_compra/SubirComprobante";
+import { RecordarPedido } from "../../_compra/UltimoPedido";
+import { abierto } from "../../_compra/ultimo-pedido";
 import { pasosDe } from "./pasos";
 
 export const metadata: Metadata = {
@@ -330,6 +332,7 @@ async function Contenido({
               className="mb-3 h-auto w-28"
             />
           ) : null}
+          <RecordarPedido token={token} numero={pedido.numero} abierto={abierto(pedido.estado)} />
           <p className="text-sm font-extrabold text-texto-suave">Pedido {pedido.numero}</p>
           <h1 className="mt-1 text-[1.75rem] md:text-4xl">{titulo}</h1>
           <p className="mt-2 leading-relaxed md:text-lg">{texto}</p>

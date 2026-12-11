@@ -5,6 +5,7 @@ import { formatearPrecio } from "@/componentes/formato";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import { ResumenCompra } from "@/componentes/ResumenCompra";
 import { LineasCarrito } from "../_compra/LineasCarrito";
+import { AvisoUltimoPedido } from "../_compra/UltimoPedido";
 import { leerCarrito } from "../datos";
 
 export const metadata: Metadata = {
@@ -14,14 +15,19 @@ export const metadata: Metadata = {
 
 function CarritoVacio() {
   return (
-    <section className="relative mx-auto mt-16 max-w-md rounded-grande bg-fondo p-6 text-center contorno">
-      <GatoAsomado gato="naranja" lado="centro" ancho={80} />
-      <h2 className="text-2xl">Tu carrito está vacío</h2>
-      <p className="mt-2 leading-relaxed">Date una vuelta por la tienda y elegí lo que te guste.</p>
-      <Boton href="/tienda" className="mt-5">
-        Ir a la tienda
-      </Boton>
-    </section>
+    <>
+      <AvisoUltimoPedido className="mx-auto mt-6 max-w-md" />
+      <section className="relative mx-auto mt-16 max-w-md rounded-grande bg-fondo p-6 text-center contorno">
+        <GatoAsomado gato="naranja" lado="centro" ancho={80} />
+        <h2 className="text-2xl">Tu carrito está vacío</h2>
+        <p className="mt-2 leading-relaxed">
+          Date una vuelta por la tienda y elegí lo que te guste.
+        </p>
+        <Boton href="/tienda" className="mt-5">
+          Ir a la tienda
+        </Boton>
+      </section>
+    </>
   );
 }
 

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import { useId, type ReactNode } from "react";
 import { ilustraciones } from "@/cliente/ilustraciones";
 import type { Mes } from "@/core/compartido/fechas";
@@ -8,7 +8,8 @@ import { GatoAsomado } from "./GatoAsomado";
 
 /**
  * Banner del mail club (portada y página del mail club). Recibe la forma de `catalogo.verMailClub`.
- * - Con edición: invita a comprar la carta del mes de entrega, con la fecha de corte.
+ * - Con edición: invita a comprar la carta del mes de entrega, con la fecha de corte. Si la
+ *   edición tiene imagen de banner (la que sube Noah en el panel), va arriba, enmarcada.
  * - Sin edición: "La próxima edición abre pronto" y lo que venga en `sinEdicion` (el newsletter).
  */
 export function BannerMailClub({
@@ -19,7 +20,15 @@ export function BannerMailClub({
   titulo = "¡Unite a mi mail club!",
   sinEdicion,
 }: {
-  edicion: { nombre: string; edicionMailClub: { textoBanner: string } | null } | null;
+  edicion: {
+    nombre: string;
+    edicionMailClub: {
+      textoBanner: string;
+      tematica?: string;
+      /** URL pública de la imagen del banner; null o ausente si Noah no subió una. */
+      urlBanner?: string | StaticImageData | null;
+    } | null;
+  } | null;
   mesEntrega: Mes;
   diaCorte: number;
   /** A la ficha de la edición. */
@@ -49,12 +58,26 @@ export function BannerMailClub({
     );
   }
 
+  const datos = edicion.edicionMailClub;
+  const imagen = datos?.urlBanner ?? null;
+
   return (
     <section
       aria-labelledby={idTitulo}
       className="relative mt-14 rounded-grande bg-acento p-5 pr-28 contorno sm:pr-40"
     >
       <GatoAsomado gato="gris" lado="izquierda" ancho={76} />
+      {imagen ? (
+        <div className="relative -mr-23 mb-4 aspect-[16/9] overflow-hidden rounded-tarjeta bg-fondo contorno sm:-mr-35">
+          <Image
+            src={imagen}
+            alt={datos?.tematica ? `Carta de ${mes}: ${datos.tematica}` : `Carta de ${mes}`}
+            fill
+            sizes="(min-width: 1024px) 360px, (min-width: 640px) 560px, 100vw"
+            className="object-cover"
+          />
+        </div>
+      ) : null}
       <Image
         src={ilustraciones.mailClub.src}
         alt=""

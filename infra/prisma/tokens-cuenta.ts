@@ -16,6 +16,12 @@ export class TokensCuentaPrisma implements TokensCuenta {
     return t ? { identificador: t.identifier, vence: t.expires } : null;
   }
 
+  /** Un solo DELETE: si dos pedidos llegan a la vez con el mismo token, borra uno solo. */
+  async consumir(hash: string) {
+    const { count } = await this.db.verificationToken.deleteMany({ where: { token: hash } });
+    return count === 1;
+  }
+
   async borrarTodos(identificador: string) {
     await this.db.verificationToken.deleteMany({ where: { identifier: identificador } });
   }

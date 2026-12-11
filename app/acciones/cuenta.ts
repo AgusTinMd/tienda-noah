@@ -130,7 +130,19 @@ export async function pedirVerificacionEmail(): Promise<ResultadoPedirLink> {
   return r.ok ? { ok: true } : fallo(r.error === "no_existe" ? "sin_sesion" : r.error);
 }
 
-/** Con el token del link: marca el email como confirmado. No inicia sesión. */
+/**
+ * Si el link de /verificar-email/[token] sirve, sin gastarlo: la página lo usa al abrirse para
+ * mostrar el botón "Confirmar" o el aviso de link vencido.
+ */
+export async function revisarLinkConfirmarEmail(token: string): Promise<ResultadoConfirmarEmail> {
+  const r = await links.linkDeVerificacionValido(dependenciasTokensCuenta(), texto(token, 200));
+  return r.ok ? { ok: true } : fallo(r.error);
+}
+
+/**
+ * Con el token del link: marca el email como confirmado y gasta el link. No inicia sesión. Se
+ * llama desde el botón "Confirmar" (POST), nunca al abrir la página.
+ */
 export async function confirmarEmail(token: string): Promise<ResultadoConfirmarEmail> {
   const r = await links.verificarEmail(dependenciasTokensCuenta(), texto(token, 200));
   if (!r.ok) return fallo(r.error);
