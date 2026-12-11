@@ -11,6 +11,7 @@ import {
   type DependenciasTokensCuenta,
 } from "./tokens";
 import { TokensCuentaEnMemoria } from "./pruebas/tokens-en-memoria";
+import { sesionVigente } from "./reglas";
 
 const MINUTO = 60_000;
 let ahora: Date;
@@ -132,6 +133,17 @@ describe("recuperar contraseña", () => {
       ok: false,
       error: "token_invalido",
     });
+  });
+
+  it("cierra las otras sesiones: sube la versión de sesión de la cuenta", async () => {
+    const antes = (await usuarios.porEmail("ana@example.com"))!;
+    expect(antes.versionSesion).toBe(0);
+    await pedirRecuperacion(deps, "ana@example.com", null);
+    expect((await restablecerContrasenia(deps, "tok1", "nueva-clave-1")).ok).toBe(true);
+    const ana = (await usuarios.porEmail("ana@example.com"))!;
+    expect(ana.versionSesion).toBe(1);
+    expect(sesionVigente(0, ana)).toBe(false);
+    expect(sesionVigente(1, ana)).toBe(true);
   });
 
   it("valida la contraseña nueva sin gastar el link", async () => {

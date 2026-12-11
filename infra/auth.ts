@@ -75,6 +75,7 @@ export const authOptions: NextAuthOptions = {
           token.email = usuario.email;
           token.picture = usuario.imagen;
           token.rol = usuario.rol;
+          token.sv = usuario.versionSesion;
         }
       }
       return token;
@@ -87,6 +88,7 @@ export const authOptions: NextAuthOptions = {
         imagen: token.picture ?? null,
         rol: (token.rol as Rol | undefined) ?? "cliente",
       };
+      session.versionSesion = token.sv;
       return session;
     },
   },

@@ -11,6 +11,11 @@ export interface Usuario {
   /** Cuándo se comprobó que el email es de la persona (hoy: al entrar con Google). */
   emailVerificado: Date | null;
   imagen: string | null;
+  /**
+   * Versión de las sesiones de la cuenta: va en la cookie al ingresar, y una cookie con otra
+   * versión no vale. Subirla cierra todas las sesiones abiertas (al restablecer la contraseña).
+   */
+  versionSesion: number;
 }
 
 /** Lo que va a la sesión y a las pantallas: sin el hash. */

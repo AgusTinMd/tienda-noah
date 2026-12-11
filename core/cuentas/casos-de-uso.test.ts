@@ -8,7 +8,7 @@ import {
   type DependenciasCuentas,
 } from "./casos-de-uso";
 import { RepositorioUsuariosEnMemoria, RegistroIntentosEnMemoria } from "./pruebas/en-memoria";
-import { LIMITES_CUENTAS } from "./reglas";
+import { LIMITES_CUENTAS, sesionVigente } from "./reglas";
 
 const MINUTO = 60_000;
 let ahora: Date;
@@ -344,4 +344,32 @@ it("los intentos viejos no cuentan", async () => {
       )
     ).ok,
   ).toBe(true);
+});
+
+describe("sesionVigente", () => {
+  const usuario = { versionSesion: 2 };
+  it("vale solo con la versión de sesión actual de la cuenta", () => {
+    expect(sesionVigente(2, usuario)).toBe(true);
+    expect(sesionVigente(1, usuario)).toBe(false);
+    expect(sesionVigente(3, usuario)).toBe(false);
+    expect(sesionVigente(2, null)).toBe(false);
+  });
+
+  it("una cookie de antes de que existiera la versión cuenta como versión 0", () => {
+    expect(sesionVigente(undefined, { versionSesion: 0 })).toBe(true);
+    expect(sesionVigente(undefined, usuario)).toBe(false);
+    expect(sesionVigente("2", usuario)).toBe(false);
+  });
+});
+
+describe("una cuenta nueva", () => {
+  it("empieza con la versión de sesión 0", async () => {
+    const r = await registrarse(
+      deps,
+      { nombre: "Ana", email: "nueva@example.com", contrasenia: "clave-segura-1" },
+      null,
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect((await usuarios.porId(r.usuario.id))?.versionSesion).toBe(0);
+  });
 });

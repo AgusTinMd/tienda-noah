@@ -31,6 +31,8 @@ model User {
   /// Hash de la contraseña; vacío si solo entra con Google.
   passwordHash         String?
   rol                  Rol                   @default(cliente)
+  /// Versión de las sesiones: va en la cookie. Subirla cierra las sesiones abiertas.
+  versionSesion        Int                   @default(0)
   creadoEn             DateTime              @default(now())
   actualizadoEn        DateTime              @updatedAt
   accounts             Account[]

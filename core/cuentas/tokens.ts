@@ -12,7 +12,8 @@ import type { UsuarioSesion } from "./tipos";
  *   tiempo de respuesta no delata si la cuenta existe).
  * - Abrir el link de verificación no lo gasta (un escáner de correo lo abre antes que la
  *   persona): se gasta al confirmar, desde un botón.
- * - Abrir el link de recuperación también verifica el email (prueba que es de quien lo abre).
+ * - Abrir el link de recuperación también verifica el email (prueba que es de quien lo abre) y
+ *   cierra las demás sesiones de la cuenta.
  */
 
 const MINUTO = 60_000;
@@ -174,6 +175,8 @@ export async function restablecerContrasenia(
   const actualizado = await deps.usuarios.actualizar(usuario.id, {
     passwordHash: await deps.hasheador.hashear(nueva),
     emailVerificado: usuario.emailVerificado ?? deps.reloj.ahora(),
+    // Cierra las sesiones abiertas (pudo entrar otra persona con la contraseña vieja).
+    versionSesion: usuario.versionSesion + 1,
   });
   await deps.tokens.borrarTodos(identificador("recuperar", email));
   await deps.intentos.limpiar(`ingreso:email:${email}`);

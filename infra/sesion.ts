@@ -4,6 +4,7 @@ import { encode } from "next-auth/jwt";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { esAdmin } from "@/core/cuentas/casos-de-uso";
+import { sesionVigente } from "@/core/cuentas/reglas";
 import type { UsuarioSesion } from "@/core/cuentas/tipos";
 import { authOptions, DURACION_SESION_S, secretoAuth } from "./auth";
 import { cookieSesion } from "./cookie-sesion";
@@ -13,10 +14,16 @@ import { obtenerPrisma } from "./prisma/cliente";
 export const dependenciasCuentas = () => crearDependenciasCuentas(obtenerPrisma());
 export const dependenciasTokensCuenta = () => crearDependenciasTokensCuenta(obtenerPrisma());
 
-/** Usuario de la sesión (según la cookie), o null si no hay sesión. */
+/**
+ * Usuario de la sesión (según la cookie), o null si no hay sesión. La cookie vale solo si su
+ * versión de sesión es la de la cuenta (restablecer la contraseña la sube y cierra las demás) y
+ * la cuenta sigue existiendo.
+ */
 export async function sesionActual(): Promise<UsuarioSesion | null> {
   const sesion = await getServerSession(authOptions);
-  return sesion?.user?.id ? sesion.user : null;
+  if (!sesion?.user?.id) return null;
+  const usuario = await dependenciasCuentas().usuarios.porId(sesion.user.id);
+  return sesionVigente(sesion.versionSesion, usuario) ? sesion.user : null;
 }
 
 /**
@@ -27,10 +34,13 @@ export async function sesionActual(): Promise<UsuarioSesion | null> {
 export async function iniciarSesion(usuario: UsuarioSesion): Promise<void> {
   const secret = secretoAuth();
   if (!secret) throw new Error("Falta AUTH_SECRET en el entorno (ver .env.example).");
+  // La versión de sesión se lee de la base: una contraseña recién restablecida ya la subió.
+  const enBase = await dependenciasCuentas().usuarios.porId(usuario.id);
   const token = await encode({
     secret,
     maxAge: DURACION_SESION_S,
     token: {
+      sv: enBase?.versionSesion ?? 0,
       sub: usuario.id,
       name: usuario.nombre,
       email: usuario.email,

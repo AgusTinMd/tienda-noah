@@ -19,9 +19,9 @@ export class RepositorioUsuariosEnMemoria implements RepositorioUsuarios {
     const id = this.google.get(idGoogle);
     return id ? this.porId(id) : null;
   }
-  async crear(datos: Omit<Usuario, "id">) {
+  async crear(datos: Omit<Usuario, "id" | "versionSesion">) {
     if (this.usuarios.some((u) => u.email === datos.email)) return null;
-    const usuario = { ...datos, id: `u${++this.siguiente}` };
+    const usuario = { ...datos, id: `u${++this.siguiente}`, versionSesion: 0 };
     this.usuarios.push(usuario);
     return { ...usuario };
   }

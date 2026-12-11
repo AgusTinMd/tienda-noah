@@ -29,3 +29,16 @@ export function contraseniaValida(contrasenia: string): boolean {
     new TextEncoder().encode(contrasenia).length <= LIMITES_CUENTAS.contraseniaMaximaBytes
   );
 }
+
+/**
+ * Si una sesión (cookie) sigue valiendo: la versión que lleva tiene que ser la de la cuenta.
+ * Las cookies de antes de que existiera la versión no la traen y cuentan como versión 0.
+ */
+export function sesionVigente(
+  versionDeLaCookie: unknown,
+  usuario: { versionSesion: number } | null,
+): boolean {
+  if (!usuario) return false;
+  const version = versionDeLaCookie === undefined ? 0 : versionDeLaCookie;
+  return version === usuario.versionSesion;
+}
