@@ -16,6 +16,8 @@ const tokens = vi.hoisted(() => ({
   pedirVerificacion: vi.fn(),
   verificarEmail: vi.fn(),
 }));
+const vinculacion = vi.hoisted(() => ({ vincularPedidosSinFallar: vi.fn() }));
+vi.mock("@/infra/cuentas/vincular-pedidos", () => vinculacion);
 vi.mock("@/infra/sesion", () => sesion);
 vi.mock("@/core/cuentas/tokens", () => tokens);
 
@@ -80,5 +82,7 @@ describe("recuperar contraseña y verificar email", () => {
     tokens.verificarEmail.mockResolvedValue({ ok: true, usuario: ANA });
     expect(await confirmarEmail("t")).toEqual({ ok: true });
     expect(sesion.iniciarSesion).not.toHaveBeenCalled();
+    // Con el email confirmado, los pedidos de invitado con ese email pasan a la cuenta.
+    expect(vinculacion.vincularPedidosSinFallar).toHaveBeenCalledWith("u1");
   });
 });
