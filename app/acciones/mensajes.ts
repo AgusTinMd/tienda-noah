@@ -123,4 +123,6 @@ export const MENSAJES_MAIL_CLUB = {
   sin_formatos: "Poné al menos un precio: en papel o digital.",
   tiene_pedidos:
     "Esta edición ya tiene pedidos: no se le puede cambiar el mes ni sacar un formato.",
+  banner_invalido:
+    "La imagen del banner tiene que ser JPG, PNG o WebP de hasta 5 MB. Probá subirla de nuevo.",
 } as const;

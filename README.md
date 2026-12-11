@@ -242,7 +242,8 @@ Acciones en `app/acciones/panel/mail-club.ts`; el contrato está en `app/accione
   - Pueden estar publicadas varias a la vez: la tienda vende la que le toca por fecha (`edicionVigente`).
 - **Estados:** a la venta, publicada (abre más adelante), oculta o cerrada, con las unidades vendidas en pedidos pagos.
 - **Auditoría:** va a `cambios_configuracion`, con el prefijo "Mail club:".
-- **Pendiente:** el banner de portada y la carga del archivo del formato digital de una edición.
+- **Banner:** se sube directo al bucket `imagenes` en tres pasos y se valida al guardar la edición; el anterior se borra.
+- **Pendiente:** la carga del archivo del formato digital de una edición.
 
 ## Configuración de la tienda (admin)
 

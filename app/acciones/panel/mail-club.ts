@@ -2,6 +2,7 @@
 
 import type {
   AdminMailClub,
+  CampoEdicion,
   DatosEdicion,
   ResultadoEdicion,
 } from "@/core/catalogo/panel-mail-club";
@@ -12,6 +13,8 @@ import type {
   DatosEdicionEntrada,
   ErrorEdicionPanel,
   Fallo,
+  FalloEdicionPanel,
+  ResultadoBannerMailClub,
   ResultadoEdicionPanel,
   ResultadoListaEdiciones,
 } from "../tipos";
@@ -21,10 +24,11 @@ import type {
  * base: sin sesión de admin devuelve no_autorizado y no toca nada. Las reglas las aplica core.
  */
 
-const fallo = (error: ErrorEdicionPanel): Fallo<ErrorEdicionPanel> => ({
+const fallo = (error: ErrorEdicionPanel, campo?: CampoEdicion): FalloEdicionPanel => ({
   ok: false,
   error,
   mensaje: MENSAJES_MAIL_CLUB[error],
+  ...(campo ? { campo } : {}),
 });
 
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -36,8 +40,10 @@ function limpiar(e: Partial<DatosEdicionEntrada>): Partial<DatosEdicion> {
   if (e.mes !== undefined) c.mes = texto(e.mes, 10);
   if (e.tematica !== undefined) c.tematica = texto(e.tematica, 300);
   if (e.textoBanner !== undefined) c.textoBanner = texto(e.textoBanner, 300);
-  if (e.precioFisico !== undefined) c.precioFisico = precio(e.precioFisico);
+  if (e.precioPapel !== undefined) c.precioPapel = precio(e.precioPapel);
   if (e.precioDigital !== undefined) c.precioDigital = precio(e.precioDigital);
+  if (e.publicada !== undefined) c.publicada = e.publicada === true;
+  if (e.rutaBanner !== undefined) c.rutaBanner = texto(e.rutaBanner, 200);
   return c;
 }
 
@@ -52,7 +58,7 @@ async function conAdmin(
   const admin = await adminActual();
   if (!admin) return fallo("no_autorizado");
   const r = await accion(admin);
-  return r.ok ? r : fallo(r.error);
+  return r.ok ? r : fallo(r.error, r.campo);
 }
 
 export async function listarEdiciones(): Promise<ResultadoListaEdiciones> {
@@ -72,8 +78,10 @@ export async function crearEdicion(datos: DatosEdicionEntrada): Promise<Resultad
         mes: d.mes ?? "",
         tematica: d.tematica ?? "",
         textoBanner: d.textoBanner ?? "",
-        precioFisico: d.precioFisico ?? null,
+        precioPapel: d.precioPapel ?? null,
         precioDigital: d.precioDigital ?? null,
+        publicada: d.publicada,
+        rutaBanner: d.rutaBanner,
       },
       admin,
     );
@@ -93,4 +101,14 @@ export async function publicarEdicion(id: string): Promise<ResultadoEdicionPanel
 
 export async function despublicarEdicion(id: string): Promise<ResultadoEdicionPanel> {
   return conAdmin((admin) => panelMailClub.publicar(texto(id, 100), false, admin));
+}
+
+/**
+ * Paso 1 del banner: URL firmada para subir la imagen. Después, PUT del archivo a `urlSubida` y
+ * `rutaBanner: ruta` al crear o editar la edición, que lo valida.
+ */
+export async function prepararBannerMailClub(): Promise<ResultadoBannerMailClub> {
+  if (!(await adminActual())) return fallo("no_autorizado");
+  const r = await panelMailClub.prepararBanner();
+  return r.ok ? r : fallo(r.error, r.campo);
 }

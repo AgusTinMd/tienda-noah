@@ -6,6 +6,7 @@ import {
   listarEdiciones,
   publicarEdicion,
 } from "@/core/catalogo/panel-mail-club";
+import { AlmacenCatalogoFalso } from "@/core/catalogo/pruebas/panel-en-memoria";
 import { clienteDePruebas, vaciarEsquemaDePruebas } from "./pruebas/base-de-pruebas";
 import { ConfiguracionCatalogoPrisma, RepositorioCatalogoPrisma } from "./repositorio-catalogo";
 import { RepositorioPanelMailClubPrisma } from "./repositorio-panel-mail-club";
@@ -17,7 +18,14 @@ afterAll(() => db.$disconnect());
 const AHORA = new Date("2026-12-10T15:00:00Z");
 const reloj = { ahora: () => AHORA };
 const configuracion = new ConfiguracionCatalogoPrisma(db);
-const deps = { repositorio: new RepositorioPanelMailClubPrisma(db), configuracion, reloj };
+const deps = {
+  repositorio: new RepositorioPanelMailClubPrisma(db),
+  configuracion,
+  reloj,
+  almacen: new AlmacenCatalogoFalso(),
+  aleatorio: () => "r1",
+  urlImagen: (ruta: string) => `https://cdn.test/${ruta}`,
+};
 let admin: { usuarioId: string; email: string };
 
 beforeEach(async () => {
@@ -30,7 +38,7 @@ const datos = {
   mes: "2026-12",
   tematica: "Gatitos navideños",
   textoBanner: "¡Unite!",
-  precioFisico: 450000,
+  precioPapel: 450000,
   precioDigital: 220000,
 };
 
@@ -51,7 +59,7 @@ describe("ediciones del mail club con Prisma", () => {
       ["2027-01", "publicada"],
       ["2026-12", "a_la_venta"],
     ]);
-    expect(lista[1]).toMatchObject({ precioFisico: 450000, precioDigital: 220000, vendidas: 0 });
+    expect(lista[1]).toMatchObject({ precioPapel: 450000, precioDigital: 220000, vendidas: 0 });
     expect(
       await db.formatoFisico.findFirst({ where: { productoId: dic.edicion.id } }),
     ).toMatchObject({ stock: null });
@@ -63,12 +71,12 @@ describe("ediciones del mail club con Prisma", () => {
     const r = await editarEdicion(
       deps,
       e.edicion.id,
-      { mes: "2027-02", precioFisico: 500000, precioDigital: null },
+      { mes: "2027-02", precioPapel: 500000, precioDigital: null },
       admin,
     );
     expect(r).toMatchObject({
       ok: true,
-      edicion: { slug: "mail-club-2027-02", precioFisico: 500000, precioDigital: null },
+      edicion: { slug: "mail-club-2027-02", precioPapel: 500000, precioDigital: null },
     });
 
     for (const [estado, cantidad, token] of [
