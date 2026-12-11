@@ -129,3 +129,21 @@ export const MENSAJES_ZONAS = {
   tiene_pedidos: "Esta zona ya se usó en pedidos, así que no se puede borrar. Podés pausarla.",
   lista_invalida: "La lista cambió mientras ordenabas. Recargá la página y probá de nuevo.",
 } as const;
+
+/** Textos de las ediciones del mail club. */
+export const MENSAJES_MAIL_CLUB = {
+  no_autorizado: MENSAJES.no_autorizado,
+  no_existe: "No encontramos esa edición. Recargá la página.",
+  mes_invalido: "Elegí el mes de la edición.",
+  mes_repetido: "Ya hay una edición para ese mes. Editá esa en vez de crear otra.",
+  mes_cerrado: "Ese mes ya cerró: elegí el mes que se está vendiendo o uno que viene.",
+  edicion_cerrada: "Esta edición ya cerró: no se puede publicar ni cambiar.",
+  tematica_larga: "La temática es demasiado larga: hasta 120 caracteres.",
+  texto_banner_largo: "El texto del banner es demasiado largo: hasta 200 caracteres.",
+  precio_invalido: "El precio tiene que ser mayor que cero.",
+  sin_formatos: "Poné al menos un precio: en papel o digital.",
+  tiene_pedidos:
+    "Esta edición ya tiene pedidos: no se le puede cambiar el mes ni sacar un formato.",
+  banner_invalido:
+    "La imagen del banner tiene que ser JPG, PNG o WebP de hasta 5 MB. Probá subirla de nuevo.",
+} as const;
