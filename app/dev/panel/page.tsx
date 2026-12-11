@@ -3,11 +3,16 @@ import { Suspense } from "react";
 import { cliente } from "@/cliente";
 import { Contador, MarcoPanel } from "@/app/panel/_piezas/MarcoPanel";
 import { pendientesDe, ResumenInicio } from "@/app/panel/_piezas/ResumenInicio";
-import { DetallePedido } from "@/app/panel/pedidos/[id]/DetallePedido";
+import { DetalleDePrueba } from "./PantallasPedidos";
 import { leerVista } from "@/app/panel/pedidos/filtros";
 import { ListaPedidos } from "@/app/panel/pedidos/ListaPedidos";
 import { ListaProductos } from "@/app/panel/productos/ListaProductos";
 import { filtrarProductos, leerVistaProductos } from "@/app/panel/productos/vista";
+import { ListaEdiciones } from "@/app/panel/mail-club/ListaEdiciones";
+import { edicionesDePrueba } from "./mail-club";
+import { EdicionDePrueba } from "./PantallasMailClub";
+import { ConfiguracionDePrueba } from "./PantallaConfiguracion";
+import { ZonaDePrueba, ZonasDePrueba } from "./PantallasZonas";
 import { CategoriasDePrueba, FormularioDePrueba, OrdenDePrueba } from "./PantallasProductos";
 import { categoriasDePrueba, productoDePrueba, productosDePrueba } from "./productos";
 import {
@@ -54,10 +59,28 @@ function Pantalla({ p }: { p: Parametros }) {
       />
     );
   }
+  if (pantalla === "mail-club") {
+    return <ListaEdiciones ediciones={p.vacia !== undefined ? [] : edicionesDePrueba} />;
+  }
+  if (pantalla === "edicion" || pantalla === "edicion-nueva") {
+    return (
+      <EdicionDePrueba
+        edicion={
+          pantalla === "edicion"
+            ? (edicionesDePrueba.find((e) => e.id === p.id) ?? edicionesDePrueba[0])
+            : null
+        }
+      />
+    );
+  }
+  if (pantalla === "zonas") return <ZonasDePrueba vacia={p.vacia !== undefined} />;
+  if (pantalla === "zona" || pantalla === "zona-nueva")
+    return <ZonaDePrueba nueva={pantalla === "zona-nueva"} />;
+  if (pantalla === "configuracion") return <ConfiguracionDePrueba />;
   if (pantalla === "orden") return <OrdenDePrueba productos={productosDePrueba} />;
   if (pantalla === "categorias") return <CategoriasDePrueba categorias={categoriasDePrueba} />;
   const detalle = detallesDePrueba[pantalla];
-  if (detalle) return <DetallePedido pedido={detalle} />;
+  if (detalle) return <DetalleDePrueba pedido={detalle} />;
   return (
     <ResumenInicio
       resumen={p.vacio !== undefined ? resumenVacio : resumenDePrueba}
@@ -82,9 +105,15 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
           ? "/panel"
           : pantalla === "categorias"
             ? "/panel/categorias"
-            : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
-              ? "/panel/productos"
-              : "/panel/pedidos"
+            : pantalla === "mail-club" || pantalla.startsWith("edicion")
+              ? "/panel/mail-club"
+              : pantalla.startsWith("zona")
+                ? "/panel/zonas"
+                : pantalla === "configuracion"
+                  ? "/panel/configuracion"
+                  : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
+                    ? "/panel/productos"
+                    : "/panel/pedidos"
       }
     >
       <Pantalla p={p} />

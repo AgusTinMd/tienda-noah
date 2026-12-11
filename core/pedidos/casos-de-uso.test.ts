@@ -543,7 +543,84 @@ describe("despacho y entrega", () => {
     const r = await despacharPedido(deps, pedido.id, " AND123 ", NOAH);
     expect(r.ok && r.pedido.estado).toBe("despachado");
     expect(r.ok && r.pedido.numeroSeguimiento).toBe("AND123");
+    expect(r.ok && r.pedido.empresaEnvio).toBe("Andreani");
     expect(r.ok && r.pedido.despachadoEn).toEqual(ahora);
+    expect((await repositorio.historial(pedido.id)).at(-1)).toMatchObject({
+      de: "pagado",
+      a: "despachado",
+      actor: NOAH,
+      detalle: "Andreani: AND123",
+    });
+  });
+
+  it("despachar guarda la empresa de envío si se indica", async () => {
+    const pedido = await pedidoPagado();
+    const r = await despacharPedido(deps, pedido.id, "AND123", NOAH, "  Correo Argentino ");
+    expect(r.ok && r.pedido.empresaEnvio).toBe("Correo Argentino");
+    expect((await repositorio.historial(pedido.id)).at(-1)?.detalle).toBe(
+      "Correo Argentino: AND123",
+    );
+    const otro = await pedidoPagado();
+    const sinEmpresa = await despacharPedido(deps, otro.id, "AND124", NOAH, "   ");
+    expect(sinEmpresa.ok && sinEmpresa.pedido.empresaEnvio).toBe("Andreani");
+  });
+
+  it("despachar avisa al comprador y un pedido mixto conserva sus descargas del pago", async () => {
+    const pagos: string[] = [];
+    const avisos: string[] = [];
+    deps.alPagar = async (p) => void pagos.push(p.id);
+    deps.avisar = async (p, tipo) => void avisos.push(`${tipo}:${p.numeroSeguimiento ?? ""}`);
+    const pedido = await pedidoCreado({
+      items: [
+        { productoId: "sticker", formato: "fisico", cantidad: 1 },
+        { productoId: "sticker", formato: "digital", cantidad: 1 },
+      ],
+    });
+    const pagado = await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(pagado.ok && pagado.pedido.estado).toBe("pagado");
+    expect(pagos).toEqual([pedido.id]);
+
+    await despacharPedido(deps, pedido.id, "AND123", NOAH);
+    expect(pagos).toEqual([pedido.id]);
+    expect(avisos.at(-1)).toBe("pedido_despachado:AND123");
+    // Despachar dos veces no cambia nada ni repite el email.
+    expect(await despacharPedido(deps, pedido.id, "AND999", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
+    expect(avisos.filter((a) => a.startsWith("pedido_despachado"))).toHaveLength(1);
+  });
+
+  it("un pedido solo digital no se despacha: queda entregado al pagarse", async () => {
+    const pedido = await pedidoCreado({
+      direccion: null,
+      items: [{ productoId: "sticker", formato: "digital", cantidad: 1 }],
+    });
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(await despacharPedido(deps, pedido.id, "AND123", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
+  });
+
+  it("no despacha un pedido pagado sin productos físicos", async () => {
+    const pedido = await pedidoPagado();
+    repositorio.pedidos.set(pedido.id, {
+      ...(await repositorio.obtenerPorId(pedido.id))!,
+      items: [
+        {
+          productoId: "sticker",
+          nombreProducto: "Sticker",
+          formato: "digital",
+          cantidad: 1,
+          precioUnitario: 400,
+        },
+      ],
+    });
+    expect(await despacharPedido(deps, pedido.id, "AND123", NOAH)).toEqual({
+      ok: false,
+      error: "transicion_invalida",
+    });
   });
 
   it("no despacha un pedido sin pagar", async () => {
@@ -565,7 +642,17 @@ describe("despacho y entrega", () => {
     expect(r.ok && r.pedido.estado).toBe("entregado");
   });
 
-  it("los despachados hace más de 15 días se marcan entregados solos", async () => {
+  it("el entregado automático cuenta desde el despacho, no desde el pago", async () => {
+    const pedido = await pedidoPagado();
+    avanzar(20 * DIA);
+    await despacharPedido(deps, pedido.id, "AND1", NOAH);
+    avanzar(14 * DIA);
+    expect(await entregarDespachadosAntiguos(deps)).toEqual({ entregados: 0 });
+    avanzar(DIA + MINUTO);
+    expect(await entregarDespachadosAntiguos(deps)).toEqual({ entregados: 1 });
+  });
+
+  it("los despachados hace más de 15 días se marcan entregados solos (cuenta desde el despacho)", async () => {
     const viejo = await pedidoPagado();
     await despacharPedido(deps, viejo.id, "AND1", NOAH);
     avanzar(10 * DIA);
@@ -781,7 +868,7 @@ describe("historial del pedido (auditoría)", () => {
       { de: null, a: "pendiente_pago", actor: "comprador", detalle: null },
       { de: "pendiente_pago", a: "en_revision", actor: "comprador", detalle: null },
       { de: "en_revision", a: "pagado", actor: "noah@example.com", detalle: null },
-      { de: "pagado", a: "despachado", actor: "noah@example.com", detalle: "AND123" },
+      { de: "pagado", a: "despachado", actor: "noah@example.com", detalle: "Andreani: AND123" },
     ]);
     const eventos = await repositorio.historial(pedido.id);
     expect(eventos[2].en).toEqual(ahora);
@@ -818,5 +905,55 @@ describe("historial del pedido (auditoría)", () => {
     const pedido = await pedidoCreado();
     await despacharPedido(deps, pedido.id, "AND1", NOAH);
     expect(await historial(pedido.id)).toHaveLength(1);
+  });
+});
+
+describe("avisos a Noah", () => {
+  let avisos: string[];
+  beforeEach(() => {
+    avisos = [];
+    deps.avisarNoah = async (p, tipo) => void avisos.push(`${tipo}:${p.id}`);
+  });
+
+  it("al crear un pedido, avisa por si dejó algún producto en stock bajo", async () => {
+    const pedido = await pedidoCreado();
+    expect(avisos).toEqual([`aviso_stock_bajo:${pedido.id}`]);
+  });
+
+  it("cuando entra un pago, aprobado o transferencia confirmada", async () => {
+    const mp = await pedidoCreado();
+    await registrarPagoAprobado(deps, mp.id, "pago-1");
+    const transferencia = await pedidoEnRevision();
+    await confirmarTransferencia(deps, transferencia.id, NOAH);
+    expect(avisos.filter((a) => a.startsWith("aviso_pedido_pagado"))).toEqual([
+      `aviso_pedido_pagado:${mp.id}`,
+      `aviso_pedido_pagado:${transferencia.id}`,
+    ]);
+  });
+
+  it("cuando un comprador sube el comprobante", async () => {
+    const pedido = await pedidoEnRevision();
+    expect(avisos).toContain(`aviso_comprobante:${pedido.id}`);
+  });
+
+  it("cuando un pago tardío queda para revisar", async () => {
+    const pedido = await pedidoCreado({
+      items: [{ productoId: "pin", formato: "fisico", cantidad: 1 }],
+    });
+    avanzar(31 * MINUTO);
+    await vencerReservas(deps);
+    repositorio.stock.set("pin", 0);
+    await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(avisos).toContain(`aviso_pago_revisar:${pedido.id}`);
+    expect(avisos).not.toContain(`aviso_pedido_pagado:${pedido.id}`);
+  });
+
+  it("si el aviso falla, el pedido sigue igual", async () => {
+    deps.avisarNoah = async () => {
+      throw new Error("caído");
+    };
+    const pedido = await pedidoCreado();
+    const r = await registrarPagoAprobado(deps, pedido.id, "pago-1");
+    expect(r.ok && r.pedido.estado).toBe("pagado");
   });
 });

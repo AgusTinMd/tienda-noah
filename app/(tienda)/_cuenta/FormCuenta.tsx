@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { ingresar, registrarse } from "@/app/acciones/cuenta";
 import { REGLAS_CONTRASENIA, type CampoCuenta, type ResultadoCuenta } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
 import { Campo } from "@/componentes/Campo";
+import { hrefRecuperar } from "../navegacion";
 
 type ErrorForm = { mensaje: string; campo?: CampoCuenta } | null;
 
@@ -89,6 +91,9 @@ export function FormIngresar({ destino }: { destino: string }) {
         required
         error={deCampo(error, "contrasenia")}
       />
+      <Link href={hrefRecuperar} className="-mt-2 self-start text-sm font-extrabold text-texto">
+        ¿Olvidaste tu contraseña?
+      </Link>
       <AvisoError error={error} />
       <Boton type="submit" ancho disabled={enviando}>
         {enviando ? "Ingresando…" : "Ingresar"}

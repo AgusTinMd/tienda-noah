@@ -118,9 +118,10 @@ export interface Pagina {
   titulo: string;
   /** Cuerpo ya armado (párrafos, cajas, botón). */
   cuerpo: string;
-  /** Link al pedido, de donde sale también el origen de las imágenes. */
+  /** Link al pedido (o al link del email), de donde sale también el origen de las imágenes. */
   linkPedido: string;
-  numero: string;
+  /** Número del pedido para el pie. Los emails de cuenta no tienen. */
+  numero?: string;
   gato: NombreGato;
 }
 
@@ -140,7 +141,9 @@ function pie(p: Pagina, origen: string | null): string {
           : "") +
         `</p>`
       : "",
-    `<p style="margin:12px 0 0;font-family:${FUENTE_TEXTO};font-size:13px;color:${COLORES.trazoSuave}">Pedido ${esc(p.numero)}</p>`,
+    p.numero
+      ? `<p style="margin:12px 0 0;font-family:${FUENTE_TEXTO};font-size:13px;color:${COLORES.trazoSuave}">Pedido ${esc(p.numero)}</p>`
+      : "",
   ];
   return lineas.join("");
 }
@@ -191,7 +194,7 @@ export function pagina(p: Pagina): string {
 }
 
 /** Pie de la versión de texto plano. */
-export function pieTexto(tienda: string, linkPedido: string, numero: string): string {
+export function pieTexto(tienda: string, linkPedido: string, numero?: string): string {
   const origen = origenDe(linkPedido);
   const instagram = cliente.marca.instagram;
   return [
@@ -199,7 +202,7 @@ export function pieTexto(tienda: string, linkPedido: string, numero: string): st
     "¿Tenés alguna duda? Respondé este email y te contestamos.",
     origen ? `Tienda: ${origen}` : "",
     instagram ? `Instagram: https://instagram.com/${encodeURIComponent(instagram)}` : "",
-    `Pedido ${numero}`,
+    numero ? `Pedido ${numero}` : "",
   ]
     .filter(Boolean)
     .join("\n");

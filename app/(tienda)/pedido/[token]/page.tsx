@@ -9,15 +9,17 @@ import { ilustraciones } from "@/cliente/ilustraciones";
 import { Boton } from "@/componentes/Boton";
 import { CuentaRegresiva } from "@/componentes/CuentaRegresiva";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
+import { EnlaceSeguimiento } from "@/componentes/EnlaceSeguimiento";
 import { formatearPrecio } from "@/componentes/formato";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
 import { IconoDescargar } from "@/componentes/iconos";
-import { PasosPedido, type PasoPedido } from "@/componentes/PasosPedido";
+import { PasosPedido } from "@/componentes/PasosPedido";
 import { ResumenCompra } from "@/componentes/ResumenCompra";
-import { fechaConHora, fechaCorta } from "@/componentes/tiempo";
+import { fechaConHora } from "@/componentes/tiempo";
 import { ConfirmandoPago } from "../../_compra/ConfirmandoPago";
 import { PagarMercadoPago } from "../../_compra/PagarMercadoPago";
 import { SubirComprobante } from "../../_compra/SubirComprobante";
+import { pasosDe } from "./pasos";
 
 export const metadata: Metadata = {
   title: "Tu pedido",
@@ -115,51 +117,6 @@ function cabecera(pedido: VistaPedido, vuelta: VueltaPago): { titulo: string; te
   }
 }
 
-function pasosDe(pedido: VistaPedido): PasoPedido[] {
-  const yaPagado = pagado.includes(pedido.estado);
-  const pasos: PasoPedido[] = [
-    { titulo: "Pedido recibido", detalle: fechaCorta(new Date(pedido.creadoEn)), estado: "hecho" },
-    {
-      titulo: "Pago confirmado",
-      detalle: pedido.estado === "en_revision" ? "Revisando tu comprobante" : undefined,
-      estado: yaPagado ? "hecho" : "actual",
-    },
-  ];
-  if (!pedido.direccion) {
-    pasos.push({
-      titulo: "Listo para descargar",
-      // Pagado pero sin archivo cargado todavía: el paso queda en curso.
-      detalle: yaPagado && pedido.descargaPendiente ? "Estamos preparando tu archivo" : undefined,
-      estado: yaPagado ? (pedido.descargaPendiente ? "actual" : "hecho") : "pendiente",
-    });
-  } else {
-    pasos.push(
-      {
-        titulo: "Despachado",
-        detalle: pedido.numeroSeguimiento
-          ? `Andreani, envío ${pedido.numeroSeguimiento}`
-          : "Cuando salga, acá vas a ver el número de seguimiento",
-        estado:
-          pedido.estado === "despachado" || pedido.estado === "entregado"
-            ? "hecho"
-            : pedido.estado === "pagado"
-              ? "actual"
-              : "pendiente",
-      },
-      {
-        titulo: "Entregado",
-        estado:
-          pedido.estado === "entregado"
-            ? "hecho"
-            : pedido.estado === "despachado"
-              ? "actual"
-              : "pendiente",
-      },
-    );
-  }
-  return pasos;
-}
-
 /**
  * Texto del estado. Un pedido solo digital pagado con el archivo sin cargar todavía no está listo
  * para descargar, aunque el servidor ya lo dé por entregado.
@@ -246,6 +203,40 @@ function AvisoRechazo({ motivo }: { motivo: string }) {
   );
 }
 
+/** El número para seguir el envío, a la vista y para copiar. */
+function Seguimiento({
+  numero,
+  empresa,
+  url,
+}: {
+  numero: string;
+  empresa: string | null;
+  url: string | null;
+}) {
+  const nombre = empresa ?? "Andreani";
+  return (
+    <section
+      aria-labelledby="titulo-seguimiento"
+      className="flex max-w-md flex-col gap-1 rounded-tarjeta bg-banda px-5 py-4 contorno"
+    >
+      <h2 id="titulo-seguimiento" className="text-xl">
+        Seguí tu envío
+      </h2>
+      <DatoCopiable etiqueta={`Número de seguimiento de ${nombre}`} valor={numero} />
+      {url ? (
+        <>
+          <EnlaceSeguimiento url={url} empresa={nombre} />
+          <p className="mt-1 text-sm leading-relaxed">Puede tardar un día en aparecer.</p>
+        </>
+      ) : (
+        <p className="text-sm leading-relaxed">
+          Pegalo en la página de {nombre} para ver por dónde va. Puede tardar un día en aparecer.
+        </p>
+      )}
+    </section>
+  );
+}
+
 async function BloqueTransferencia({
   token,
   motivoRechazo,
@@ -272,6 +263,9 @@ async function BloqueTransferencia({
         <DatoCopiable etiqueta="Alias" valor={datos.alias} />
         <DatoCopiable etiqueta="CBU" valor={datos.cbu} />
         <DatoCopiable etiqueta="Titular" valor={datos.titular} copiable={false} />
+        {datos.banco ? (
+          <DatoCopiable etiqueta="Banco" valor={datos.banco} copiable={false} />
+        ) : null}
         <div className="flex items-baseline justify-between gap-4 py-3">
           <span className="font-extrabold">Total a transferir</span>
           <span className="font-titulos text-2xl font-bold">{formatearPrecio(datos.total)}</span>
@@ -342,6 +336,14 @@ async function Contenido({
         </header>
 
         {esperandoMercadoPago && vuelta === "aprobado" ? <ConfirmandoPago /> : null}
+
+        {pedido.estado === "despachado" && pedido.numeroSeguimiento ? (
+          <Seguimiento
+            numero={pedido.numeroSeguimiento}
+            empresa={pedido.empresaEnvio}
+            url={pedido.urlSeguimiento}
+          />
+        ) : null}
 
         {pedido.descargas.length > 0 || pedido.descargaPendiente ? (
           <Descargas descargas={pedido.descargas} pendiente={pedido.descargaPendiente} />

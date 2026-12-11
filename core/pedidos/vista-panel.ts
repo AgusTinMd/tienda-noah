@@ -1,3 +1,4 @@
+import { urlSeguimiento } from "./seguimiento";
 import type { Formato } from "../catalogo/tipos";
 import { multiplicar, type Centavos } from "../compartido/dinero";
 import { DURACION_LINK_COMPROBANTE_S } from "../pagos/transferencia";
@@ -92,6 +93,10 @@ export interface DetallePedidoPanel extends FilaPedidoPanel {
   /** Token del link público de seguimiento: /pedido/<token>. */
   token: string;
   numeroSeguimiento: string | null;
+  /** Empresa del envío (null en pedidos despachados antes de guardarla: Andreani). */
+  empresaEnvio: string | null;
+  /** Link para seguir el envío, o null si la empresa no tiene uno conocido. */
+  urlSeguimiento: string | null;
   /** Id del pago de Mercado Pago, para buscarlo en su panel. */
   mercadoPagoPago: string | null;
   causaCancelacion: CausaCancelacion | null;
@@ -181,7 +186,7 @@ function acciones(pedido: Pedido): AccionesPedidoPanel {
     confirmarTransferencia: enRevision,
     rechazarTransferencia: enRevision,
     cancelar: puedeTransicionar(pedido.estado, "cancelado"),
-    despachar: pedido.estado === "pagado",
+    despachar: pedido.estado === "pagado" && pedido.items.some((i) => i.formato === "fisico"),
     marcarEntregado: pedido.estado === "despachado",
     marcarPagoRevisado: pedido.requiereRevision,
   };
@@ -211,6 +216,8 @@ export function detalleDelPedidoPanel(
     costoEnvio: pedido.costoEnvio,
     token: pedido.tokenSeguimiento,
     numeroSeguimiento: pedido.numeroSeguimiento,
+    empresaEnvio: pedido.empresaEnvio,
+    urlSeguimiento: urlSeguimiento(pedido.empresaEnvio, pedido.numeroSeguimiento),
     mercadoPagoPago: pedido.mercadoPagoPago,
     causaCancelacion: pedido.causaCancelacion,
     motivoCancelacion: pedido.motivoCancelacion,

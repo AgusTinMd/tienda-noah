@@ -146,7 +146,14 @@ Auth.js (`next-auth` 4, la versión estable) con sesión en una cookie JWT cifra
 - **Google:** desde el navegador, `signIn("google")` de `next-auth/react`. Si el email de Google coincide con una cuenta existente, entra a esa cuenta. Si esa cuenta no tenía el email verificado, se le borra la contraseña, porque pudo crearla otra persona con ese email.
 - **Roles:** `cliente`, `admin` y `desarrollador`. El admin nunca se obtiene desde la web: `npm run admin:asignar` (o el seed) se lo da a los emails de `ADMIN_EMAILS` que ya tengan cuenta y hayan entrado con Google.
 - **Panel:** `requerirAdmin()` de `infra/sesion.ts`, en páginas y acciones del panel. Sin sesión redirige a `/ingresar` y sin rol admin responde 404. El rol se lee de la base en cada llamada.
-- Todavía no hay recuperación de contraseña ni verificación de email: necesitan Resend.
+- **Recuperar contraseña y confirmar email:** `pedirRecuperacionContrasenia`, `restablecerContrasenia`, `pedirVerificacionEmail` y `confirmarEmail` (lógica en `core/cuentas/tokens.ts`).
+  - El link va por email, con Resend, y es de un solo uso.
+  - El de recuperación dura 1 hora y lleva a `/recuperar/<token>`. El de confirmación dura 24 horas y lleva a `/verificar-email/<token>`.
+  - En la tabla `tokens_verificacion` se guarda solo el SHA-256 del token. Un link nuevo anula el anterior del mismo tipo.
+  - Pedir recuperación responde igual exista o no la cuenta. Hay límite de 3 pedidos por hora por email y 10 por IP.
+  - Cambiar la contraseña con el link también confirma el email.
+  - Las sesiones abiertas en otros dispositivos siguen hasta que vencen: con sesión JWT no hay cómo cerrarlas desde el servidor.
+  - Las plantillas están en `emails/plantillas-cuenta.ts`.
 
 ### Google OAuth (lo hace Agustín, una vez)
 
@@ -204,7 +211,7 @@ npm run digital:archivos -- quitar <id del archivo>
 | `pago_confirmado`            | Al pagarse (Mercado Pago o transferencia confirmada). Con digitales, manda a descargar desde `/pedido/<token>`, donde se arman los links de 24 h |
 | `pago_no_confirmado`         | Al rechazar el comprobante desde el panel. Lleva el motivo y los datos para transferir: el comprador puede subir otro dentro del plazo           |
 | `pedido_cancelado`           | Al vencer la reserva o al cancelar desde el panel (con el motivo que escribió Noah)                                                              |
-| `pedido_despachado`          | Al despachar con número de seguimiento (lo va a usar el panel)                                                                                   |
+| `pedido_despachado`          | Al despachar desde el panel, con el número de seguimiento                                                                                        |
 
 - **Lógica:** `core/emails`. El puerto `EnviadorEmails` sirve también para los emails de cuenta (recuperar contraseña, verificar email).
 - **Adaptadores:** `infra/emails/enviadores.ts` tiene el de Resend (API con `fetch`) y el de log, que se usa si falta `RESEND_API_KEY`.
@@ -214,16 +221,80 @@ npm run digital:archivos -- quitar <id del archivo>
 - **Reintentos:** si falla, queda pendiente y el cron (`/api/cron/emails`, incluido en `todas`) lo reintenta hasta 5 veces. Los errores que no se arreglan solos no se reintentan, por ejemplo un 403 por remitente de prueba o una dirección inválida. Antes de cada envío se chequea que el email siga correspondiendo: no se recuerda una transferencia que ya tiene comprobante.
 - **Sin dominio propio:** con `onboarding@resend.dev`, Resend solo entrega al email del dueño de la cuenta. Para mandarles a los clientes hay que verificar un dominio en resend.com/domains y cambiar `EMAIL_REMITENTE`.
 
+## Avisos a Noah
+
+Emails a `ConfigTienda.emailAvisos`. Si no hay email cargado, no avisa ni falla.
+
+| Aviso                 | Cuándo                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| `aviso_pedido_pagado` | Entra un pago: Mercado Pago aprobado o transferencia confirmada                               |
+| `aviso_comprobante`   | Un comprador sube el comprobante (uno por comprobante)                                        |
+| `aviso_pago_revisar`  | Un pago de Mercado Pago queda para revisar (monto distinto, o pago tardío sin stock)          |
+| `aviso_stock_bajo`    | Un pedido deja algún producto en el umbral de stock bajo o menos (solo el que lo hace cruzar) |
+
+- **Cola:** usan la misma de los emails al comprador (`emails_pedido`), con reintentos e idempotencia: un aviso no sale dos veces. Antes de mandar se chequea que siga correspondiendo.
+- **Contenido:** número de pedido, comprador, total y link al pedido en `/panel`, sin datos de pago. Las plantillas están en `emails/plantillas-avisos.ts`.
+- **Canales:** el puerto `CanalAvisos` (`core/pedidos/puertos.ts`) permite sumar WhatsApp o push. `variosCanales` los junta.
+
 ## Panel de pedidos (admin)
 
 Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/tipos.ts`.
 
 - **Lectura:** resumen del inicio, lista con filtros y búsqueda, detalle con historial, link al comprobante y links a los comprobantes rechazados.
 - **Cambios:** confirmar o rechazar transferencia, cancelar (solo antes del pago), marcar entregado y marcar revisado un pago de Mercado Pago marcado para revisar (con nota opcional, sin cambiar el estado). Rechazar vuelve el pedido a pendiente de pago dentro del plazo original, con el stock reservado.
+- **Despacho:** `despacharPedido(id, numeroSeguimiento, empresa?)`, solo para pedidos pagados con productos físicos.
+  - El pedido pasa a despachado ("En camino") y el comprador recibe el email con el número.
+  - `empresa` se indica solo si no es Andreani.
+  - Se marca entregado solo a los 15 días contados desde el despacho (`despachadoEn`), o antes desde el panel.
+  - Las descargas de un pedido mixto se registran al pagarse y no cambian.
 - **Stock bajo:** el umbral es `ConfigTienda.umbralStockBajo` (3 por defecto).
 - **Permisos:** cada acción lee el rol de la base. Sin sesión de admin devuelve `no_autorizado` y no hace nada. Las páginas del panel igual tienen que llamar a `requerirAdmin()`.
 - **Lógica:** `core/pedidos/panel.ts` (consultas) y `core/pedidos/vista-panel.ts` (lo que ve Noah). Los casos de uso son los mismos que usan Mercado Pago y el cron (`core/pedidos/casos-de-uso.ts`): confirmar una transferencia registra las descargas y manda el email de pago igual que un pago aprobado.
 - **Historial:** tabla `eventos_pedido`. Cada cambio de estado guarda quién lo hizo y cuándo, en la misma transacción.
+
+## Zonas de envío (admin)
+
+Acciones en `app/acciones/panel/zonas.ts`; el contrato está en `app/acciones/tipos.ts`. Es la misma tabla `zonas_envio` que usa el cotizador del checkout.
+
+- **Operaciones:** listar, crear, editar, pausar o reactivar, borrar (solo si ningún pedido la usó) y ordenar.
+- **Provincias:** las 24 oficiales. Una provincia puede estar en dos zonas: gana la de más arriba.
+- **Códigos postales:** sueltos (`4000`, o el CPA `T4000ABC`) o rangos (`4000-4199`).
+  - Ganan sobre la provincia.
+  - Un mismo código no puede estar en dos zonas activas: el error dice qué código y con qué zona choca.
+- **Aviso:** la lista trae `provinciasSinZona`, las provincias sin ninguna zona activa.
+- **Auditoría:** va a `cambios_configuracion`, con el detalle empezando por "Zonas de envío:". No hizo falta tabla nueva.
+- **Lógica:** `core/envios/panel-zonas.ts`. Los rangos los entiende `zonaPara` en `core/envios/zonas.ts`.
+
+## Mail club en el panel (admin)
+
+Acciones en `app/acciones/panel/mail-club.ts`; el contrato está en `app/acciones/tipos.ts`.
+
+- **Qué es una edición:** un producto de tipo `mail_club` con su `EdicionMailClub`, en papel (sin límite de stock), digital o los dos.
+- **Operaciones:** listar, ver, crear (queda oculta), editar, publicar y despublicar.
+  - Una edición por mes. No se crea en un mes que ya cerró.
+  - Con pedidos no se le cambia el mes ni se le saca un formato.
+- **Venta:** la carta de un mes se vende desde el día después del corte del mes anterior hasta el corte (`ConfigTienda.diaCorteMailClub`, 20 por defecto).
+  - Pueden estar publicadas varias a la vez: la tienda vende la que le toca por fecha (`edicionVigente`).
+- **Estados:** a la venta, publicada (abre más adelante), oculta o cerrada, con las unidades vendidas en pedidos pagos.
+- **Auditoría:** va a `cambios_configuracion`, con el prefijo "Mail club:".
+- **Banner:** se sube directo al bucket `imagenes` en tres pasos y se valida al guardar la edición; el anterior se borra.
+- **Pendiente:** la carga del archivo del formato digital de una edición.
+
+## Configuración de la tienda (admin)
+
+Acciones en `app/acciones/panel/configuracion.ts`; el contrato está en `app/acciones/tipos.ts`. Los datos viven en `ConfigTienda`, una sola fila.
+
+- **Transferencias:**
+  - Alias, CBU o CVU y titular van los tres o ninguno. Sin ellos, la tienda no ofrece transferencia.
+  - El CBU se valida con sus dos dígitos verificadores (algoritmo del BCRA). El banco es opcional.
+- **Stock bajo y mail club:** el umbral de stock bajo (0 a 999) y el día de corte del mail club (1 a 28).
+- **Avisos a Noah:** email (si está cargado) y WhatsApp, con su interruptor y su número. Todavía no se manda ningún aviso: los usa la tarea de avisos.
+- **Roles:** se muestra quiénes son admin. Para asignar el rol se sigue usando `npm run admin:asignar`.
+- **Auditoría:** la tabla `cambios_configuracion` guarda quién cambió qué y cuándo.
+  - El CBU queda solo con sus últimos 4 dígitos.
+  - Alias, titular y banco no se escriben: solo consta que cambiaron.
+- **Email de respuesta:** sigue en la variable `EMAIL_RESPONDER_A`, porque va atado al dominio configurado en Resend.
+- **Lógica:** `core/configuracion`.
 
 ## Panel de catálogo (admin)
 

@@ -5,8 +5,37 @@ import type { RepositorioPedidos } from "../pedidos/puertos";
 import type { Pedido } from "../pedidos/tipos";
 import type { Reloj } from "../puertos/reloj";
 import type { ColaEmails, EnviadorEmails } from "./puertos";
-import { EMAILS, emailCorresponde, rondaDelEmail } from "./reglas";
-import type { ClaveEmail, DatosEmailPedido, PlantillasEmailPedido, TipoEmailPedido } from "./tipos";
+import {
+  cruzaronElUmbral,
+  EMAILS,
+  emailCorresponde,
+  enStockBajo,
+  rondaDelEmail,
+  type StockProducto,
+} from "./reglas";
+import {
+  esAviso,
+  type ClaveEmail,
+  type DatosAviso,
+  type DatosEmailPedido,
+  type EmailEnCola,
+  type PlantillasAvisos,
+  type PlantillasEmailPedido,
+  type TipoAviso,
+  type TipoEmailPedido,
+} from "./tipos";
+
+/** Lo que hace falta para los avisos a Noah por email. Sin esto, los avisos no se mandan. */
+export interface DependenciasAvisosEmail {
+  /** ConfigTienda.emailAvisos; vacío si no está cargado (no se avisa). */
+  destinatario(): Promise<string>;
+  umbralStockBajo(): Promise<number>;
+  /** Stock actual del formato físico de esos productos. */
+  stock(productoIds: readonly string[]): Promise<StockProducto[]>;
+  plantillas: PlantillasAvisos;
+  /** Link al pedido en el panel. */
+  linkPanel(pedidoId: string): string;
+}
 
 export interface DependenciasEmails {
   cola: ColaEmails;
@@ -16,6 +45,7 @@ export interface DependenciasEmails {
   transferencia: ConfiguracionTransferencia;
   reloj: Reloj;
   tienda: { nombre: string; prefijoPedido: string; linkPedido(token: string): string };
+  avisos?: DependenciasAvisosEmail;
 }
 
 type Resultado = "enviado" | "fallido" | "descartado" | "ocupado";
@@ -53,6 +83,7 @@ async function datosDelEmail(
     tieneDigitales: pedido.items.some((i) => i.formato === "digital"),
     tieneFisicos: pedido.items.some((i) => i.formato === "fisico"),
     numeroSeguimiento: pedido.numeroSeguimiento,
+    empresaEnvio: pedido.empresaEnvio,
     cancelacion:
       pedido.estado === "cancelado" && pedido.causaCancelacion
         ? {
@@ -85,6 +116,7 @@ async function mandarEncolado(
       await deps.cola.descartar(email.id, "el pedido no existe");
       return "descartado";
     }
+    if (esAviso(tipo)) return await mandarAviso(deps, email, tipo, pedido);
     if (ronda !== rondaDelEmail(tipo, pedido)) {
       await deps.cola.descartar(email.id, "es de un comprobante anterior");
       return "descartado";
@@ -109,6 +141,61 @@ async function mandarEncolado(
     await fallo(deps, email, mensaje(error), false);
     return "fallido";
   }
+}
+
+const productosDe = (pedido: Pedido) => [...new Set(pedido.items.map((i) => i.productoId))];
+
+/** Manda un aviso a Noah ya reclamado. */
+async function mandarAviso(
+  deps: DependenciasEmails,
+  email: EmailEnCola,
+  tipo: TipoAviso,
+  pedido: Pedido,
+): Promise<Resultado> {
+  const avisos = deps.avisos;
+  const para = avisos ? (await avisos.destinatario()).trim() : "";
+  if (!avisos || !para) {
+    await deps.cola.descartar(email.id, "no hay email de avisos cargado");
+    return "descartado";
+  }
+  if (email.ronda !== rondaDelEmail(tipo, pedido) || !emailCorresponde(tipo, pedido)) {
+    await deps.cola.descartar(email.id, `no corresponde con el pedido en ${pedido.estado}`);
+    return "descartado";
+  }
+  let stockBajo: DatosAviso["stockBajo"] = [];
+  if (tipo === "aviso_stock_bajo") {
+    const umbral = await avisos.umbralStockBajo();
+    stockBajo = enStockBajo(pedido.items, await avisos.stock(productosDe(pedido)), umbral);
+    if (stockBajo.length === 0) {
+      await deps.cola.descartar(email.id, "ya no hay productos con stock bajo");
+      return "descartado";
+    }
+  }
+  const datos: DatosAviso = {
+    tienda: deps.tienda.nombre,
+    numero: numeroLegible(deps.tienda.prefijoPedido, pedido.numero),
+    linkPanel: avisos.linkPanel(pedido.id),
+    comprador: pedido.comprador.nombre,
+    total: pedido.total,
+    medioPago: pedido.medioPago,
+    items: pedido.items.map((i) => ({
+      nombre: i.nombreProducto,
+      formato: i.formato,
+      cantidad: i.cantidad,
+    })),
+    stockBajo,
+  };
+  const r = await deps.enviador.enviar({
+    para,
+    ...avisos.plantillas[tipo](datos),
+    claveIdempotencia: `aviso-${pedido.id}-${tipo}${email.ronda ? `-${email.ronda}` : ""}`,
+  });
+  if (r.ok) {
+    await deps.cola.marcarEnviado(email.id, deps.reloj.ahora());
+    return "enviado";
+  }
+  await fallo(deps, email, r.error, r.definitivo);
+  return "fallido";
 }
 
 async function fallo(
@@ -153,4 +240,30 @@ export async function reintentarEmails(
     if (r === "descartado") cuenta.descartados += 1;
   }
   return cuenta;
+}
+
+/**
+ * Aviso a Noah por email (canal de avisos). Si no hay email de avisos cargado no hace nada. El
+ * de stock bajo sale solo si este pedido hizo cruzar el umbral. Como avisarPedido: encola, lo
+ * intenta mandar y nunca tira errores; un aviso no sale dos veces.
+ */
+export async function avisarNoahPorEmail(
+  deps: DependenciasEmails,
+  pedido: Pedido,
+  tipo: TipoAviso,
+): Promise<void> {
+  try {
+    const avisos = deps.avisos;
+    if (!avisos || !(await avisos.destinatario()).trim()) return;
+    if (tipo === "aviso_stock_bajo") {
+      const umbral = await avisos.umbralStockBajo();
+      const stock = await avisos.stock(productosDe(pedido));
+      if (cruzaronElUmbral(pedido.items, stock, umbral).length === 0) return;
+    }
+    const clave = { pedidoId: pedido.id, tipo, ronda: rondaDelEmail(tipo, pedido) };
+    await deps.cola.encolar(clave, deps.reloj.ahora());
+    await mandarEncolado(deps, clave, pedido);
+  } catch {
+    // Se reintenta desde el cron (si llegó a encolarse).
+  }
 }

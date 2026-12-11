@@ -34,6 +34,7 @@ export const MENSAJES = {
   no_autorizado: "Esta acción es solo para la cuenta de administración. Ingresá con esa cuenta.",
   falta_motivo: "Escribí el motivo: le llega al comprador por email.",
   sin_comprobante: "Este pedido no tiene comprobante.",
+  falta_seguimiento: "Escribí el número de seguimiento: le llega al comprador por email.",
   // Cuenta
   credenciales_invalidas: "El email o la contraseña no son correctos.",
   demasiados_intentos: "Hubo demasiados intentos. Esperá unos minutos y probá de nuevo.",
@@ -42,6 +43,11 @@ export const MENSAJES = {
   nombre_invalido: "Escribí tu nombre.",
   email_invalido: "Revisá el email.",
   contrasenia_invalida: "La contraseña tiene que tener entre 8 y 72 caracteres.",
+  // Recuperar contraseña y verificar email
+  token_invalido: "Este link ya no sirve: venció o ya se usó. Pedí uno nuevo.",
+  ya_verificado: "Tu email ya está confirmado.",
+  sin_sesion: "Ingresá a tu cuenta para pedir el link.",
+  no_se_pudo_enviar: "No pudimos mandar el email. Probá de nuevo en un rato.",
 } as const;
 
 export type ClaveMensaje = keyof typeof MENSAJES;
@@ -89,4 +95,55 @@ export const MENSAJES_CATALOGO = {
   nombre_invalido: "Escribí el nombre del archivo.",
   sin_formato_digital: "Este producto no tiene formato digital. Activalo antes de cargar archivos.",
   categoria_con_productos: "La categoría tiene productos. Pasalos a otra antes de borrarla.",
+} as const;
+
+/** Textos de la configuración de la tienda. */
+export const MENSAJES_CONFIGURACION = {
+  no_autorizado: MENSAJES.no_autorizado,
+  datos_bancarios_incompletos:
+    "Completá alias, CBU y titular: sin los tres no se puede pagar por transferencia. Para no ofrecer transferencia, dejalos los tres vacíos.",
+  alias_invalido: "El alias tiene que tener de 6 a 20 letras, números, puntos o guiones.",
+  cbu_invalido: "Revisá el CBU o CVU: tiene que tener 22 números y alguno no coincide.",
+  titular_invalido: "El nombre del titular es demasiado largo.",
+  banco_invalido: "El nombre del banco es demasiado largo.",
+  umbral_invalido: "El aviso de stock bajo tiene que ser un número entero, de 0 a 999.",
+  dia_corte_invalido: "El día de corte tiene que ser un número del 1 al 28.",
+  email_invalido: "Revisá el email para avisos.",
+  telefono_invalido:
+    "Revisá el número de WhatsApp: con característica, sin el 15 (por ejemplo, 381 555-0100).",
+  falta_telefono_avisos: "Escribí tu número para activar los avisos por WhatsApp.",
+} as const;
+
+/** Textos de las zonas de envío. El de `codigo_en_otra_zona` lo arma la acción con el código. */
+export const MENSAJES_ZONAS = {
+  no_autorizado: MENSAJES.no_autorizado,
+  no_existe: "No encontramos esa zona. Recargá la página.",
+  falta_nombre: "Escribí el nombre de la zona.",
+  nombre_largo: "El nombre es demasiado largo: hasta 60 caracteres.",
+  precio_invalido: "El precio tiene que ser un número, de $0 para arriba.",
+  plazo_largo: "El plazo es demasiado largo: hasta 60 caracteres.",
+  provincia_invalida: "Alguna provincia no es una de las 24. Elegilas de la lista.",
+  codigo_invalido:
+    "Revisá los códigos postales: van de 4 números (4000) o como rango (4000-4199), el primero menor.",
+  sin_cobertura: "Elegí al menos una provincia o un código postal.",
+  tiene_pedidos: "Esta zona ya se usó en pedidos, así que no se puede borrar. Podés pausarla.",
+  lista_invalida: "La lista cambió mientras ordenabas. Recargá la página y probá de nuevo.",
+} as const;
+
+/** Textos de las ediciones del mail club. */
+export const MENSAJES_MAIL_CLUB = {
+  no_autorizado: MENSAJES.no_autorizado,
+  no_existe: "No encontramos esa edición. Recargá la página.",
+  mes_invalido: "Elegí el mes de la edición.",
+  mes_repetido: "Ya hay una edición para ese mes. Editá esa en vez de crear otra.",
+  mes_cerrado: "Ese mes ya cerró: elegí el mes que se está vendiendo o uno que viene.",
+  edicion_cerrada: "Esta edición ya cerró: no se puede publicar ni cambiar.",
+  tematica_larga: "La temática es demasiado larga: hasta 120 caracteres.",
+  texto_banner_largo: "El texto del banner es demasiado largo: hasta 200 caracteres.",
+  precio_invalido: "El precio tiene que ser mayor que cero.",
+  sin_formatos: "Poné al menos un precio: en papel o digital.",
+  tiene_pedidos:
+    "Esta edición ya tiene pedidos: no se le puede cambiar el mes ni sacar un formato.",
+  banner_invalido:
+    "La imagen del banner tiene que ser JPG, PNG o WebP de hasta 5 MB. Probá subirla de nuevo.",
 } as const;

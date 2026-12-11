@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Boton } from "@/componentes/Boton";
+import { pedirVerificacionEmail } from "@/app/acciones/cuenta";
 import { BotonSalir } from "../_cuenta/BotonSalir";
+import { AvisoConfirmarEmail } from "../_cuenta/Recuperar";
 import { leerSesion } from "../datos";
 import { hrefIngresar } from "../navegacion";
 
@@ -39,6 +41,9 @@ async function Contenido() {
         <div className="flex flex-col gap-3">
           <BotonSalir />
         </div>
+        {!usuario.emailVerificado ? (
+          <AvisoConfirmarEmail usuario={usuario} pedir={pedirVerificacionEmail} />
+        ) : null}
         <section
           aria-labelledby="titulo-pedidos"
           className="rounded-grande bg-banda p-6 contorno md:col-span-2"

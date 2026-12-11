@@ -15,6 +15,10 @@
  */
 import type { Formato } from "@/core/catalogo/tipos";
 import type { Centavos } from "@/core/compartido/dinero";
+import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
+import type { Configuracion } from "@/core/configuracion/tipos";
+import type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
+import type { CampoEdicion, EdicionPanel } from "@/core/catalogo/panel-mail-club";
 import type { ResumenPanel } from "@/core/pedidos/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
 import type { DetallePedidoPanel, FilaPedidoPanel } from "@/core/pedidos/vista-panel";
@@ -241,8 +245,12 @@ export interface VistaPedido {
   total: Centavos;
   comprador: { nombre: string; email: string };
   direccion: { calle: string; ciudad: string; provincia: string; codigoPostal: string } | null;
-  /** Número de seguimiento de Andreani, cuando se despacha. */
+  /** Número de seguimiento del envío, cuando se despacha. */
   numeroSeguimiento: string | null;
+  /** Empresa del envío (null en pedidos despachados antes de guardarla: Andreani). */
+  empresaEnvio: string | null;
+  /** Link para seguir el envío, o null si la empresa no tiene uno conocido (por ahora, siempre). */
+  urlSeguimiento: string | null;
   /** Mostrar el botón "Pagar con Mercado Pago" (pendiente, de Mercado Pago y sin vencer). */
   puedePagarConMercadoPago: boolean;
   /** Mostrar los datos de transferencia y la subida (pendiente, transferencia y sin vencer). */
@@ -270,6 +278,8 @@ export interface DatosTransferencia {
   alias: string;
   cbu: string;
   titular: string;
+  /** Banco o billetera de la cuenta; null si la tienda no lo cargó (no mostrar la fila). */
+  banco: string | null;
   comprobanteSubido: boolean;
   /** Límites del archivo del comprobante. */
   comprobante: LimitesComprobante;
@@ -317,6 +327,19 @@ export type ResultadoConfirmarComprobante =
 // a esa misma cuenta.
 //
 // Las pantallas de ingreso y registro van en /ingresar (Auth.js manda ahí).
+//
+// Recuperar la contraseña y confirmar el email (links por email de un solo uso):
+//   pedirRecuperacionContrasenia({ email }): Promise<ResultadoPedirLink>
+//     (responde ok exista o no la cuenta: mostrar "Si hay una cuenta con ese email, te mandamos
+//     un link". El link dura 1 hora y lleva a /recuperar/<token>)
+//   restablecerContrasenia({ token, contrasenia }): Promise<ResultadoRestablecer>
+//     (la página /recuperar/[token] pide la contraseña nueva; si sale bien, ya queda con la
+//     sesión iniciada y el email confirmado. Un link pedido después anula el anterior)
+//   pedirVerificacionEmail(): Promise<ResultadoPedirLink>
+//     (para la cuenta de la sesión; el link dura 24 horas y lleva a /verificar-email/<token>)
+//   confirmarEmail(token): Promise<ResultadoConfirmarEmail>
+//     (la página /verificar-email/[token] lo llama al abrir; no inicia sesión)
+// Los pedidos de link tienen límite: 3 por hora por email y 10 por IP.
 
 export type Rol = "cliente" | "admin" | "desarrollador";
 
@@ -328,6 +351,11 @@ export interface UsuarioActual {
   imagen: string | null;
   /** Puede entrar al panel. */
   esAdmin: boolean;
+  /**
+   * Confirmó su email (con el link o entrando con Google). Se lee de la base en cada llamada:
+   * si es false, /cuenta ofrece "Mandarme el link" (pedirVerificacionEmail).
+   */
+  emailVerificado: boolean;
 }
 
 export type CampoCuenta = "nombre" | "email" | "contrasenia";
@@ -337,6 +365,25 @@ export type ResultadoCuenta =
   | (Fallo<"datos_invalidos"> & { campo: CampoCuenta })
   /** No dice si el email existe: mismo error para email inexistente o contraseña mala. */
   | Fallo<"credenciales_invalidas" | "demasiados_intentos" | "no_se_pudo_registrar">;
+
+export type ResultadoPedirLink =
+  | { ok: true }
+  | Fallo<
+      | "email_invalido"
+      | "demasiados_intentos"
+      /** Pedir verificación sin sesión. */
+      | "sin_sesion"
+      | "ya_verificado"
+      /** El email de verificación no salió (el de recuperación no lo dice nunca). */
+      | "no_se_pudo_enviar"
+    >;
+
+export type ResultadoRestablecer =
+  | { ok: true; usuario: UsuarioActual }
+  /** token_invalido: venció, ya se usó o no existe. */
+  | Fallo<"token_invalido" | "contrasenia_invalida">;
+
+export type ResultadoConfirmarEmail = { ok: true } | Fallo<"token_invalido">;
 
 /** Reglas de la contraseña, para validar en el formulario antes de mandar. */
 export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
@@ -363,6 +410,12 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //     historial. Si no paga a tiempo, la reserva vence y se cancela sola)
 //   cancelarPedido(id: string, motivo: string): Promise<ResultadoAccionPanel>
 //     (solo antes del pago: devuelve el stock y avisa al comprador con el motivo)
+//   despacharPedido(id: string, numeroSeguimiento: string, empresa?: string): Promise<ResultadoAccionPanel>
+//     (pedido pagado con productos físicos → despachado, "En camino" para el comprador. Número
+//     obligatorio, hasta 60 caracteres. `empresa` vacía guarda "Andreani"; hasta 40. El comprador
+//     recibe el email de pedido despachado con el número; el número y la empresa se ven en
+//     /pedido/<token>. Botón según `acciones.despachar`. Se marca entregado solo a los 15 días
+//     del despacho, o antes con marcarEntregado. Las descargas de un pedido mixto siguen igual)
 //   marcarEntregado(id: string): Promise<ResultadoAccionPanel>
 //     (pedido despachado → entregado; además del automático a los 15 días)
 //   marcarPagoRevisado(id: string, nota?: string): Promise<ResultadoAccionPanel>
@@ -373,8 +426,7 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 // nada. Igual, las páginas del panel tienen que llamar a `requerirAdmin()` (de @/infra/sesion)
 // para no mostrarse a nadie más. Cada acción queda en el historial con el email del admin.
 // Las acciones devuelven el detalle actualizado, para refrescar la pantalla sin otra llamada.
-// `acciones` del detalle dice qué botones mostrar. Despachar va en otra tarea (todavía no hay
-// acción para eso).
+// `acciones` del detalle dice qué botones mostrar.
 
 export type {
   AccionesPedidoPanel,
@@ -430,7 +482,9 @@ export type ErrorAccionPanel =
   | "no_corresponde"
   /** Otro proceso lo cambió mientras tanto: recargar. */
   | "conflicto"
-  | "falta_motivo";
+  | "falta_motivo"
+  /** Despachar sin número de seguimiento. */
+  | "falta_seguimiento";
 
 export type ResultadoAccionPanel =
   { ok: true; pedido: DetallePedidoPanel } | Fallo<ErrorAccionPanel>;
@@ -579,3 +633,199 @@ export type ResultadoCategoriasPanel = { ok: true; categorias: CategoriaPanel[] 
 
 export type ResultadoCategoriaPanel =
   { ok: true; categoria: CategoriaPanel } | Fallo<ErrorCatalogoPanel>;
+
+// ─────────────────────────────── Panel: configuración (app/acciones/panel/configuracion.ts) ───────────────────────────────
+//
+//   verConfiguracionPanel(): Promise<ResultadoVerConfiguracion>
+//     (la configuración y quiénes son admin, con `sosVos` en la cuenta de la sesión. Los roles
+//     solo se muestran: se asignan con `npm run admin:asignar`)
+//   guardarConfiguracionPanel(cambios: CambiosConfiguracionEntrada): Promise<ResultadoGuardarConfiguracion>
+//     (cambia solo los campos que se mandan; si el resultado no es válido no guarda nada.
+//     Datos para transferencias: alias, CBU y titular van los tres o ninguno; sin ellos la
+//     tienda no ofrece transferencia. El CBU (o CVU) se valida con sus dígitos verificadores;
+//     se aceptan espacios o guiones, que se sacan. Banco es opcional. Un aviso encendido
+//     necesita su dato: email o teléfono. Devuelve la configuración guardada)
+//
+// Solo para admin: sin sesión de admin devuelven Fallo<"no_autorizado">. Cada cambio queda
+// registrado con el email del admin; el CBU, solo con los últimos 4 dígitos. Los interruptores
+// de avisos se guardan para la tarea de avisos a Noah, que todavía no manda nada.
+
+export type { Configuracion } from "@/core/configuracion/tipos";
+export type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
+export { CONFIGURACION } from "@/core/configuracion/reglas";
+
+export type CambiosConfiguracionEntrada = Partial<Configuracion>;
+
+export type ErrorConfiguracionPanel =
+  | "no_autorizado"
+  /** Alias, CBU y titular: los tres o ninguno. */
+  | "datos_bancarios_incompletos"
+  | "alias_invalido"
+  | "cbu_invalido"
+  | "titular_invalido"
+  | "banco_invalido"
+  | "umbral_invalido"
+  | "dia_corte_invalido"
+  | "email_invalido"
+  | "telefono_invalido"
+  /** Aviso por WhatsApp encendido sin teléfono. */
+  | "falta_telefono_avisos";
+
+export type ResultadoVerConfiguracion = ({ ok: true } & VistaConfiguracion) | NoAutorizado;
+
+/** El campo del formulario que hay que marcar con el mensaje. */
+export type CampoConfiguracion = keyof Configuracion;
+
+export type FalloConfiguracion = Fallo<ErrorConfiguracionPanel> & { campo?: CampoConfiguracion };
+
+export type ResultadoGuardarConfiguracion =
+  { ok: true; configuracion: Configuracion } | FalloConfiguracion;
+
+// ─────────────────────────────── Panel: zonas de envío (app/acciones/panel/zonas.ts) ───────────────────────────────
+//
+//   listarZonas(): Promise<ResultadoListaZonas>
+//     (todas, activas y pausadas, en orden; y `provinciasSinZona`: las provincias que no tienen
+//     ninguna zona activa, para el aviso de la maqueta)
+//   crearZona(datos: DatosZonaEntrada): Promise<ResultadoZonaPanel>   (queda última)
+//   editarZona(id, cambios: Partial<DatosZonaEntrada>): Promise<ResultadoZonaPanel>
+//     (cambia solo lo que se manda)
+//   activarZona(id) / pausarZona(id): Promise<ResultadoZonaPanel>
+//     (pausada no cotiza: sus provincias no pueden comprar con envío)
+//   borrarZona(id): Promise<ResultadoAccionZona>
+//     (solo si ningún pedido la usó; si no, "tiene_pedidos" y se ofrece pausar)
+//   ordenarZonas(ids: string[]): Promise<ResultadoAccionZona>   (todas, en el orden nuevo)
+//
+// Reglas:
+// - Provincias: las 24 de PROVINCIAS (se aceptan sin tildes o con nombres comunes como "CABA";
+//   vuelven con el nombre oficial). Una provincia puede estar en dos zonas: gana la de más arriba.
+// - Códigos postales: sueltos ("4000", o el CPA "T4000ABC") o rangos ("4000-4199"). Vuelven
+//   normalizados. El código gana sobre la provincia. Un mismo código (o rangos que se
+//   pisan) no puede estar en dos zonas activas: "codigo_en_otra_zona" trae `conflicto`.
+// - Al menos una provincia o un código. Precio en centavos, de 0 para arriba (0 = gratis).
+// Solo para admin. Cada cambio queda registrado con el email del admin.
+
+export type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
+
+export interface DatosZonaEntrada {
+  nombre: string;
+  provincias: string[];
+  codigosPostales: string[];
+  precio: Centavos;
+  plazoEstimado: string;
+  /** Por defecto true al crear. */
+  activa?: boolean;
+}
+
+export type ErrorZonaPanel =
+  | "no_autorizado"
+  | "no_existe"
+  | "falta_nombre"
+  | "nombre_largo"
+  | "precio_invalido"
+  | "plazo_largo"
+  | "provincia_invalida"
+  | "codigo_invalido"
+  /** Ni provincias ni códigos postales. */
+  | "sin_cobertura"
+  /** Un código o rango ya está en otra zona activa: ver `conflicto`. */
+  | "codigo_en_otra_zona"
+  /** Borrar una zona que usó algún pedido: pausarla. */
+  | "tiene_pedidos"
+  | "lista_invalida";
+
+export type FalloZona = Fallo<ErrorZonaPanel> & {
+  /** Solo en "codigo_en_otra_zona": el código o rango de esta zona y la zona con la que choca. */
+  conflicto?: { codigo: string; zona: string };
+};
+
+export type ResultadoListaZonas =
+  { ok: true; zonas: ZonaPanel[]; provinciasSinZona: string[] } | NoAutorizado;
+
+export type ResultadoZonaPanel = { ok: true; zona: ZonaPanel } | FalloZona;
+
+export type ResultadoAccionZona = { ok: true } | FalloZona;
+
+// ─────────────────────────────── Panel: mail club (app/acciones/panel/mail-club.ts) ───────────────────────────────
+//
+//   listarEdiciones(): Promise<ResultadoListaEdiciones>   (de la más nueva a la más vieja)
+//   verEdicion(id): Promise<ResultadoEdicionPanel>
+//   crearEdicion(datos: DatosEdicionEntrada): Promise<ResultadoEdicionPanel>
+//     (oculta salvo `publicada: true`; nombre "Mail club de enero 2027" y slug
+//     "mail-club-2027-01" salen del mes. Una por mes, y no de un mes que ya cerró)
+//   editarEdicion(id, cambios: Partial<DatosEdicionEntrada>): Promise<ResultadoEdicionPanel>
+//     (solo lo que se manda, `publicada` incluido. El mes se cambia solo sin pedidos; con
+//     pedidos tampoco se saca un formato. Una edición cerrada no se edita)
+//   publicarEdicion(id) / despublicarEdicion(id): Promise<ResultadoEdicionPanel>
+//
+// Banner, en tres pasos como las fotos de productos (JPG, PNG o WebP de hasta 5 MB):
+//   1. prepararBannerMailClub(): Promise<ResultadoBannerMailClub>   → { ruta, urlSubida, url }
+//   2. En el navegador: fetch(urlSubida, { method: "PUT", body: archivo,
+//      headers: { "content-type": archivo.type } }). `url` sirve para la vista previa.
+//   3. `rutaBanner: ruta` en crearEdicion o editarEdicion: se valida al guardar (por el
+//      contenido) y reemplaza al anterior, que se borra. Sin `rutaBanner`, queda como estaba.
+//
+// Reglas (corte: ConfigTienda.diaCorteMailClub, 20 por defecto):
+// - La carta de un mes se vende desde el día después del corte del mes anterior hasta el corte
+//   (`periodo`, fechas AAAA-MM-DD). Ej.: enero 2027, del 21/12 al 20/01.
+// - Pueden estar publicadas varias a la vez: se vende solo la que le toca por fecha.
+// - `estado`, ya calculado: "a_la_venta" (se puede comprar hoy), "publicada" (lista, abre el
+//   `periodo.desde`), "oculta" (sin publicar) o "cerrada" (ya pasó su corte).
+// - `vendidas`: unidades en pedidos pagos.
+// - Precios en centavos; null = no se vende en ese formato (al menos uno). El papel no tiene
+//   límite de stock. Para vender el digital hace falta cargar su archivo: todavía no hay acción
+//   para eso en el mail club (ver `archivosDigitales`).
+// - Los errores traen `campo` para marcar el dato del formulario.
+// Solo para admin. Cada cambio queda registrado con el email del admin.
+
+export type { CampoEdicion, EdicionPanel, EstadoEdicion } from "@/core/catalogo/panel-mail-club";
+
+export interface DatosEdicionEntrada {
+  /** AAAA-MM. */
+  mes: string;
+  /** Vacía si es sorpresa. */
+  tematica: string;
+  textoBanner: string;
+  precioPapel: Centavos | null;
+  precioDigital: Centavos | null;
+  /** Al crear, por defecto false. */
+  publicada?: boolean;
+  /** Ruta de un banner recién subido (prepararBannerMailClub). */
+  rutaBanner?: string;
+}
+
+export type ErrorEdicionPanel =
+  | "no_autorizado"
+  | "no_existe"
+  | "mes_invalido"
+  /** Ya hay una edición para ese mes. */
+  | "mes_repetido"
+  /** Crear o mover una edición a un mes que ya cerró. */
+  | "mes_cerrado"
+  /** Publicar o editar una edición cerrada. */
+  | "edicion_cerrada"
+  | "tematica_larga"
+  | "texto_banner_largo"
+  | "precio_invalido"
+  /** Sin precio en papel ni digital. */
+  | "sin_formatos"
+  /** Cambiar el mes o sacar un formato de una edición con pedidos. */
+  | "tiene_pedidos"
+  /** El banner no es JPG, PNG o WebP de hasta 5 MB, o no llegó. */
+  | "banner_invalido";
+
+export type FalloEdicionPanel = Fallo<ErrorEdicionPanel> & { campo?: CampoEdicion };
+
+export type ResultadoListaEdiciones = { ok: true; ediciones: EdicionPanel[] } | NoAutorizado;
+
+export type ResultadoEdicionPanel = { ok: true; edicion: EdicionPanel } | FalloEdicionPanel;
+
+export type ResultadoBannerMailClub =
+  | {
+      ok: true;
+      ruta: string;
+      urlSubida: string;
+      /** URL pública, para la vista previa una vez subido. */
+      url: string;
+      limites: { tiposPermitidos: readonly string[]; tamanioMaximoBytes: number };
+    }
+  | FalloEdicionPanel;
