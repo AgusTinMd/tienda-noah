@@ -350,6 +350,11 @@ export interface UsuarioActual {
   imagen: string | null;
   /** Puede entrar al panel. */
   esAdmin: boolean;
+  /**
+   * Confirmó su email (con el link o entrando con Google). Se lee de la base en cada llamada:
+   * si es false, /cuenta ofrece "Mandarme el link" (pedirVerificacionEmail).
+   */
+  emailVerificado: boolean;
 }
 
 export type CampoCuenta = "nombre" | "email" | "contrasenia";

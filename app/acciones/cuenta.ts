@@ -31,13 +31,21 @@ import type {
 
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
-const paraMostrar = (u: UsuarioSesion): UsuarioActual => ({
-  nombre: u.nombre,
-  email: u.email,
-  rol: u.rol,
-  imagen: u.imagen,
-  esAdmin: esAdmin(u.rol),
-});
+/**
+ * Lo que ven las pantallas. `emailVerificado` se lee de la base en cada llamada (no de la cookie),
+ * así cambia apenas se confirma el email.
+ */
+async function paraMostrar(u: UsuarioSesion): Promise<UsuarioActual> {
+  const enBase = await dependenciasCuentas().usuarios.porId(u.id);
+  return {
+    nombre: u.nombre,
+    email: u.email,
+    rol: u.rol,
+    imagen: u.imagen,
+    esAdmin: esAdmin(u.rol),
+    emailVerificado: !!enBase?.emailVerificado,
+  };
+}
 
 const MENSAJE_CAMPO: Record<CampoCuenta, string> = {
   nombre: MENSAJES.nombre_invalido,
@@ -47,7 +55,10 @@ const MENSAJE_CAMPO: Record<CampoCuenta, string> = {
 
 export async function sesionActual(): Promise<UsuarioActual | null> {
   const u = await sesion();
-  return u ? paraMostrar(u) : null;
+  if (!u) return null;
+  // Una cookie de una cuenta que ya no existe no cuenta como sesión.
+  if (!(await dependenciasCuentas().usuarios.porId(u.id))) return null;
+  return paraMostrar(u);
 }
 
 export async function registrarse(datos: {
@@ -67,7 +78,7 @@ export async function registrarse(datos: {
   );
   if (r.ok) {
     await iniciarSesion(r.usuario);
-    return { ok: true, usuario: paraMostrar(r.usuario) };
+    return { ok: true, usuario: await paraMostrar(r.usuario) };
   }
   if (r.error === "datos_invalidos") {
     return { ok: false, error: r.error, campo: r.campo, mensaje: MENSAJE_CAMPO[r.campo] };
@@ -87,7 +98,7 @@ export async function ingresar(datos: {
   );
   if (!r.ok) return fallo(r.error);
   await iniciarSesion(r.usuario);
-  return { ok: true, usuario: paraMostrar(r.usuario) };
+  return { ok: true, usuario: await paraMostrar(r.usuario) };
 }
 
 export async function salir(): Promise<void> {
@@ -125,7 +136,7 @@ export async function restablecerContrasenia(datos: {
   );
   if (!r.ok) return fallo(r.error);
   await iniciarSesion(r.usuario);
-  return { ok: true, usuario: paraMostrar(r.usuario) };
+  return { ok: true, usuario: await paraMostrar(r.usuario) };
 }
 
 /** Manda el link para confirmar el email de la cuenta de la sesión. */

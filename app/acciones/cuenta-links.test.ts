@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sesion = vi.hoisted(() => ({
-  dependenciasCuentas: vi.fn(),
+  dependenciasCuentas: vi.fn(() => ({
+    usuarios: { porId: async () => ({ emailVerificado: new Date() }) },
+  })),
   dependenciasTokensCuenta: vi.fn(() => ({ deps: true })),
   iniciarSesion: vi.fn(),
   cerrarSesion: vi.fn(),
@@ -53,7 +55,7 @@ describe("recuperar contraseña y verificar email", () => {
       await restablecerContrasenia({ token: "t", contrasenia: "nueva-clave-1" }),
     ).toMatchObject({
       ok: true,
-      usuario: { email: "ana@example.com", esAdmin: false },
+      usuario: { email: "ana@example.com", esAdmin: false, emailVerificado: true },
     });
     expect(sesion.iniciarSesion).toHaveBeenCalledWith(ANA);
     tokens.restablecerContrasenia.mockResolvedValue({ ok: false, error: "token_invalido" });
