@@ -48,6 +48,11 @@ export const MENSAJES = {
   ya_verificado: "Tu email ya está confirmado.",
   sin_sesion: "Ingresá a tu cuenta para pedir el link.",
   no_se_pudo_enviar: "No pudimos mandar el email. Probá de nuevo en un rato.",
+  // Mi cuenta
+  sin_sesion_cuenta: "Ingresá a tu cuenta para ver esto.",
+  contrasenia_incorrecta: "La contraseña actual no es correcta.",
+  sin_contrasenia:
+    "Tu cuenta entra con Google y no tiene contraseña. Si querés una, usá “Olvidé mi contraseña”.",
 } as const;
 
 export type ClaveMensaje = keyof typeof MENSAJES;

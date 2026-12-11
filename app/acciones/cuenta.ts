@@ -15,6 +15,7 @@ import {
   ipDelCliente,
   sesionActual as sesion,
 } from "@/infra/sesion";
+import { vincularPedidosSinFallar } from "@/infra/cuentas/vincular-pedidos";
 import { fallo, MENSAJES } from "./mensajes";
 import type {
   CampoCuenta,
@@ -98,6 +99,7 @@ export async function ingresar(datos: {
   );
   if (!r.ok) return fallo(r.error);
   await iniciarSesion(r.usuario);
+  await vincularPedidosSinFallar(r.usuario.id);
   return { ok: true, usuario: await paraMostrar(r.usuario) };
 }
 
@@ -136,6 +138,7 @@ export async function restablecerContrasenia(datos: {
   );
   if (!r.ok) return fallo(r.error);
   await iniciarSesion(r.usuario);
+  await vincularPedidosSinFallar(r.usuario.id);
   return { ok: true, usuario: await paraMostrar(r.usuario) };
 }
 
@@ -150,5 +153,7 @@ export async function pedirVerificacionEmail(): Promise<ResultadoPedirLink> {
 /** Con el token del link: marca el email como confirmado. No inicia sesión. */
 export async function confirmarEmail(token: string): Promise<ResultadoConfirmarEmail> {
   const r = await links.verificarEmail(dependenciasTokensCuenta(), texto(token, 200));
-  return r.ok ? { ok: true } : fallo(r.error);
+  if (!r.ok) return fallo(r.error);
+  await vincularPedidosSinFallar(r.usuario.id);
+  return { ok: true };
 }
