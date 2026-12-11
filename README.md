@@ -17,9 +17,13 @@ módulos activos) vive en `cliente/`, y la lógica de negocio no depende del fra
 - **Pagos:** Mercado Pago Checkout Pro (API de Orders, con webhook firmado) y transferencia
   bancaria con subida del comprobante.
 - **Productos digitales:** archivos privados y links de descarga firmados que vencen.
-- **Cuentas:** email y contraseña o Google, recuperación de contraseña, confirmación de email e
-  historial de pedidos y descargas.
+- **Cuentas:** email y contraseña o Google, recuperación de contraseña, confirmación de email y
+  cierre de las sesiones abiertas al restablecer la contraseña.
+- **Mi cuenta:** pedidos (incluidos los hechos como invitado con el mismo email), descargas,
+  reseñas pendientes de cada pedido y cambio de nombre y contraseña.
 - **Reseñas:** solo de compradores, con moderación desde el panel.
+- **Newsletter:** alta con doble confirmación, registro del consentimiento y baja con un clic
+  (`List-Unsubscribe`).
 - **Emails transaccionales:** al comprador y a la administración, con cola, reintentos e
   idempotencia.
 - **Panel de administración:** pedidos, catálogo, mail club, zonas de envío y configuración, con
@@ -138,6 +142,6 @@ build no necesita la base. Los tests de integración necesitan una base y se cor
 
 - [Diseño](docs/superpowers/specs/2026-12-04-tienda-noah-design.md): requisitos y decisiones.
 - [Referencia técnica](docs/referencia-tecnica.md): cada módulo (catálogo, checkout, pagos,
-  cuentas, emails, panel, crons, Storage).
+  cuentas, Mi cuenta, newsletter, reseñas, emails, panel, crons, Storage).
 - [Guía de operación](docs/operacion.md): variables de entorno y configuración de Mercado Pago,
   Google OAuth, Vercel, Supabase Cron y el rol de administración.

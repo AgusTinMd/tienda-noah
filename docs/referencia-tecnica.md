@@ -108,8 +108,38 @@ Auth.js (`next-auth` 4, la versión estable) con sesión en una cookie JWT cifra
   - En la tabla `tokens_verificacion` se guarda solo el SHA-256 del token. Un link nuevo anula el anterior del mismo tipo.
   - Pedir recuperación responde igual exista o no la cuenta. Hay límite de 3 pedidos por hora por email y 10 por IP.
   - Cambiar la contraseña con el link también confirma el email.
-  - Las sesiones abiertas en otros dispositivos siguen hasta que vencen: con sesión JWT no hay cómo cerrarlas desde el servidor.
+  - Restablecer la contraseña cierra las sesiones abiertas en otros dispositivos (ver Cierre de sesiones).
   - Las plantillas están en `emails/plantillas-cuenta.ts`.
+
+### Cierre de sesiones
+
+La sesión es una cookie JWT, así que el servidor no puede borrarla. Para poder invalidarla, cada
+cuenta tiene una versión de sesión (`usuarios.versionSesion`) que viaja en la cookie (claim `sv`).
+
+- `sesionActual()` compara la versión de la cookie con la de la base en cada llamada: si no
+  coincide, la sesión ya no vale.
+- Restablecer la contraseña con el link sube la versión, y con eso cierra todas las sesiones
+  abiertas. La sesión nueva sale con la versión actual.
+- La regla está en `core/cuentas/reglas.ts` (`sesionVigente`).
+
+## Mi cuenta
+
+Acciones en `app/acciones/mi-cuenta.ts` (lógica en `core/cuentas/mi-cuenta.ts`). Todas piden
+sesión.
+
+- **Mis pedidos:** `misPedidos()` lista los pedidos de la cuenta, del más nuevo al más viejo, con
+  número, estado, total, unidades y productos. `verMiPedido(token)` muestra el detalle de un pedido
+  propio.
+- **Pedidos de invitado:** los pedidos hechos sin cuenta con el mismo email se vinculan a la
+  cuenta, solo si el email está confirmado (cualquiera puede registrar un email ajeno). Se vinculan al ingresar (con contraseña o Google), al confirmar el email, al restablecer la contraseña y antes de listar.
+- **Descargas:** `misDescargas()` junta los archivos de los pedidos pagos con productos digitales,
+  con links firmados que vencen a las 24 horas.
+- **Reseñas:** cada pedido trae `productosParaResenar`: los productos que ya se pueden reseñar,
+  cada uno una vez, con la reseña propia (estado y puntaje) si ya se dejó.
+- **Datos:** `cambiarNombreCuenta` y `cambiarContraseniaCuenta`. Cambiar la contraseña pide la
+  actual (las cuentas que entran solo con Google no tienen) y tiene límite de 5 intentos cada 15
+  minutos.
+- **Checkout:** un pedido hecho con sesión queda asociado a la cuenta.
 
 ## Productos digitales (archivos y descargas)
 
@@ -236,6 +266,29 @@ Acciones en `app/acciones/panel/catalogo.ts`; el contrato está en `app/acciones
 - **Auditoría:** la tabla `cambios_catalogo` guarda quién cambió qué y cuándo, con el email del admin.
 - **Lógica:** `core/catalogo/panel.ts` (casos de uso), `panel-reglas.ts` (validaciones, slug, fotos) y `panel-vista.ts` (lo que muestra el panel).
 
+## Newsletter
+
+Acciones en `app/acciones/newsletter.ts` (lógica en `core/newsletter/suscripciones.ts`). Nada pide
+sesión.
+
+- **Alta con doble confirmación:** `suscribirNewsletter({ email, nombre?, origen })` responde
+  igual exista o no el email y manda un link de confirmación después de responder. Sirve también
+  como `action` de un `<form>`.
+  - El link lleva 32 bytes al azar; en la base se guarda solo su SHA-256. Es de un solo uso y vence
+    a las 48 horas. Pedir el alta de nuevo lo renueva.
+  - Límite de 3 pedidos por hora por email y 10 por IP.
+  - Un email ya confirmado no cambia ni recibe otro mensaje.
+- **Consentimiento:** se guardan la fecha y el origen del alta (portada, checkout, cuenta o mail
+  club).
+- **Confirmación:** `revisarLinkNewsletter(token)` dice si el link sirve sin gastarlo (la página lo
+  llama al abrirse, así un escáner de correo no lo consume) y `confirmarNewsletter(token)` confirma
+  desde un botón, de forma atómica.
+- **Baja con un clic:** cada email lleva un link de baja que no pide sesión y las cabeceras
+  `List-Unsubscribe` y `List-Unsubscribe-Post` (RFC 8058). Gmail y Yahoo dan de baja con un
+  `POST /api/newsletter/baja?token=…`; la página de baja usa `verBajaNewsletter` y
+  `darDeBajaNewsletter`.
+- **Plantilla:** `emails/plantillas-newsletter.ts`.
+
 ## Reseñas
 
 Lógica en `core/resenas/resenas.ts`; acciones en `app/acciones/resenas.ts` y
@@ -245,6 +298,8 @@ Lógica en `core/resenas/resenas.ts`; acciones en `app/acciones/resenas.ts` y
   con el email confirmado) entregado, o pago si el producto se compró en digital.
 - **Contenido:** puntaje de 1 a 5 y texto de 10 a 1000 caracteres. Se muestra solo el primer
   nombre de la cuenta. Una reseña por producto y por persona.
+- **Mi cuenta:** cada pedido muestra qué productos se pueden reseñar y el estado de la reseña
+  propia (ver Mi cuenta).
 - **Moderación:** entran pendientes; desde el panel se aprueban o se rechazan con un motivo. Cada
   moderación guarda quién y cuándo, y queda en `cambios_configuracion`. Al rechazar no se manda
   email.
