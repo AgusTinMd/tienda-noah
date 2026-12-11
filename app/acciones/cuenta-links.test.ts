@@ -15,6 +15,7 @@ const tokens = vi.hoisted(() => ({
   restablecerContrasenia: vi.fn(),
   pedirVerificacion: vi.fn(),
   verificarEmail: vi.fn(),
+  linkDeVerificacionValido: vi.fn(),
 }));
 vi.mock("@/infra/sesion", () => sesion);
 vi.mock("@/core/cuentas/tokens", () => tokens);
@@ -24,6 +25,7 @@ import {
   pedirRecuperacionContrasenia,
   pedirVerificacionEmail,
   restablecerContrasenia,
+  revisarLinkConfirmarEmail,
 } from "./cuenta";
 
 const ANA = { id: "u1", email: "ana@example.com", nombre: "Ana", rol: "cliente", imagen: null };
@@ -80,5 +82,18 @@ describe("recuperar contraseña y verificar email", () => {
     tokens.verificarEmail.mockResolvedValue({ ok: true, usuario: ANA });
     expect(await confirmarEmail("t")).toEqual({ ok: true });
     expect(sesion.iniciarSesion).not.toHaveBeenCalled();
+  });
+
+  it("revisar el link de confirmación no lo gasta: no llama a verificarEmail", async () => {
+    tokens.linkDeVerificacionValido.mockResolvedValue({ ok: false, error: "token_invalido" });
+    expect(await revisarLinkConfirmarEmail("t")).toMatchObject({
+      ok: false,
+      error: "token_invalido",
+      mensaje: expect.any(String),
+    });
+    tokens.linkDeVerificacionValido.mockResolvedValue({ ok: true });
+    expect(await revisarLinkConfirmarEmail("t")).toEqual({ ok: true });
+    expect(tokens.linkDeVerificacionValido).toHaveBeenCalledWith({ deps: true }, "t");
+    expect(tokens.verificarEmail).not.toHaveBeenCalled();
   });
 });
