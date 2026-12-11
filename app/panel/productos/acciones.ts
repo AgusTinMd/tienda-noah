@@ -17,6 +17,7 @@ import {
   quitarArchivoDigital,
   quitarFoto,
   restaurarProducto,
+  verProductoPanel,
 } from "@/app/acciones/panel/catalogo";
 import type { AccionesCategorias, AccionesProducto } from "./tipos";
 
@@ -37,6 +38,7 @@ export const accionesProducto: AccionesProducto = {
   prepararArchivo: prepararArchivoDigital,
   confirmarArchivo: confirmarArchivoDigital,
   quitarArchivo: quitarArchivoDigital,
+  ver: verProductoPanel,
 };
 
 export const accionesCategorias: AccionesCategorias = {
