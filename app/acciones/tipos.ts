@@ -330,15 +330,21 @@ export type ResultadoConfirmarComprobante =
 //
 // Recuperar la contraseña y confirmar el email (links por email de un solo uso):
 //   pedirRecuperacionContrasenia({ email }): Promise<ResultadoPedirLink>
-//     (responde ok exista o no la cuenta: mostrar "Si hay una cuenta con ese email, te mandamos
-//     un link". El link dura 1 hora y lleva a /recuperar/<token>)
+//     (responde ok exista o no la cuenta, y el email sale después de responder: mostrar
+//     "Si hay una cuenta con ese email, te mandamos un link". El link dura 1 hora y lleva a
+//     /recuperar/<token>)
 //   restablecerContrasenia({ token, contrasenia }): Promise<ResultadoRestablecer>
 //     (la página /recuperar/[token] pide la contraseña nueva; si sale bien, ya queda con la
 //     sesión iniciada y el email confirmado. Un link pedido después anula el anterior)
 //   pedirVerificacionEmail(): Promise<ResultadoPedirLink>
 //     (para la cuenta de la sesión; el link dura 24 horas y lleva a /verificar-email/<token>)
+//   revisarLinkConfirmarEmail(token): Promise<ResultadoConfirmarEmail>
+//     (la página /verificar-email/[token] lo llama al abrir: dice si el link sirve SIN gastarlo,
+//     para mostrar el botón "Confirmar" o el aviso de link vencido)
 //   confirmarEmail(token): Promise<ResultadoConfirmarEmail>
-//     (la página /verificar-email/[token] lo llama al abrir; no inicia sesión)
+//     (desde el botón "Confirmar", en un form o una llamada desde el cliente: gasta el link y
+//     confirma el email; no inicia sesión. No llamarla al abrir la página: un escáner de links
+//     del correo la abriría antes que la persona)
 // Los pedidos de link tienen límite: 3 por hora por email y 10 por IP.
 
 export type Rol = "cliente" | "admin" | "desarrollador";
