@@ -1,40 +1,47 @@
 import type { DatosEmailCuenta, PlantillasEmailCuenta } from "@/core/cuentas/tokens";
-import { boton, COLORES, esc, FUENTE_TEXTO, FUENTE_TITULOS, parrafo } from "./diseno";
+import { boton, caja, COLORES, esc, FUENTE_TEXTO, pagina, parrafo, pieTexto } from "./diseno";
+import type { NombreGato } from "./diseno";
 
 /*
- * Emails de cuenta: recuperar la contraseña y verificar el email. Versión simple con las piezas
- * de diseno.ts; el chat Visual la puede reemplazar sin tocar la lógica (core/cuentas/tokens.ts).
+ * Emails de cuenta: recuperar la contraseña y confirmar el email. Usan la misma página de la
+ * marca que los emails de pedidos (logo, gatito asomado y pie), sin número de pedido.
  */
 
-function armar(
-  d: DatosEmailCuenta,
-  asunto: string,
-  titulo: string,
-  parrafos: string[],
-  textoBoton: string,
-) {
+interface Bloques {
+  asunto: string;
+  resumen: string;
+  titulo: string;
+  parrafos: string[];
+  /** Nota de seguridad en una caja, debajo del botón. */
+  nota: string;
+  textoBoton: string;
+  gato: NombreGato;
+}
+
+function armar(d: DatosEmailCuenta, b: Bloques) {
+  const parrafos = [`Hola, ${d.nombre}:`, ...b.parrafos];
   const cuerpo =
-    [`Hola, ${d.nombre}:`, ...parrafos].map((p) => parrafo(p)).join("") +
-    boton(textoBoton, d.link) +
-    `<p style="margin:8px 0 0;font-family:${FUENTE_TEXTO};font-size:13px;line-height:1.5;color:${COLORES.trazoSuave}">Si el botón no anda, copiá este link: <a href="${esc(d.link)}" style="color:${COLORES.trazoSuave};word-break:break-all">${esc(d.link)}</a></p>`;
-  const html =
-    `<!doctype html><html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>${esc(titulo)}</title></head>` +
-    `<body style="margin:0;padding:24px 12px;background:${COLORES.blanco}">` +
-    `<div style="max-width:600px;margin:0 auto">` +
-    `<p style="margin:0 0 16px;font-family:${FUENTE_TITULOS};font-size:28px;font-weight:700;color:${COLORES.trazo}">${esc(d.tienda)}</p>` +
-    `<div style="border:2.5px solid ${COLORES.trazo};border-radius:20px;padding:28px 32px 24px">` +
-    `<h1 style="margin:0 0 16px;font-family:${FUENTE_TITULOS};font-size:26px;color:${COLORES.trazo}">${esc(titulo)}</h1>` +
-    cuerpo +
-    `</div></div></body></html>`;
+    parrafos.map((p) => parrafo(p)).join("") +
+    boton(b.textoBoton, d.link) +
+    `<p style="margin:8px 0 16px;font-family:${FUENTE_TEXTO};font-size:13px;line-height:1.5;color:${COLORES.trazoSuave}">Si el botón no anda, copiá este link: <a href="${esc(d.link)}" style="color:${COLORES.trazoSuave};word-break:break-all">${esc(d.link)}</a></p>` +
+    caja(parrafo(b.nota, "0"));
+  const html = pagina({
+    tienda: d.tienda,
+    resumen: b.resumen,
+    titulo: b.titulo,
+    cuerpo,
+    linkPedido: d.link,
+    gato: b.gato,
+  });
   const texto = [
-    titulo,
-    `Hola, ${d.nombre}:`,
+    b.titulo,
     ...parrafos,
-    `${textoBoton}: ${d.link}`,
+    `${b.textoBoton}: ${d.link}`,
+    b.nota,
     "--",
-    d.tienda,
+    pieTexto(d.tienda, d.link),
   ].join("\n\n");
-  return { asunto, html, texto };
+  return { asunto: b.asunto, html, texto };
 }
 
 const duracion = (minutos: number) =>
@@ -44,25 +51,27 @@ const duracion = (minutos: number) =>
 
 export const plantillasCuenta: PlantillasEmailCuenta = {
   recuperarContrasenia: (d) =>
-    armar(
-      d,
-      `Elegí una contraseña nueva para ${d.tienda}`,
-      "Elegí una contraseña nueva",
-      [
-        `Pediste cambiar la contraseña de tu cuenta. El link sirve una sola vez durante ${duracion(d.minutos)}.`,
-        "Si no lo pediste vos, ignorá este email: tu contraseña no cambia.",
+    armar(d, {
+      asunto: `Elegí una contraseña nueva para ${d.tienda}`,
+      resumen: `El link sirve una sola vez durante ${duracion(d.minutos)}.`,
+      titulo: "Elegí una contraseña nueva",
+      parrafos: [
+        `Pediste cambiar la contraseña de tu cuenta. Tocá el botón para elegir una nueva: el link sirve una sola vez durante ${duracion(d.minutos)}.`,
       ],
-      "Elegir contraseña",
-    ),
+      nota: "Si no lo pediste vos, ignorá este email: tu contraseña no cambia y nadie puede entrar sin el link.",
+      textoBoton: "Elegir contraseña",
+      gato: "gris",
+    }),
   verificarEmail: (d) =>
-    armar(
-      d,
-      `Confirmá tu email en ${d.tienda}`,
-      "Confirmá tu email",
-      [
+    armar(d, {
+      asunto: `Confirmá tu email en ${d.tienda}`,
+      resumen: `Un toque y listo. El link sirve durante ${duracion(d.minutos)}.`,
+      titulo: "Confirmá tu email",
+      parrafos: [
         `Tocá el botón para confirmar que este email es tuyo. El link sirve durante ${duracion(d.minutos)}.`,
-        "Si no creaste una cuenta, ignorá este email.",
       ],
-      "Confirmar email",
-    ),
+      nota: "Si no creaste una cuenta en la tienda, ignorá este email.",
+      textoBoton: "Confirmar email",
+      gato: "naranja",
+    }),
 };

@@ -11,6 +11,8 @@ export const enlacesPrincipales: EnlaceNav[] = [
 export const hrefCarrito = "/carrito";
 export const hrefIngresar = "/ingresar";
 export const hrefCuenta = "/cuenta";
+/** Pedir el link para elegir otra contraseña. */
+export const hrefRecuperar = "/recuperar";
 
 /** Enlaces del pie: las secciones y el seguimiento sin cuenta. */
 export const enlacesPie: EnlaceNav[] = [
