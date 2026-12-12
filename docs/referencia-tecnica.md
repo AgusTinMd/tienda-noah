@@ -286,7 +286,9 @@ sesión.
 - **Baja con un clic:** cada email lleva un link de baja que no pide sesión y las cabeceras
   `List-Unsubscribe` y `List-Unsubscribe-Post` (RFC 8058). Gmail y Yahoo dan de baja con un
   `POST /api/newsletter/baja?token=…`; la página de baja usa `verBajaNewsletter` y
-  `darDeBajaNewsletter`.
+  `darDeBajaNewsletter`. El token de baja (`tokenBaja`) se guarda en texto plano, a diferencia
+  del de confirmación (hash SHA-256): hace falta para armar el link en cada envío, no vence y lo
+  único que permite es dar de baja esa suscripción.
 - **Plantilla:** `emails/plantillas-newsletter.ts`.
 
 ## Reseñas
