@@ -46,7 +46,7 @@ describe("pasosDe", () => {
       ...base,
       estado: "despachado",
       numeroSeguimiento: "CA123",
-      empresaEnvio: "Correo Argentino",
+      nombreEmpresaEnvio: "Correo Argentino",
     });
     expect(enCamino.detalle).toBe("Correo Argentino, envío CA123");
     const [, , andreani] = pasosDe({ ...base, estado: "despachado", numeroSeguimiento: "360" });

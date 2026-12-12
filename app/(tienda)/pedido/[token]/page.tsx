@@ -345,7 +345,7 @@ async function Contenido({
         {pedido.estado === "despachado" && pedido.numeroSeguimiento ? (
           <Seguimiento
             numero={pedido.numeroSeguimiento}
-            empresa={pedido.empresaEnvio}
+            empresa={pedido.nombreEmpresaEnvio}
             url={pedido.urlSeguimiento}
           />
         ) : null}
@@ -406,7 +406,10 @@ async function Contenido({
             })),
             { etiqueta: "Subtotal", valor: formatearPrecio(pedido.subtotal) },
             {
-              etiqueta: "Envío",
+              etiqueta:
+                pedido.direccion && pedido.nombreEmpresaEnvio
+                  ? `Envío por ${pedido.nombreEmpresaEnvio}`
+                  : "Envío",
               valor: pedido.direccion ? formatearPrecio(pedido.costoEnvio) : "Sin envío",
             },
           ]}
