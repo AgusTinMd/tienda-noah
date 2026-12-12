@@ -1,6 +1,6 @@
 # Lint, tipos, formato, tests y build en cada PR a DEV o main y en cada push a DEV.
 # No usa secretos: el build no necesita la base (el cliente de Prisma se crea en el primer uso)
-# y los tests de integración, que sí la necesitan, quedan fuera.
+# y los tests de integración corren contra un Postgres descartable del propio job.
 name: CI
 
 on:
@@ -32,6 +32,11 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Informativo: muestra vulnerabilidades de las dependencias de producción sin cortar el CI.
+      - name: Auditoría de dependencias (informativa)
+        run: npm audit --omit=dev
+        continue-on-error: true
+
       - name: Lint
         run: npm run lint
 
@@ -48,3 +53,53 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+
+  integracion:
+    name: Tests de integración y RLS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tienda
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Base descartable del job: no son credenciales reales.
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/tienda
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tienda
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Migraciones en public
+        run: npx prisma migrate deploy
+
+      # Supabase expone public por su Data API: toda tabla de public tiene que tener RLS
+      # (ver la migración rls_cerrado). Si una migración nueva crea una tabla sin RLS, falla.
+      - name: Todas las tablas de public con RLS
+        run: |
+          sin_rls=$(psql "$DIRECT_URL" -tA -c "SELECT string_agg(tablename, ', ' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity")
+          if [ -n "$sin_rls" ]; then
+            echo "::error::Tablas de public sin RLS: $sin_rls. Agregá ENABLE ROW LEVEL SECURITY en su migración."
+            exit 1
+          fi
+          echo "Todas las tablas de public tienen RLS."
+
+      - name: Tests de integración
+        run: npm run test:integracion
