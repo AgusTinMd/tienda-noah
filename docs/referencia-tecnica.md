@@ -309,7 +309,8 @@ Lógica en `core/resenas/resenas.ts`; acciones en `app/acciones/resenas.ts` y
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
-`recordatorios`, `entregas` y `todas` (en ese orden). Se pueden correr varias veces sin efectos dobles.
+`recordatorios`, `entregas`, `emails`, `intentos` y `todas` (todas, en ese orden). Se pueden correr varias veces sin efectos dobles.
+`intentos` borra los intentos de ingreso y registro de más de 24 h (`LIMITES_CUENTAS.retencionIntentosMs`).
 
 
 - **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).
