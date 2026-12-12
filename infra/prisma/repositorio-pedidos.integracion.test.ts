@@ -263,6 +263,30 @@ describe("reclamarRecordatorio", () => {
   });
 });
 
+describe("guardarLinkPago", () => {
+  it("con dos clics a la vez guarda un solo link y los dos leen ese", async () => {
+    const r = await repositorio.crear(nuevoPedido([item(sticker, 1, "digital")]), []);
+    if (!r.ok) throw new Error("no se creó");
+    const [a, b] = await Promise.all([
+      repositorio.guardarLinkPago(r.pedido.id, "https://mp.test/a"),
+      repositorio.guardarLinkPago(r.pedido.id, "https://mp.test/b"),
+    ]);
+    expect(a).toBe(b);
+    expect(["https://mp.test/a", "https://mp.test/b"]).toContain(a);
+    expect((await repositorio.obtenerPorId(r.pedido.id))?.mercadoPagoPreferencia).toBe(a);
+  });
+
+  it("no guarda ni devuelve el link de un pedido que ya no está pendiente de pago", async () => {
+    const r = await repositorio.crear(
+      nuevoPedido([item(sticker, 1, "digital")], { estado: "cancelado" }),
+      [],
+    );
+    if (!r.ok) throw new Error("no se creó");
+    expect(await repositorio.guardarLinkPago(r.pedido.id, "https://mp.test/a")).toBeNull();
+    expect((await repositorio.obtenerPorId(r.pedido.id))?.mercadoPagoPreferencia).toBeNull();
+  });
+});
+
 describe("listados", () => {
   it("lista vencidos, transferencias para recordatorio y despachados viejos", async () => {
     const base = new Date("2026-12-10T15:00:00Z");

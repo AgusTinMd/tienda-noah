@@ -31,7 +31,7 @@ const TEXTOS: Record<
     asunto: `Pago para revisar: ${d.numero}`,
     titulo: `Revisá el pago de ${d.numero}`,
     parrafos: [
-      `Mercado Pago informó un pago de ${d.comprador} que no se pudo aplicar solo: el monto no coincide o el pedido ya estaba cancelado sin stock.`,
+      `Mercado Pago informó un pago de ${d.comprador} que no se pudo aplicar solo: el monto no coincide, el pedido ya estaba cancelado sin stock o ya estaba pagado con otro pago (en ese caso, devolvé el cobro de más).`,
       "Miralo en el panel y resolvelo.",
     ],
   }),

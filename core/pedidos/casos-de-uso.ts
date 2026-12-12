@@ -68,7 +68,14 @@ export type ErrorPedido =
   | "falta_motivo";
 
 export type ResultadoPedido =
-  { ok: true; pedido: Pedido; sinCambios?: boolean } | { ok: false; error: ErrorPedido };
+  | {
+      ok: true;
+      pedido: Pedido;
+      sinCambios?: boolean;
+      /** Mercado Pago: otro pago aprobado de un pedido que ya estaba pagado (cobro doble). */
+      pagoDuplicado?: boolean;
+    }
+  | { ok: false; error: ErrorPedido };
 
 // ─────────────────────────────── Helpers ───────────────────────────────
 
@@ -291,7 +298,7 @@ export async function registrarPagoAprobado(
 ): Promise<ResultadoPedido> {
   const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.medioPago !== "mercadopago") return { ok: false, error: "transicion_invalida" };
-    if (estaPago(pedido.estado)) return { ok: true, pedido, sinCambios: true };
+    if (estaPago(pedido.estado)) return otroPagoConElPedidoPago(deps, pedido, pagoId);
     // Pago tardío sin stock: ya se marcó (o Noah ya lo revisó). El mismo pago repetido no cambia nada.
     if (
       pedido.estado === "cancelado" &&
@@ -322,7 +329,48 @@ export async function registrarPagoAprobado(
     });
     return marcado.ok ? { ok: true, pedido: marcado.pedido } : { ok: false, error: "conflicto" };
   });
+  if (r.ok && r.pagoDuplicado) {
+    await avisarNoah(deps, r.pedido, "aviso_pago_revisar");
+    return r;
+  }
   return despuesDePagar(deps, r);
+}
+
+/** El id del pago aparece como palabra suelta en el detalle de algún evento del historial. */
+async function pagoEnHistorial(deps: DependenciasPedidos, pedidoId: string, pagoId: string) {
+  const eventos = await deps.repositorio.historial(pedidoId);
+  return eventos.some((e) => e.detalle?.split(/[^\w-]+/).includes(pagoId));
+}
+
+/**
+ * Un pago aprobado de un pedido que ya estaba pagado. Si es el mismo pago (o uno que ya se
+ * registró), no cambia nada. Si es otro, es un cobro de más: se guarda su id sin cambiar el
+ * estado, con un evento que nombra los dos pagos, y queda para que Noah lo devuelva. El aviso
+ * sale una vez por pago (su ronda sale del id).
+ */
+async function otroPagoConElPedidoPago(
+  deps: DependenciasPedidos,
+  pedido: Pedido,
+  pagoId: string,
+): Promise<ResultadoPedido> {
+  const anterior = pedido.mercadoPagoPago;
+  if (!anterior || anterior === pagoId || (await pagoEnHistorial(deps, pedido.id, pagoId))) {
+    return { ok: true, pedido, sinCambios: true };
+  }
+  const r = await deps.repositorio.actualizar(
+    pedido.id,
+    pedido.estado,
+    { requiereRevision: true, mercadoPagoPago: pagoId },
+    {},
+    registro(
+      deps,
+      MERCADO_PAGO,
+      `Otro pago aprobado (${pagoId}) con el pedido ya pagado (pago ${anterior}): revisá si hay que devolverlo.`,
+    ),
+  );
+  return r.ok
+    ? { ok: true, pedido: r.pedido, pagoDuplicado: true }
+    : { ok: false, error: "conflicto" };
 }
 
 export interface Comprobante {
