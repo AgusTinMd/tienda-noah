@@ -404,7 +404,10 @@ async function Contenido({
             })),
             { etiqueta: "Subtotal", valor: formatearPrecio(pedido.subtotal) },
             {
-              etiqueta: "Envío",
+              etiqueta:
+                pedido.direccion && pedido.empresaEnvio
+                  ? `Envío por ${pedido.empresaEnvio}`
+                  : "Envío",
               valor: pedido.direccion ? formatearPrecio(pedido.costoEnvio) : "Sin envío",
             },
           ]}

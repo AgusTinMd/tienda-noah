@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Boton } from "@/componentes/Boton";
+import { nombreEmpresa } from "@/componentes/envio";
 import { formatearPrecio } from "@/componentes/formato";
 import { IconoAlerta, IconoSumar } from "@/componentes/iconos";
 import { Insignia } from "@/componentes/Insignia";
@@ -11,7 +12,14 @@ import { Tarjeta } from "@/componentes/Tarjeta";
 import { Interruptor } from "../_piezas/Interruptor";
 import { ListaOrdenable } from "../_piezas/ListaOrdenable";
 import type { AccionesZonas, ZonaPanel } from "./tipos";
-import { enLista, hrefNuevaZona, hrefZona, provinciasSinZona, resumenProvincias } from "./vista";
+import {
+  empresasDeZona,
+  enLista,
+  hrefNuevaZona,
+  hrefZona,
+  provinciasSinZona,
+  resumenProvincias,
+} from "./vista";
 
 type Resultado = { ok: true } | { ok: false; mensaje: string };
 
@@ -60,8 +68,8 @@ export function ListaZonas({
         </Boton>
       </div>
       <p className="mt-2 mb-4 leading-relaxed">
-        Un precio por pedido, sin importar cuántas cosas lleve. Cargalo con el cotizador de
-        Andreani.
+        Un precio por pedido y por empresa (Andreani o Correo Argentino), sin importar cuántas cosas
+        lleve. Cargalo con el cotizador de cada una.
         {zonas.length > 1
           ? " Arrastrá para elegir cuál gana si dos zonas comparten provincia."
           : null}
@@ -100,7 +108,7 @@ export function ListaZonas({
         <Tarjeta tono="banda" className="px-5 py-6 text-center">
           <h2 className="text-xl">Todavía no hay zonas</h2>
           <p className="mt-2 mb-4 leading-relaxed">
-            Armá la primera con las provincias, el precio y el plazo de Andreani.
+            Armá la primera con las provincias y el precio y el plazo de cada empresa.
           </p>
           <Boton href={hrefNuevaZona} icono={<IconoSumar />}>
             Cargar la primera zona
@@ -136,12 +144,17 @@ export function ListaZonas({
                     ? ` · ${z.codigosPostales.length === 1 ? "1 código postal" : `${z.codigosPostales.length} códigos postales`}`
                     : ""}
                 </p>
-                <p className="mt-1">
-                  <strong>{z.precio === 0 ? "Gratis" : formatearPrecio(z.precio)}</strong>
-                  {z.plazoEstimado ? (
-                    <span className="text-sm text-texto-suave"> · {z.plazoEstimado}</span>
-                  ) : null}
-                </p>
+                <ul className="mt-1">
+                  {empresasDeZona(z).map((o) => (
+                    <li key={o.empresa}>
+                      <span className="text-sm">{nombreEmpresa(o.empresa)}: </span>
+                      <strong>{o.costo === 0 ? "Gratis" : formatearPrecio(o.costo)}</strong>
+                      {o.plazoEstimado ? (
+                        <span className="text-sm text-texto-suave"> · {o.plazoEstimado}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
               </div>
               <Interruptor
                 etiqueta={`Zona ${z.nombre} activa`}

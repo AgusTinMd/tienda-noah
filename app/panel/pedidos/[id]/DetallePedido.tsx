@@ -33,6 +33,10 @@ type Dialogos = "rechazar" | "cancelar" | "revisado" | "despachar" | null;
 /** Empresas de envío que ofrece el diálogo de despacho. La primera es la de siempre. */
 export const EMPRESAS_ENVIO = ["Andreani", "Correo Argentino", "OCA", "Otra"] as const;
 
+/** Al despachar arranca elegida la empresa que eligió quien compró (o Andreani). */
+export const empresaParaDespachar = (elegida: string | null): string =>
+  EMPRESAS_ENVIO.find((e) => e === elegida) ?? EMPRESAS_ENVIO[0];
+
 /** Despachar un pedido (despacharPedido). La empresa va vacía cuando es Andreani. */
 export type Despachar = (
   id: string,
@@ -129,7 +133,7 @@ export function DetallePedido({
   const [aviso, setAviso] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogos>(null);
   const [texto, setTexto] = useState("");
-  const [empresa, setEmpresa] = useState<string>(EMPRESAS_ENVIO[0]);
+  const [empresa, setEmpresa] = useState<string>(() => empresaParaDespachar(inicial.empresaEnvio));
   const [otraEmpresa, setOtraEmpresa] = useState("");
 
   const p = pedido;
@@ -141,7 +145,7 @@ export function DetallePedido({
     setError(null);
     setAviso(null);
     setTexto("");
-    setEmpresa(EMPRESAS_ENVIO[0]);
+    setEmpresa(empresaParaDespachar(pedido.empresaEnvio));
     setOtraEmpresa("");
     setDialogo(d);
   }
@@ -442,7 +446,12 @@ export function DetallePedido({
             </ul>
             <div className="mt-2 border-t-2 border-banda pt-2">
               <Linea a="Subtotal" b={formatearPrecio(p.subtotal)} />
-              {p.tieneFisicos ? <Linea a="Envío" b={formatearPrecio(p.costoEnvio)} /> : null}
+              {p.tieneFisicos ? (
+                <Linea
+                  a={p.empresaEnvio ? `Envío (${p.empresaEnvio})` : "Envío"}
+                  b={formatearPrecio(p.costoEnvio)}
+                />
+              ) : null}
               <Linea a="Total" b={formatearPrecio(p.total)} fuerte />
             </div>
           </Bloque>
@@ -463,6 +472,14 @@ export function DetallePedido({
 
           {p.direccion ? (
             <Bloque titulo="Envío">
+              {p.empresaEnvio ? (
+                <p className="mb-2">
+                  Por <strong>{p.empresaEnvio}</strong>
+                  <span className="text-sm text-texto-suave">
+                    {p.numeroSeguimiento ? "" : " · la eligió quien compró"}
+                  </span>
+                </p>
+              ) : null}
               <DatoCopiable
                 etiqueta="Dirección"
                 valor={`${p.direccion.calle}, ${p.direccion.ciudad}, ${p.direccion.provincia} (CP ${p.direccion.codigoPostal})`}

@@ -7,6 +7,7 @@ import { Boton } from "@/componentes/Boton";
 import { Campo } from "@/componentes/Campo";
 import { Tarjeta } from "@/componentes/Tarjeta";
 import { PROVINCIAS } from "@/core/envios/zonas";
+import type { ClaveEmpresa } from "@/componentes/envio";
 import { Dialogo } from "../_piezas/Dialogo";
 import { Interruptor } from "../_piezas/Interruptor";
 import { leerPrecio, precioEnCampo } from "../productos/vista";
@@ -17,9 +18,30 @@ import {
   type DatosZonaEntrada,
   type ZonaPanel,
 } from "./tipos";
+import {
+  EnvioPorEmpresa,
+  type ErroresEmpresas,
+  type ValorEmpresa,
+  type ValoresEmpresas,
+} from "./EnvioPorEmpresa";
 import { hrefZona, hrefZonas, leerCodigosPostales } from "./vista";
 
-type Errores = Partial<Record<CampoZona, string>>;
+type Errores = Partial<Record<CampoZona | "empresas", string>>;
+
+/**
+ * Provisorio hasta el contrato del Backend: la zona trae un solo precio (el de Andreani) y Correo
+ * Argentino arranca sin ofrecer.
+ */
+function valoresDe(zona: ZonaPanel | null): ValoresEmpresas {
+  return {
+    andreani: {
+      ofrecer: true,
+      precio: zona ? precioEnCampo(zona.precio) : "",
+      plazo: zona?.plazoEstimado ?? "",
+    },
+    correo_argentino: { ofrecer: false, precio: "", plazo: "" },
+  };
+}
 
 /** Crear o editar una zona de envío. */
 export function FormularioZona({
@@ -34,8 +56,8 @@ export function FormularioZona({
   const id = useId();
   const [enCurso, iniciar] = useTransition();
   const [nombre, setNombre] = useState(zona?.nombre ?? "");
-  const [precio, setPrecio] = useState(zona ? precioEnCampo(zona.precio) : "");
-  const [plazo, setPlazo] = useState(zona?.plazoEstimado ?? "");
+  const [empresas, setEmpresas] = useState<ValoresEmpresas>(() => valoresDe(zona));
+  const [erroresEmpresas, setErroresEmpresas] = useState<ErroresEmpresas>({});
   const [provincias, setProvincias] = useState<string[]>(zona?.provincias ?? []);
   const [codigos, setCodigos] = useState(zona?.codigosPostales.join(", ") ?? "");
   const [activa, setActiva] = useState(zona?.activa ?? true);
@@ -50,7 +72,7 @@ export function FormularioZona({
     requestAnimationFrame(() =>
       document
         .querySelector<HTMLElement>(
-          `#${CSS.escape(id)} [aria-invalid="true"], #${CSS.escape(id)}-provincias[data-error] input`,
+          `#${CSS.escape(id)} [aria-invalid="true"], #${CSS.escape(id)} fieldset[data-error] input`,
         )
         ?.focus(),
     );
@@ -65,24 +87,34 @@ export function FormularioZona({
     setError(null);
     setAviso(null);
     const e: Errores = {};
-    const centavos = leerPrecio(precio);
+    const ee: ErroresEmpresas = {};
+    const ofrecidas = (Object.keys(empresas) as ClaveEmpresa[]).filter((k) => empresas[k].ofrecer);
+    const precios = Object.fromEntries(
+      ofrecidas.map((k) => [k, leerPrecio(empresas[k].precio)]),
+    ) as Partial<Record<ClaveEmpresa, number | null>>;
     const leidos = leerCodigosPostales(codigos);
     if (!nombre.trim()) e.nombre = "Escribí el nombre de la zona.";
-    if (centavos === null) e.precio = "Escribí el precio, por ejemplo 2.700. Si es gratis, 0.";
+    if (ofrecidas.length === 0) e.empresas = "Ofrecé al menos una empresa en la zona.";
+    for (const k of ofrecidas)
+      if (precios[k] === null)
+        ee[k] = { precio: "Escribí el precio, por ejemplo 2.700. Si es gratis, 0." };
     if (provincias.length === 0 && leidos.codigos.length === 0)
       e.provincias = "Elegí al menos una provincia, o cargá códigos postales.";
     if (leidos.invalidos.length > 0)
       e.codigosPostales = `No entendimos ${leidos.invalidos.map((c) => `“${c}”`).join(", ")}. Cada código tiene 4 números (4000) o es un rango (4000-4199).`;
     setErrores(e);
-    if (Object.keys(e).length > 0) {
+    setErroresEmpresas(ee);
+    if (Object.keys(e).length > 0 || Object.keys(ee).length > 0) {
       setError("Revisá los campos marcados.");
       enfocarError();
       return;
     }
+    // Provisorio: el contrato de hoy guarda un solo precio, el de la primera empresa ofrecida.
+    const principal = ofrecidas[0];
     const datos: DatosZonaEntrada = {
       nombre: nombre.trim(),
-      precio: centavos ?? 0,
-      plazoEstimado: plazo.trim(),
+      precio: precios[principal] ?? 0,
+      plazoEstimado: empresas[principal].plazo.trim(),
       provincias,
       codigosPostales: leidos.codigos,
       activa,
@@ -94,7 +126,12 @@ export function FormularioZona({
       if (!r) return setError("Algo falló de nuestro lado. Probá de nuevo en un rato.");
       if (!r.ok) {
         const campo = CAMPO_DEL_ERROR[r.error];
-        setErrores(campo ? { [campo]: r.mensaje } : {});
+        if (campo === "precio" || campo === "plazoEstimado") {
+          setErrores({});
+          setErroresEmpresas({
+            [principal]: { [campo === "precio" ? "precio" : "plazo"]: r.mensaje },
+          });
+        } else setErrores(campo ? { [campo]: r.mensaje } : {});
         setError(campo ? "Revisá los campos marcados." : r.mensaje);
         enfocarError();
         return;
@@ -200,26 +237,17 @@ export function FormularioZona({
             maxLength={60}
             required
           />
-          <div className="grid grid-cols-2 gap-3">
-            <Campo
-              etiqueta="Precio ($)"
-              inputMode="decimal"
-              placeholder="2.700"
-              value={precio}
-              onChange={(ev) => setPrecio(ev.target.value)}
-              error={errores.precio}
-              required
-            />
-            <Campo
-              etiqueta="Plazo"
-              ayuda="Opcional. Lo ve quien compra."
-              placeholder="3 a 6 días"
-              value={plazo}
-              onChange={(ev) => setPlazo(ev.target.value)}
-              error={errores.plazoEstimado}
-              maxLength={40}
-            />
-          </div>
+        </Tarjeta>
+
+        <Tarjeta className="p-4 md:p-5">
+          <EnvioPorEmpresa
+            valores={empresas}
+            cambiar={(k, cambio: Partial<ValorEmpresa>) =>
+              setEmpresas((v) => ({ ...v, [k]: { ...v[k], ...cambio } }))
+            }
+            errores={erroresEmpresas}
+            errorGeneral={errores.empresas}
+          />
         </Tarjeta>
 
         <Tarjeta className="p-4 md:p-5">

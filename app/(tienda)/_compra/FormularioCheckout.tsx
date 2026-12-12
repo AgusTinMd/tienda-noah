@@ -29,7 +29,7 @@ export interface LineaResumen {
 type Cotizacion =
   | { estado: "sin_datos" }
   | { estado: "cargando" }
-  | { estado: "lista"; resultado: CotizacionEnvio };
+  | { estado: "lista"; resultado: CotizacionEnvio; destino: string };
 
 const opcionesPago: { valor: MedioPago; titulo: string; detalle: string }[] = [
   {
@@ -106,7 +106,7 @@ export function FormularioCheckout({
     try {
       const resultado = await cotizarAccion({ provincia, codigoPostal });
       if (ultimaConsulta.current !== consulta) return;
-      setCotizacion({ estado: "lista", resultado });
+      setCotizacion({ estado: "lista", resultado, destino: `${provincia}, CP ${codigoPostal}` });
       // Con cada dirección nueva se preselecciona la más barata.
       setEmpresa(masBarata(opcionesDe(resultado))?.empresa ?? null);
     } catch {
@@ -173,7 +173,7 @@ export function FormularioCheckout({
   const opcion = opciones.find((o) => o.empresa === empresa) ?? null;
   const costoEnvio = !requiereEnvio ? 0 : opcion ? opcion.costo : null;
   const ocupado = enviando || redirigiendo;
-  const destino = cotizacion.estado === "lista" ? ultimaConsulta.current.replace("|", ", CP ") : "";
+  const destino = cotizacion.estado === "lista" ? cotizacion.destino : "";
 
   let textoEnvio: React.ReactNode = null;
   if (requiereEnvio) {
