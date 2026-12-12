@@ -4,17 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { cotizarEnvio, crearPedido } from "@/app/acciones/checkout";
-import type { MedioPago, ResultadoEnvio } from "@/app/acciones/tipos";
+import type { MedioPago } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoSelector } from "@/componentes/Campo";
 import { unir } from "@/componentes/clases";
+import { ElegirEnvio } from "@/componentes/ElegirEnvio";
+import { masBarata, nombreEmpresa as nombreDe, type ClaveEmpresa } from "@/componentes/envio";
 import { formatearPrecio } from "@/componentes/formato";
 import { ResumenCompra } from "@/componentes/ResumenCompra";
+import { opcionesDe, type CotizacionEnvio } from "./opciones-envio";
 import { recordarPedido } from "./ultimo-pedido";
 
 /** Texto para direcciones a las que no llega el envío (reemplaza al genérico del servidor). */
 export const TEXTO_SIN_ENVIO =
-  "Por ahora no llegamos con Andreani a esa dirección. Escribinos y buscamos otra forma de hacerte llegar el pedido.";
+  "Por ahora no llegamos a esa dirección. Escribinos y buscamos otra forma de hacerte llegar el pedido.";
 
 export interface LineaResumen {
   clave: string;
@@ -24,7 +27,9 @@ export interface LineaResumen {
 }
 
 type Cotizacion =
-  { estado: "sin_datos" } | { estado: "cargando" } | { estado: "lista"; resultado: ResultadoEnvio };
+  | { estado: "sin_datos" }
+  | { estado: "cargando" }
+  | { estado: "lista"; resultado: CotizacionEnvio };
 
 const opcionesPago: { valor: MedioPago; titulo: string; detalle: string }[] = [
   {
@@ -50,16 +55,22 @@ export function FormularioCheckout({
   subtotal,
   requiereEnvio,
   provincias,
+  cotizar: cotizarAccion = cotizarEnvio,
+  crear = crearPedido,
 }: {
   lineas: LineaResumen[];
   subtotal: number;
   requiereEnvio: boolean;
   provincias: readonly string[];
+  /** Para las vistas previas: por defecto, las acciones del servidor. */
+  cotizar?: (destino: { provincia: string; codigoPostal: string }) => Promise<CotizacionEnvio>;
+  crear?: typeof crearPedido;
 }) {
   const router = useRouter();
   const id = useId();
   const formulario = useRef<HTMLFormElement>(null);
   const [cotizacion, setCotizacion] = useState<Cotizacion>({ estado: "sin_datos" });
+  const [empresa, setEmpresa] = useState<ClaveEmpresa | null>(null);
   const [error, setError] = useState<{ mensaje: string; alCarrito: boolean } | null>(null);
   const [errorEnvio, setErrorEnvio] = useState("");
   const [enviando, iniciar] = useTransition();
@@ -93,8 +104,11 @@ export function FormularioCheckout({
     setErrorEnvio("");
     setCotizacion({ estado: "cargando" });
     try {
-      const resultado = await cotizarEnvio({ provincia, codigoPostal });
-      if (ultimaConsulta.current === consulta) setCotizacion({ estado: "lista", resultado });
+      const resultado = await cotizarAccion({ provincia, codigoPostal });
+      if (ultimaConsulta.current !== consulta) return;
+      setCotizacion({ estado: "lista", resultado });
+      // Con cada dirección nueva se preselecciona la más barata.
+      setEmpresa(masBarata(opcionesDe(resultado))?.empresa ?? null);
     } catch {
       ultimaConsulta.current = "";
       setCotizacion({ estado: "sin_datos" });
@@ -110,7 +124,7 @@ export function FormularioCheckout({
     setErrorEnvio("");
     iniciar(async () => {
       try {
-        const resultado = await crearPedido({
+        const resultado = await crear({
           comprador: {
             email: texto("email"),
             nombre: texto("nombre"),
@@ -155,30 +169,24 @@ export function FormularioCheckout({
     });
   }
 
-  const envio =
-    cotizacion.estado === "lista" && cotizacion.resultado.ok ? cotizacion.resultado : null;
-  const costoEnvio = !requiereEnvio ? 0 : envio ? envio.costo : null;
+  const opciones = cotizacion.estado === "lista" ? opcionesDe(cotizacion.resultado) : [];
+  const opcion = opciones.find((o) => o.empresa === empresa) ?? null;
+  const costoEnvio = !requiereEnvio ? 0 : opcion ? opcion.costo : null;
   const ocupado = enviando || redirigiendo;
+  const destino = cotizacion.estado === "lista" ? ultimaConsulta.current.replace("|", ", CP ") : "";
 
   let textoEnvio: React.ReactNode = null;
   if (requiereEnvio) {
     if (cotizacion.estado === "cargando") textoEnvio = "Calculando el envío…";
     else if (cotizacion.estado === "lista") {
       const r = cotizacion.resultado;
-      if (r.ok && r.requiereEnvio) {
-        textoEnvio = (
-          <>
-            <strong>
-              Andreani a {r.nombreZona}: {formatearPrecio(r.costo)}
-            </strong>
-            {r.plazoEstimado ? `. Tarda ${r.plazoEstimado}.` : "."} Un solo envío por pedido.
-          </>
-        );
-      } else if (!r.ok) textoEnvio = r.error === "sin_envio" ? TEXTO_SIN_ENVIO : r.mensaje;
+      if (!r.ok) textoEnvio = r.error === "sin_envio" ? TEXTO_SIN_ENVIO : r.mensaje;
+      else if (r.requiereEnvio && opciones.length === 0) textoEnvio = TEXTO_SIN_ENVIO;
     }
   }
   const envioConProblema =
-    Boolean(errorEnvio) || (cotizacion.estado === "lista" && !cotizacion.resultado.ok);
+    Boolean(errorEnvio) ||
+    (cotizacion.estado === "lista" && (!cotizacion.resultado.ok || opciones.length === 0));
 
   return (
     <form
@@ -257,6 +265,14 @@ export function FormularioCheckout({
             >
               {errorEnvio || textoEnvio}
             </p>
+            {!errorEnvio ? (
+              <ElegirEnvio
+                opciones={opciones}
+                elegida={empresa}
+                alElegir={setEmpresa}
+                destino={destino}
+              />
+            ) : null}
           </fieldset>
         ) : (
           <p className="rounded-campo bg-banda px-4 py-3 text-sm">
@@ -296,7 +312,8 @@ export function FormularioCheckout({
           })),
           { etiqueta: "Subtotal", valor: formatearPrecio(subtotal) },
           {
-            etiqueta: "Envío",
+            etiqueta:
+              opcion && opciones.length > 1 ? `Envío (${nombreDe(opcion.empresa)})` : "Envío",
             valor:
               costoEnvio === null ? (
                 <span className="font-semibold text-texto-suave">Elegí provincia y CP</span>
