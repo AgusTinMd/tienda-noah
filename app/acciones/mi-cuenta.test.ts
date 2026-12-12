@@ -87,11 +87,14 @@ describe("mi cuenta", () => {
   });
 
   it("cambiar la contraseña pasa la actual y la nueva, y traduce los errores", async () => {
-    miCuenta.cambiarContrasenia.mockResolvedValue({ ok: true });
+    const conVersionNueva = { id: "u1", email: "ana@x.com", versionSesion: 4 };
+    miCuenta.cambiarContrasenia.mockResolvedValue({ ok: true, usuario: conVersionNueva });
     expect(await cambiarContraseniaCuenta({ actual: "vieja-clave", nueva: "nueva-clave" })).toEqual(
       { ok: true },
     );
     expect(miCuenta.cambiarContrasenia).toHaveBeenCalledWith("u1", "vieja-clave", "nueva-clave");
+    // Las otras sesiones quedan cerradas; la de quien la cambió sigue con la versión nueva.
+    expect(sesion.iniciarSesion).toHaveBeenCalledWith(conVersionNueva);
     for (const [error, campo] of [
       ["contrasenia_incorrecta", "actual"],
       ["contrasenia_invalida", "nueva"],
