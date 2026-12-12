@@ -26,6 +26,8 @@ import { pasosDe } from "./pasos";
 export const metadata: Metadata = {
   title: "Tu pedido",
   robots: { index: false, follow: false },
+  // El token del pedido va en la URL: que no se filtre a otros sitios.
+  referrer: "no-referrer",
 };
 
 type VueltaPago = "aprobado" | "pendiente" | "rechazado" | null;

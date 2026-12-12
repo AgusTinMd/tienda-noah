@@ -68,6 +68,7 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
       comprobanteRuta: null,
       comprobanteSubidoEn: null,
       recordatorioEnviadoEn: null,
+      mercadoPagoPreferencia: null,
       mercadoPagoPago: null,
       numeroSeguimiento: null,
       empresaEnvio: null,
@@ -140,6 +141,14 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
     if (enviadoEn !== null && pedido.recordatorioEnviadoEn !== null) return false;
     this.pedidos.set(id, { ...pedido, recordatorioEnviadoEn: enviadoEn });
     return true;
+  }
+
+  async guardarLinkPago(id: string, url: string): Promise<string | null> {
+    const pedido = this.pedidos.get(id);
+    if (!pedido || pedido.estado !== "pendiente_pago") return null;
+    if (pedido.mercadoPagoPreferencia !== null) return pedido.mercadoPagoPreferencia;
+    this.pedidos.set(id, { ...pedido, mercadoPagoPreferencia: url });
+    return url;
   }
 
   async listarDespachadosAntesDe(despachadosAntesDe: Date) {

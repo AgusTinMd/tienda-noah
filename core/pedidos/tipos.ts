@@ -53,6 +53,12 @@ export interface Pedido extends NuevoPedido {
   comprobanteRuta: string | null;
   comprobanteSubidoEn: Date | null;
   recordatorioEnviadoEn: Date | null;
+  /**
+   * Link de pago (checkout_url) de la order de Mercado Pago. Se reusa mientras dure la reserva,
+   * así un doble clic en "Pagar" no crea dos cobros del mismo pedido.
+   */
+  mercadoPagoPreferencia: string | null;
+  /** Último pago de Mercado Pago aplicado o marcado para revisar. */
   mercadoPagoPago: string | null;
   numeroSeguimiento: string | null;
   /** Empresa del envío, si Noah la indicó al despachar (null: la de siempre, Andreani). */

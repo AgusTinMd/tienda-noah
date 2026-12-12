@@ -252,11 +252,14 @@ describe("datos de la cuenta", () => {
     expect(await cambiarNombre(deps, "nadie", "Ana")).toEqual({ ok: false, error: "no_existe" });
   });
 
-  it("cambia la contraseña con la actual", async () => {
-    expect(await cambiarContrasenia(deps, ana, "vieja-clave", "nueva-clave-1")).toEqual({
-      ok: true,
-    });
-    expect((await usuarios.porId(ana))?.passwordHash).toBe("hash:nueva-clave-1");
+  it("cambia la contraseña con la actual y cierra las demás sesiones", async () => {
+    const antes = (await usuarios.porId(ana))!.versionSesion;
+    const r = await cambiarContrasenia(deps, ana, "vieja-clave", "nueva-clave-1");
+    // Devuelve el usuario para emitir de nuevo la cookie de quien la cambió.
+    expect(r).toMatchObject({ ok: true, usuario: { id: ana } });
+    const despues = await usuarios.porId(ana);
+    expect(despues?.passwordHash).toBe("hash:nueva-clave-1");
+    expect(despues?.versionSesion).toBe(antes + 1);
   });
 
   it("con la actual equivocada no la cambia, y limita los intentos", async () => {

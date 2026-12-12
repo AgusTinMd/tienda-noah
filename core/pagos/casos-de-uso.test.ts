@@ -29,7 +29,8 @@ class PasarelaFalsa implements PasarelaMercadoPago {
   pagos = new Map<string, PagoInformado>();
   async crearCobro(cobro: SolicitudCobro) {
     this.cobros.push(cobro);
-    return { urlPago: `https://mp.test/checkout/${cobro.referenciaExterna}` };
+    // Cada order es distinta, como en Mercado Pago: dos cobros del mismo pedido no comparten link.
+    return { urlPago: `https://mp.test/checkout/${cobro.referenciaExterna}/${this.cobros.length}` };
   }
   async consultarCobro(id: string) {
     return this.pagos.get(id) ?? null;
@@ -114,7 +115,7 @@ describe("iniciarPagoMercadoPago", () => {
 
     const r = await iniciarPagoMercadoPago(deps(), pedido.id);
 
-    expect(r).toEqual({ ok: true, urlPago: `https://mp.test/checkout/${pedido.id}` });
+    expect(r).toEqual({ ok: true, urlPago: `https://mp.test/checkout/${pedido.id}/1` });
     expect(pasarela.cobros).toEqual([
       {
         referenciaExterna: pedido.id,
@@ -186,6 +187,115 @@ describe("iniciarPagoMercadoPago", () => {
       ok: false,
       error: "no_existe",
     });
+  });
+});
+
+describe("doble clic en Pagar", () => {
+  it("reusa la order mientras la reserva sigue viva: un solo cobro y el mismo link", async () => {
+    const pedido = await pedidoNuevo();
+
+    const primero = await iniciarPagoMercadoPago(deps(), pedido.id);
+    ahora = new Date(ahora.getTime() + 5 * MINUTO);
+    const segundo = await iniciarPagoMercadoPago(deps(), pedido.id);
+
+    expect(pasarela.cobros).toHaveLength(1);
+    expect(primero).toEqual({ ok: true, urlPago: expect.any(String) });
+    expect(segundo).toEqual(primero);
+    expect((await repositorio.obtenerPorId(pedido.id))?.mercadoPagoPreferencia).toBe(
+      primero.ok && primero.urlPago,
+    );
+  });
+
+  it("con dos clics al mismo tiempo, los dos reciben el mismo link", async () => {
+    const pedido = await pedidoNuevo();
+
+    const [a, b] = await Promise.all([
+      iniciarPagoMercadoPago(deps(), pedido.id),
+      iniciarPagoMercadoPago(deps(), pedido.id),
+    ]);
+
+    expect(a.ok && b.ok).toBe(true);
+    expect(a).toEqual(b);
+  });
+
+  it("vencida la reserva no devuelve el link guardado", async () => {
+    const pedido = await pedidoNuevo();
+    await iniciarPagoMercadoPago(deps(), pedido.id);
+    ahora = new Date(ahora.getTime() + PLAZOS.reservaMercadoPagoMs);
+
+    expect(await iniciarPagoMercadoPago(deps(), pedido.id)).toEqual({
+      ok: false,
+      error: "vencido",
+    });
+  });
+});
+
+describe("dos pagos aprobados del mismo pedido", () => {
+  let avisos: string[];
+  let emails: string[];
+
+  beforeEach(() => {
+    avisos = [];
+    emails = [];
+    pedidos.avisarNoah = async (p, tipo) => void avisos.push(tipo);
+    pedidos.avisar = async (p, tipo) => void emails.push(tipo);
+  });
+
+  async function pagadoDosVeces(montoSegundo?: number) {
+    const pedido = await pedidoNuevo();
+    pasarela.pagos.set("pago-1", pagoInformado(pedido));
+    pasarela.pagos.set(
+      "pago-2",
+      pagoInformado(pedido, { id: "pago-2", monto: montoSegundo ?? pedido.total }),
+    );
+    await procesarNotificacionPago(deps(), "pago-1");
+    avisos.length = 0;
+    emails.length = 0;
+    return pedido;
+  }
+
+  it("el segundo queda registrado sin cambiar el estado y se avisa a Noah para devolverlo", async () => {
+    const pedido = await pagadoDosVeces();
+
+    const r = await procesarNotificacionPago(deps(), "pago-2");
+
+    expect(r).toEqual({ resultado: "pago_duplicado", pedidoId: pedido.id });
+    const guardado = await repositorio.obtenerPorId(pedido.id);
+    expect(guardado?.estado).toBe("pagado");
+    expect(guardado?.mercadoPagoPago).toBe("pago-2");
+    expect(guardado?.requiereRevision).toBe(true);
+    expect(avisos).toEqual(["aviso_pago_revisar"]);
+    // Al comprador no se le vuelve a confirmar el pago.
+    expect(emails).toEqual([]);
+    const ultimo = (await repositorio.historial(pedido.id)).at(-1);
+    expect(ultimo).toMatchObject({ de: "pagado", a: "pagado" });
+    expect(ultimo?.detalle).toContain("pago-1");
+    expect(ultimo?.detalle).toContain("pago-2");
+  });
+
+  it("aunque el segundo sea por otro monto, es un cobro de más del pedido ya pagado", async () => {
+    const pedido = await pagadoDosVeces(500);
+
+    expect(await procesarNotificacionPago(deps(), "pago-2")).toEqual({
+      resultado: "pago_duplicado",
+      pedidoId: pedido.id,
+    });
+    expect((await repositorio.obtenerPorId(pedido.id))?.estado).toBe("pagado");
+  });
+
+  it("las notificaciones repetidas de cualquiera de los dos no vuelven a avisar", async () => {
+    const pedido = await pagadoDosVeces();
+    await procesarNotificacionPago(deps(), "pago-2");
+    await marcarPagoRevisado(pedidos, pedido.id, "devuelto", NOAH_ADMIN);
+    avisos.length = 0;
+
+    await procesarNotificacionPago(deps(), "pago-1");
+    await procesarNotificacionPago(deps(), "pago-2");
+
+    expect(avisos).toEqual([]);
+    const guardado = await repositorio.obtenerPorId(pedido.id);
+    expect(guardado?.mercadoPagoPago).toBe("pago-2");
+    expect(guardado?.requiereRevision).toBe(false);
   });
 });
 

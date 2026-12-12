@@ -145,6 +145,7 @@ export function aPedido(fila: FilaPedido): Pedido {
     comprobanteRuta: fila.comprobanteRuta,
     comprobanteSubidoEn: fila.comprobanteSubidoEn,
     recordatorioEnviadoEn: fila.recordatorioEnviadoEn,
+    mercadoPagoPreferencia: fila.mercadoPagoPreferencia,
     mercadoPagoPago: fila.mercadoPagoPago,
     numeroSeguimiento: fila.numeroSeguimiento,
     empresaEnvio: fila.empresaEnvio,
@@ -315,6 +316,19 @@ export class RepositorioPedidosPrisma implements RepositorioPedidos {
       data: { recordatorioEnviadoEn: enviadoEn },
     });
     return count === 1;
+  }
+
+  async guardarLinkPago(id: string, url: string): Promise<string | null> {
+    // UPDATE condicional: con dos clics a la vez, gana el primero y el otro lee su link.
+    await this.db.pedido.updateMany({
+      where: { id, estado: "pendiente_pago", mercadoPagoPreferencia: null },
+      data: { mercadoPagoPreferencia: url },
+    });
+    const fila = await this.db.pedido.findUnique({
+      where: { id },
+      select: { estado: true, mercadoPagoPreferencia: true },
+    });
+    return fila?.estado === "pendiente_pago" ? fila.mercadoPagoPreferencia : null;
   }
 
   async listarDespachadosAntesDe(despachadosAntesDe: Date): Promise<Pedido[]> {

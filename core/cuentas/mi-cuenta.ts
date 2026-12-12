@@ -165,13 +165,16 @@ export type ErrorCambioContrasenia =
 
 const claveCambio = (usuarioId: string) => `contrasenia:usuario:${usuarioId}`;
 
-/** Cambia la contraseña pidiendo la actual. Los errores con la actual cuentan como intentos. */
+/**
+ * Cambia la contraseña pidiendo la actual. Los errores con la actual cuentan como intentos. Cierra
+ * las demás sesiones de la cuenta; quien la cambió sigue adentro con una cookie nueva.
+ */
 export async function cambiarContrasenia(
   deps: DependenciasMiCuenta,
   usuarioId: string,
   actual: string,
   nueva: string,
-): Promise<{ ok: true } | { ok: false; error: ErrorCambioContrasenia }> {
+): Promise<{ ok: true; usuario: UsuarioSesion } | { ok: false; error: ErrorCambioContrasenia }> {
   if (typeof nueva !== "string" || !contraseniaValida(nueva)) {
     return { ok: false, error: "contrasenia_invalida" };
   }
@@ -189,11 +192,13 @@ export async function cambiarContrasenia(
     await deps.intentos.registrar(claveCambio(usuarioId), deps.reloj.ahora());
     return { ok: false, error: "contrasenia_incorrecta" };
   }
-  await deps.usuarios.actualizar(usuarioId, {
+  // Sube la versión de sesión: cierra las demás sesiones. Quien la cambió recibe una cookie nueva.
+  const actualizado = await deps.usuarios.actualizar(usuarioId, {
     passwordHash: await deps.hasheador.hashear(nueva),
+    versionSesion: usuario.versionSesion + 1,
   });
   await deps.intentos.limpiar(claveCambio(usuarioId));
-  return { ok: true };
+  return { ok: true, usuario: aSesion(actualizado) };
 }
 
 /** Lo que mira core/resenas de un pedido de la cuenta. */
