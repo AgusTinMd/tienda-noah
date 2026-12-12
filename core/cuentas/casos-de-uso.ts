@@ -135,7 +135,8 @@ export async function ingresarConContrasenia(
  * - Si esa cuenta de Google ya está vinculada, entra a ese usuario (aunque cambie el email).
  * - Si no, y hay un usuario con el mismo email, se vincula: Google garantiza que el email es de
  *   quien entra. Si ese usuario no tenía el email verificado, se borra su contraseña, porque pudo
- *   haberla creado otra persona con ese email (sin verificación de email todavía).
+ *   haberla creado otra persona con ese email (sin verificación de email todavía), y se
+ *   cierran las sesiones abiertas de esa cuenta.
  * - Si no, se crea el usuario, con el email ya verificado y sin contraseña.
  * Solo se aceptan emails que Google marca como verificados.
  */
@@ -160,10 +161,13 @@ export async function ingresarConGoogle(
   let usuario = await deps.usuarios.porEmail(email);
   if (usuario) {
     if (!usuario.emailVerificado) {
+      // Quien la registró pudo dejar una sesión abierta: se cierran todas (la de Google sale
+      // con la versión nueva).
       usuario = await deps.usuarios.actualizar(usuario.id, {
         emailVerificado: ahora,
         passwordHash: null,
         imagen: usuario.imagen ?? perfil.imagen,
+        versionSesion: usuario.versionSesion + 1,
       });
     }
   } else {

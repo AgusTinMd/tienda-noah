@@ -268,6 +268,29 @@ describe("ingresarConGoogle", () => {
     ).toEqual({ ok: false, error: "credenciales_invalidas" });
   });
 
+  it("al vincular una cuenta con email sin verificar, cierra las sesiones abiertas de esa cuenta", async () => {
+    // Alguien registró el email de Ana con su propia contraseña y tiene una sesión abierta.
+    const r = await registrarse(deps, datos, "1.1.1.1");
+    if (!r.ok) throw new Error("no se registró");
+    const versionDelIntruso = (await usuarios.porId(r.usuario.id))!.versionSesion;
+
+    // Ana entra con Google: la cuenta pasa a ser suya.
+    const g = await ingresarConGoogle(deps, google);
+
+    const u = await usuarios.porEmail("ana@example.com");
+    expect(sesionVigente(versionDelIntruso, u)).toBe(false);
+    // La sesión nueva de Ana sale con la versión actual.
+    expect(g.ok && sesionVigente(u!.versionSesion, u)).toBe(true);
+  });
+
+  it("si la cuenta ya estaba verificada, entrar con Google no cierra las otras sesiones", async () => {
+    await registrarse(deps, datos, "1.1.1.1");
+    const antes = await usuarios.porEmail("ana@example.com");
+    await usuarios.actualizar(antes!.id, { emailVerificado: new Date("2026-12-01T00:00:00Z") });
+    await ingresarConGoogle(deps, google);
+    expect((await usuarios.porEmail("ana@example.com"))?.versionSesion).toBe(antes!.versionSesion);
+  });
+
   it("si el email ya estaba verificado, la contraseña se mantiene", async () => {
     await registrarse(deps, datos, "1.1.1.1");
     const u = await usuarios.porEmail("ana@example.com");
