@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Boton } from "@/componentes/Boton";
-import { nombreEmpresa } from "@/componentes/envio";
+import { NOMBRES_EMPRESA_ENVIO } from "@/app/acciones/tipos";
 import { formatearPrecio } from "@/componentes/formato";
 import { IconoAlerta, IconoSumar } from "@/componentes/iconos";
 import { Insignia } from "@/componentes/Insignia";
@@ -12,14 +12,7 @@ import { Tarjeta } from "@/componentes/Tarjeta";
 import { Interruptor } from "../_piezas/Interruptor";
 import { ListaOrdenable } from "../_piezas/ListaOrdenable";
 import type { AccionesZonas, ZonaPanel } from "./tipos";
-import {
-  empresasDeZona,
-  enLista,
-  hrefNuevaZona,
-  hrefZona,
-  provinciasSinZona,
-  resumenProvincias,
-} from "./vista";
+import { enLista, hrefNuevaZona, hrefZona, provinciasSinZona, resumenProvincias } from "./vista";
 
 type Resultado = { ok: true } | { ok: false; mensaje: string };
 
@@ -145,10 +138,10 @@ export function ListaZonas({
                     : ""}
                 </p>
                 <ul className="mt-1">
-                  {empresasDeZona(z).map((o) => (
+                  {z.tarifas.map((o) => (
                     <li key={o.empresa}>
-                      <span className="text-sm">{nombreEmpresa(o.empresa)}: </span>
-                      <strong>{o.costo === 0 ? "Gratis" : formatearPrecio(o.costo)}</strong>
+                      <span className="text-sm">{NOMBRES_EMPRESA_ENVIO[o.empresa]}: </span>
+                      <strong>{o.precio === 0 ? "Gratis" : formatearPrecio(o.precio)}</strong>
                       {o.plazoEstimado ? (
                         <span className="text-sm text-texto-suave"> · {o.plazoEstimado}</span>
                       ) : null}

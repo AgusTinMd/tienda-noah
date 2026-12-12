@@ -10,7 +10,13 @@ import {
   marcarPagoRevisado,
   rechazarTransferencia,
 } from "@/app/acciones/panel/pedidos";
-import type { DetallePedidoPanel, ResultadoAccionPanel } from "@/app/acciones/tipos";
+import {
+  EMPRESAS_ENVIO,
+  NOMBRES_EMPRESA_ENVIO,
+  type DetallePedidoPanel,
+  type EmpresaEnvio,
+  type ResultadoAccionPanel,
+} from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
 import { EnlaceSeguimiento } from "@/componentes/EnlaceSeguimiento";
@@ -31,17 +37,15 @@ const fecha = (d: Date | string) => fechaConHora(new Date(d));
 type Dialogos = "rechazar" | "cancelar" | "revisado" | "despachar" | null;
 
 /** Empresas de envío que ofrece el diálogo de despacho. La primera es la de siempre. */
-export const EMPRESAS_ENVIO = ["Andreani", "Correo Argentino", "OCA", "Otra"] as const;
+/** Al despachar arranca elegida la empresa que eligió quien compró (o la primera). */
+export const empresaParaDespachar = (elegida: EmpresaEnvio | null): EmpresaEnvio =>
+  elegida ?? EMPRESAS_ENVIO[0];
 
-/** Al despachar arranca elegida la empresa que eligió quien compró (o Andreani). */
-export const empresaParaDespachar = (elegida: string | null): string =>
-  EMPRESAS_ENVIO.find((e) => e === elegida) ?? EMPRESAS_ENVIO[0];
-
-/** Despachar un pedido (despacharPedido). La empresa va vacía cuando es Andreani. */
+/** Despachar un pedido (despacharPedido). Sin empresa queda la que eligió quien compró. */
 export type Despachar = (
   id: string,
   numeroSeguimiento: string,
-  empresa?: string,
+  empresa?: EmpresaEnvio,
 ) => Promise<ResultadoAccionPanel>;
 
 function Bloque({
@@ -133,8 +137,9 @@ export function DetallePedido({
   const [aviso, setAviso] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogos>(null);
   const [texto, setTexto] = useState("");
-  const [empresa, setEmpresa] = useState<string>(() => empresaParaDespachar(inicial.empresaEnvio));
-  const [otraEmpresa, setOtraEmpresa] = useState("");
+  const [empresa, setEmpresa] = useState<EmpresaEnvio>(() =>
+    empresaParaDespachar(inicial.empresaEnvio),
+  );
 
   const p = pedido;
   /** Solo un pedido que espera la transferencia puede tener el comprobante pendiente. */
@@ -146,7 +151,6 @@ export function DetallePedido({
     setAviso(null);
     setTexto("");
     setEmpresa(empresaParaDespachar(pedido.empresaEnvio));
-    setOtraEmpresa("");
     setDialogo(d);
   }
 
@@ -375,12 +379,15 @@ export function DetallePedido({
             <Bloque titulo="Seguimiento">
               {p.numeroSeguimiento ? (
                 <DatoCopiable
-                  etiqueta={`Número de ${p.empresaEnvio ?? "Andreani"}`}
+                  etiqueta={`Número de ${p.nombreEmpresaEnvio ?? "Andreani"}`}
                   valor={p.numeroSeguimiento}
                 />
               ) : null}
               {p.urlSeguimiento ? (
-                <EnlaceSeguimiento url={p.urlSeguimiento} empresa={p.empresaEnvio ?? "Andreani"} />
+                <EnlaceSeguimiento
+                  url={p.urlSeguimiento}
+                  empresa={p.nombreEmpresaEnvio ?? "Andreani"}
+                />
               ) : null}
               {p.despachadoEn ? (
                 <p className="text-sm text-texto-suave">Despachado el {fecha(p.despachadoEn)}.</p>
@@ -448,7 +455,7 @@ export function DetallePedido({
               <Linea a="Subtotal" b={formatearPrecio(p.subtotal)} />
               {p.tieneFisicos ? (
                 <Linea
-                  a={p.empresaEnvio ? `Envío (${p.empresaEnvio})` : "Envío"}
+                  a={p.nombreEmpresaEnvio ? `Envío (${p.nombreEmpresaEnvio})` : "Envío"}
                   b={formatearPrecio(p.costoEnvio)}
                 />
               ) : null}
@@ -472,9 +479,9 @@ export function DetallePedido({
 
           {p.direccion ? (
             <Bloque titulo="Envío">
-              {p.empresaEnvio ? (
+              {p.nombreEmpresaEnvio ? (
                 <p className="mb-2">
-                  Por <strong>{p.empresaEnvio}</strong>
+                  Por <strong>{p.nombreEmpresaEnvio}</strong>
                   <span className="text-sm text-texto-suave">
                     {p.numeroSeguimiento ? "" : " · la eligió quien compró"}
                   </span>
@@ -616,11 +623,9 @@ export function DetallePedido({
             ev.preventDefault();
             if (!despachar) return;
             const numero = texto.replace(/\s+/g, "");
-            const nombreEmpresa = empresa === "Otra" ? otraEmpresa.trim() : empresa;
             if (!numero) return setError("Escribí el número de seguimiento.");
-            if (!nombreEmpresa) return setError("Escribí el nombre de la empresa de envío.");
             ejecutar(
-              () => despachar(p.id, numero, nombreEmpresa === "Andreani" ? "" : nombreEmpresa),
+              () => despachar(p.id, numero, empresa),
               `Listo: el pedido está en camino. Le mandamos a ${nombre} el email con el número de seguimiento.`,
             );
           }}
@@ -633,31 +638,26 @@ export function DetallePedido({
             etiqueta="Empresa"
             className="mt-4"
             value={empresa}
-            onChange={(ev) => setEmpresa(ev.target.value)}
-            opciones={EMPRESAS_ENVIO.map((e) => ({ valor: e, texto: e }))}
+            onChange={(ev) => setEmpresa(ev.target.value as EmpresaEnvio)}
+            ayuda={
+              p.empresaEnvio
+                ? `${p.nombreEmpresaEnvio} es la que eligió ${nombre}. Si lo mandás con otra, cambiala.`
+                : undefined
+            }
+            opciones={EMPRESAS_ENVIO.map((e) => ({ valor: e, texto: NOMBRES_EMPRESA_ENVIO[e] }))}
           />
-          {empresa === "Otra" ? (
-            <Campo
-              etiqueta="Nombre de la empresa"
-              className="mt-3"
-              value={otraEmpresa}
-              onChange={(ev) => setOtraEmpresa(ev.target.value)}
-              maxLength={40}
-              required
-            />
-          ) : null}
           <Campo
             etiqueta="Número de seguimiento"
             className="mt-3"
             value={texto}
             onChange={(ev) => setTexto(ev.target.value)}
             ayuda={
-              empresa === "Andreani"
+              empresa === "andreani"
                 ? "Son 15 números. Lo encontrás en el ticket de Andreani."
                 : "Lo encontrás en el ticket del envío."
             }
             autoComplete="off"
-            inputMode={empresa === "Andreani" ? "numeric" : "text"}
+            inputMode={empresa === "andreani" ? "numeric" : "text"}
             maxLength={60}
             required
           />

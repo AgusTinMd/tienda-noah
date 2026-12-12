@@ -7,7 +7,7 @@ import { Boton } from "@/componentes/Boton";
 import { Campo } from "@/componentes/Campo";
 import { Tarjeta } from "@/componentes/Tarjeta";
 import { PROVINCIAS } from "@/core/envios/zonas";
-import type { ClaveEmpresa } from "@/componentes/envio";
+import { EMPRESAS_ENVIO, type EmpresaEnvio, type TarifaEnvio } from "@/app/acciones/tipos";
 import { Dialogo } from "../_piezas/Dialogo";
 import { Interruptor } from "../_piezas/Interruptor";
 import { leerPrecio, precioEnCampo } from "../productos/vista";
@@ -26,21 +26,20 @@ import {
 } from "./EnvioPorEmpresa";
 import { hrefZona, hrefZonas, leerCodigosPostales } from "./vista";
 
-type Errores = Partial<Record<CampoZona | "empresas", string>>;
+type Errores = Partial<Record<CampoZona, string>>;
 
-/**
- * Provisorio hasta el contrato del Backend: la zona trae un solo precio (el de Andreani) y Correo
- * Argentino arranca sin ofrecer.
- */
+/** Los campos de cada empresa: las que tienen tarifa, ofrecidas. Una zona nueva arranca con Andreani. */
 function valoresDe(zona: ZonaPanel | null): ValoresEmpresas {
-  return {
-    andreani: {
-      ofrecer: true,
-      precio: zona ? precioEnCampo(zona.precio) : "",
-      plazo: zona?.plazoEstimado ?? "",
-    },
-    correo_argentino: { ofrecer: false, precio: "", plazo: "" },
-  };
+  return Object.fromEntries(
+    EMPRESAS_ENVIO.map((empresa) => {
+      const t = zona?.tarifas.find((x) => x.empresa === empresa);
+      const ofrecer = zona ? Boolean(t) : empresa === EMPRESAS_ENVIO[0];
+      return [
+        empresa,
+        { ofrecer, precio: t ? precioEnCampo(t.precio) : "", plazo: t?.plazoEstimado ?? "" },
+      ];
+    }),
+  ) as ValoresEmpresas;
 }
 
 /** Crear o editar una zona de envío. */
@@ -88,10 +87,10 @@ export function FormularioZona({
     setAviso(null);
     const e: Errores = {};
     const ee: ErroresEmpresas = {};
-    const ofrecidas = (Object.keys(empresas) as ClaveEmpresa[]).filter((k) => empresas[k].ofrecer);
+    const ofrecidas = EMPRESAS_ENVIO.filter((k) => empresas[k].ofrecer);
     const precios = Object.fromEntries(
       ofrecidas.map((k) => [k, leerPrecio(empresas[k].precio)]),
-    ) as Partial<Record<ClaveEmpresa, number | null>>;
+    ) as Partial<Record<EmpresaEnvio, number | null>>;
     const leidos = leerCodigosPostales(codigos);
     if (!nombre.trim()) e.nombre = "Escribí el nombre de la zona.";
     if (ofrecidas.length === 0) e.empresas = "Ofrecé al menos una empresa en la zona.";
@@ -109,12 +108,14 @@ export function FormularioZona({
       enfocarError();
       return;
     }
-    // Provisorio: el contrato de hoy guarda un solo precio, el de la primera empresa ofrecida.
-    const principal = ofrecidas[0];
+    const tarifas: TarifaEnvio[] = ofrecidas.map((empresa) => ({
+      empresa,
+      precio: precios[empresa] ?? 0,
+      plazoEstimado: empresas[empresa].plazo.trim(),
+    }));
     const datos: DatosZonaEntrada = {
       nombre: nombre.trim(),
-      precio: precios[principal] ?? 0,
-      plazoEstimado: empresas[principal].plazo.trim(),
+      tarifas,
       provincias,
       codigosPostales: leidos.codigos,
       activa,
@@ -126,11 +127,13 @@ export function FormularioZona({
       if (!r) return setError("Algo falló de nuestro lado. Probá de nuevo en un rato.");
       if (!r.ok) {
         const campo = CAMPO_DEL_ERROR[r.error];
-        if (campo === "precio" || campo === "plazoEstimado") {
+        if ((campo === "precio" || campo === "plazoEstimado") && r.empresa) {
           setErrores({});
           setErroresEmpresas({
-            [principal]: { [campo === "precio" ? "precio" : "plazo"]: r.mensaje },
+            [r.empresa]: { [campo === "precio" ? "precio" : "plazo"]: r.mensaje },
           });
+        } else if (campo === "precio" || campo === "plazoEstimado" || campo === "empresas") {
+          setErrores({ empresas: r.mensaje });
         } else setErrores(campo ? { [campo]: r.mensaje } : {});
         setError(campo ? "Revisá los campos marcados." : r.mensaje);
         enfocarError();

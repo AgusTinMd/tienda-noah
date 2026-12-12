@@ -4,20 +4,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { cotizarEnvio, crearPedido } from "@/app/acciones/checkout";
-import type { MedioPago } from "@/app/acciones/tipos";
+import type { EmpresaEnvio, MedioPago, ResultadoEnvio } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoSelector } from "@/componentes/Campo";
 import { unir } from "@/componentes/clases";
 import { ElegirEnvio } from "@/componentes/ElegirEnvio";
-import { masBarata, nombreEmpresa as nombreDe, type ClaveEmpresa } from "@/componentes/envio";
+import { masBarata } from "@/componentes/envio";
 import { formatearPrecio } from "@/componentes/formato";
 import { ResumenCompra } from "@/componentes/ResumenCompra";
-import { opcionesDe, type CotizacionEnvio } from "./opciones-envio";
 import { recordarPedido } from "./ultimo-pedido";
 
 /** Texto para direcciones a las que no llega el envío (reemplaza al genérico del servidor). */
 export const TEXTO_SIN_ENVIO =
   "Por ahora no llegamos a esa dirección. Escribinos y buscamos otra forma de hacerte llegar el pedido.";
+
+/** Las empresas que envían a la dirección cotizada, de la más barata a la más cara. */
+const opcionesDe = (r: ResultadoEnvio) => (r.ok && r.requiereEnvio ? r.opciones : []);
 
 export interface LineaResumen {
   clave: string;
@@ -29,7 +31,7 @@ export interface LineaResumen {
 type Cotizacion =
   | { estado: "sin_datos" }
   | { estado: "cargando" }
-  | { estado: "lista"; resultado: CotizacionEnvio; destino: string };
+  | { estado: "lista"; resultado: ResultadoEnvio; destino: string };
 
 const opcionesPago: { valor: MedioPago; titulo: string; detalle: string }[] = [
   {
@@ -63,14 +65,14 @@ export function FormularioCheckout({
   requiereEnvio: boolean;
   provincias: readonly string[];
   /** Para las vistas previas: por defecto, las acciones del servidor. */
-  cotizar?: (destino: { provincia: string; codigoPostal: string }) => Promise<CotizacionEnvio>;
+  cotizar?: typeof cotizarEnvio;
   crear?: typeof crearPedido;
 }) {
   const router = useRouter();
   const id = useId();
   const formulario = useRef<HTMLFormElement>(null);
   const [cotizacion, setCotizacion] = useState<Cotizacion>({ estado: "sin_datos" });
-  const [empresa, setEmpresa] = useState<ClaveEmpresa | null>(null);
+  const [empresa, setEmpresa] = useState<EmpresaEnvio | null>(null);
   const [error, setError] = useState<{ mensaje: string; alCarrito: boolean } | null>(null);
   const [errorEnvio, setErrorEnvio] = useState("");
   const [enviando, iniciar] = useTransition();
@@ -90,16 +92,21 @@ export function FormularioCheckout({
     return () => window.removeEventListener("pageshow", alVolver);
   }, [router]);
 
-  async function cotizar() {
+  /**
+   * Cotiza la dirección del formulario. Con `repetir`, vuelve a cotizar la última consultada: se
+   * usa al confirmar, cuando el formulario está deshabilitado y sus campos no se pueden leer.
+   */
+  async function cotizar(repetir = false) {
     const datos = new FormData(formulario.current ?? undefined);
-    const provincia = String(datos.get("provincia") ?? "");
-    const codigoPostal = String(datos.get("codigoPostal") ?? "").trim();
+    const [provincia = "", codigoPostal = ""] = repetir
+      ? ultimaConsulta.current.split("|")
+      : [String(datos.get("provincia") ?? ""), String(datos.get("codigoPostal") ?? "").trim()];
     if (!provincia || codigoPostal.length < 4) {
       setCotizacion({ estado: "sin_datos" });
       return;
     }
     const consulta = `${provincia}|${codigoPostal}`;
-    if (consulta === ultimaConsulta.current) return;
+    if (consulta === ultimaConsulta.current && !repetir) return;
     ultimaConsulta.current = consulta;
     setErrorEnvio("");
     setCotizacion({ estado: "cargando" });
@@ -138,6 +145,7 @@ export function FormularioCheckout({
                 codigoPostal: texto("codigoPostal"),
               }
             : null,
+          empresaEnvio: requiereEnvio ? empresa : null,
           medioPago: (texto("medioPago") || "mercadopago") as MedioPago,
         });
         if (resultado.ok) {
@@ -151,7 +159,14 @@ export function FormularioCheckout({
           return;
         }
         if (resultado.error === "sin_envio") setErrorEnvio(TEXTO_SIN_ENVIO);
-        else if (resultado.error === "falta_direccion") setErrorEnvio(resultado.mensaje);
+        else if (resultado.error === "falta_empresa_envio")
+          setErrorEnvio("Elegí con qué empresa te lo mandamos.");
+        else if (resultado.error === "empresa_envio_no_disponible") {
+          // Cambió la tarifa de la zona: se vuelve a cotizar para mostrar las opciones de ahora.
+          void cotizar(true).then(() =>
+            setErrorEnvio("Cambiaron las opciones de envío para tu dirección. Elegí de nuevo."),
+          );
+        } else if (resultado.error === "falta_direccion") setErrorEnvio(resultado.mensaje);
         else {
           setError({
             mensaje: resultado.mensaje,
@@ -226,7 +241,7 @@ export function FormularioCheckout({
                 required
                 defaultValue=""
                 autoComplete="address-level1"
-                onChange={cotizar}
+                onChange={() => cotizar()}
                 opciones={[
                   { valor: "", texto: "Elegí tu provincia" },
                   ...provincias.map((provincia) => ({ valor: provincia, texto: provincia })),
@@ -239,7 +254,7 @@ export function FormularioCheckout({
                 inputMode="numeric"
                 autoComplete="postal-code"
                 maxLength={8}
-                onBlur={cotizar}
+                onBlur={() => cotizar()}
               />
             </div>
             <Campo
@@ -265,14 +280,12 @@ export function FormularioCheckout({
             >
               {errorEnvio || textoEnvio}
             </p>
-            {!errorEnvio ? (
-              <ElegirEnvio
-                opciones={opciones}
-                elegida={empresa}
-                alElegir={setEmpresa}
-                destino={destino}
-              />
-            ) : null}
+            <ElegirEnvio
+              opciones={opciones}
+              elegida={empresa}
+              alElegir={setEmpresa}
+              destino={destino}
+            />
           </fieldset>
         ) : (
           <p className="rounded-campo bg-banda px-4 py-3 text-sm">
@@ -312,8 +325,7 @@ export function FormularioCheckout({
           })),
           { etiqueta: "Subtotal", valor: formatearPrecio(subtotal) },
           {
-            etiqueta:
-              opcion && opciones.length > 1 ? `Envío (${nombreDe(opcion.empresa)})` : "Envío",
+            etiqueta: opcion && opciones.length > 1 ? `Envío (${opcion.nombreEmpresa})` : "Envío",
             valor:
               costoEnvio === null ? (
                 <span className="font-semibold text-texto-suave">Elegí provincia y CP</span>

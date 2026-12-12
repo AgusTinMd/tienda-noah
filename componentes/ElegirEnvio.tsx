@@ -2,7 +2,8 @@
 
 import { useId } from "react";
 import { unir } from "./clases";
-import { nombreEmpresa, textoPlazo, type ClaveEmpresa, type OpcionEnvio } from "./envio";
+import type { EmpresaEnvio, OpcionEnvio } from "@/app/acciones/tipos";
+import { textoPlazo } from "./envio";
 import { formatearPrecio } from "./formato";
 
 const precio = (costo: number) => (costo === 0 ? "Gratis" : formatearPrecio(costo));
@@ -19,8 +20,8 @@ export function ElegirEnvio({
   destino,
 }: {
   opciones: readonly OpcionEnvio[];
-  elegida: ClaveEmpresa | null;
-  alElegir: (empresa: ClaveEmpresa) => void;
+  elegida: EmpresaEnvio | null;
+  alElegir: (empresa: EmpresaEnvio) => void;
   name?: string;
   /** Para el título, p. ej. "Tucumán, CP 4000". */
   destino?: string;
@@ -34,7 +35,7 @@ export function ElegirEnvio({
       <div className="rounded-2xl bg-banda p-4">
         <input type="hidden" name={name} value={o.empresa} />
         <p className="flex items-baseline justify-between gap-3">
-          <span className="font-extrabold">{nombreEmpresa(o.empresa)}</span>
+          <span className="font-extrabold">{o.nombreEmpresa}</span>
           <span className="font-extrabold">{precio(o.costo)}</span>
         </p>
         <p className="text-sm text-texto-suave">
@@ -70,7 +71,7 @@ export function ElegirEnvio({
               className="size-5 shrink-0 accent-oscuro"
             />
             <span className="min-w-0 flex-1">
-              <span className="block font-extrabold">{nombreEmpresa(o.empresa)}</span>
+              <span className="block font-extrabold">{o.nombreEmpresa}</span>
               {plazo ? <span className="block text-sm text-texto-suave">{plazo}</span> : null}
             </span>
             <span className="font-extrabold">{precio(o.costo)}</span>

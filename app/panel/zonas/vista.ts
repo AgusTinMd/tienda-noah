@@ -1,4 +1,3 @@
-import type { OpcionEnvio } from "@/componentes/envio";
 import { claveProvincia, normalizarCodigoPostal, PROVINCIAS } from "@/core/envios/zonas";
 import { secciones } from "../navegacion";
 import type { ZonaPanel } from "./tipos";
@@ -51,12 +50,4 @@ export function leerCodigosPostales(texto: string): { codigos: string[]; invalid
     else if (!codigos.includes(codigo)) codigos.push(codigo);
   }
   return { codigos, invalidos };
-}
-
-/**
- * Las empresas que ofrece una zona. Provisorio hasta el contrato del Backend: la zona trae un
- * solo precio, el de Andreani.
- */
-export function empresasDeZona(zona: ZonaPanel): OpcionEnvio[] {
-  return [{ empresa: "andreani", costo: zona.precio, plazoEstimado: zona.plazoEstimado }];
 }

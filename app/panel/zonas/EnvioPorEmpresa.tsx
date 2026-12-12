@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { Campo } from "@/componentes/Campo";
-import { EMPRESAS, type ClaveEmpresa } from "@/componentes/envio";
+import { EMPRESAS_ENVIO, NOMBRES_EMPRESA_ENVIO, type EmpresaEnvio } from "@/app/acciones/tipos";
 
 export interface ValorEmpresa {
   ofrecer: boolean;
@@ -11,8 +11,8 @@ export interface ValorEmpresa {
   plazo: string;
 }
 
-export type ValoresEmpresas = Record<ClaveEmpresa, ValorEmpresa>;
-export type ErroresEmpresas = Partial<Record<ClaveEmpresa, { precio?: string; plazo?: string }>>;
+export type ValoresEmpresas = Record<EmpresaEnvio, ValorEmpresa>;
+export type ErroresEmpresas = Partial<Record<EmpresaEnvio, { precio?: string; plazo?: string }>>;
 
 /**
  * Precio y plazo de cada empresa en una zona, con la casilla para ofrecerla o no. Quien compra
@@ -25,7 +25,7 @@ export function EnvioPorEmpresa({
   errorGeneral,
 }: {
   valores: ValoresEmpresas;
-  cambiar: (empresa: ClaveEmpresa, cambio: Partial<ValorEmpresa>) => void;
+  cambiar: (empresa: EmpresaEnvio, cambio: Partial<ValorEmpresa>) => void;
   errores?: ErroresEmpresas;
   /** P. ej. "Ofrecé al menos una empresa". */
   errorGeneral?: string;
@@ -44,7 +44,8 @@ export function EnvioPorEmpresa({
         elige; arranca marcada la más barata. El plazo es opcional y lo ve quien compra.
       </p>
       {errorGeneral ? <p className="text-sm font-bold text-error">{errorGeneral}</p> : null}
-      {EMPRESAS.map(({ clave, nombre }) => {
+      {EMPRESAS_ENVIO.map((clave) => {
+        const nombre = NOMBRES_EMPRESA_ENVIO[clave];
         const v = valores[clave];
         const e = errores[clave] ?? {};
         return (
