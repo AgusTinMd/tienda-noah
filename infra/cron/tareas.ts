@@ -1,4 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { purgarIntentosViejos } from "@/core/cuentas/casos-de-uso";
+import type { RegistroIntentos } from "@/core/cuentas/puertos";
 import { reintentarEmails, type DependenciasEmails } from "@/core/emails/casos-de-uso";
 import {
   entregarDespachadosAntiguos,
@@ -7,7 +9,10 @@ import {
   type DependenciasPedidos,
 } from "@/core/pedidos/casos-de-uso";
 
-export type DependenciasCron = DependenciasPedidos & { emails: DependenciasEmails };
+export type DependenciasCron = DependenciasPedidos & {
+  emails: DependenciasEmails;
+  intentos: RegistroIntentos;
+};
 
 /**
  * Tareas programadas. Todas se pueden correr las veces que haga falta sin efectos dobles:
@@ -21,6 +26,7 @@ const TAREAS = {
   recordatorios: (d: DependenciasCron) => enviarRecordatoriosTransferencia(d),
   entregas: (d: DependenciasCron) => entregarDespachadosAntiguos(d),
   emails: (d: DependenciasCron) => reintentarEmails(d.emails),
+  intentos: (d: DependenciasCron) => purgarIntentosViejos(d),
 } as const;
 
 type TareaSimple = keyof typeof TAREAS;

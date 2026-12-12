@@ -4,6 +4,7 @@ import {
   esAdmin,
   ingresarConContrasenia,
   ingresarConGoogle,
+  purgarIntentosViejos,
   registrarse,
   type DependenciasCuentas,
 } from "./casos-de-uso";
@@ -394,5 +395,31 @@ describe("una cuenta nueva", () => {
     );
     if (!r.ok) throw new Error(r.error);
     expect((await usuarios.porId(r.usuario.id))?.versionSesion).toBe(0);
+  });
+});
+
+describe("purgarIntentosViejos", () => {
+  it("borra los intentos de más de un día, de todas las claves, y deja los recientes", async () => {
+    const hace = (ms: number) => new Date(ahora.getTime() - ms);
+    await intentos.registrar(
+      "ingreso:email:a@x.com",
+      hace(LIMITES_CUENTAS.retencionIntentosMs + MINUTO),
+    );
+    await intentos.registrar(
+      "registro:ip:1.1.1.1",
+      hace(LIMITES_CUENTAS.retencionIntentosMs + MINUTO),
+    );
+    await intentos.registrar("ingreso:email:a@x.com", hace(5 * MINUTO));
+
+    expect(await purgarIntentosViejos(deps)).toEqual({ borrados: 2 });
+    expect(await intentos.contarDesde("ingreso:email:a@x.com", new Date(0))).toBe(1);
+    expect(await intentos.contarDesde("registro:ip:1.1.1.1", new Date(0))).toBe(0);
+    expect(await purgarIntentosViejos(deps)).toEqual({ borrados: 0 });
+  });
+
+  it("la retención cubre las ventanas del límite de intentos", () => {
+    expect(LIMITES_CUENTAS.retencionIntentosMs).toBeGreaterThanOrEqual(
+      Math.max(LIMITES_CUENTAS.ventanaIngresoMs, LIMITES_CUENTAS.ventanaRegistroMs),
+    );
   });
 });

@@ -8,6 +8,7 @@ import {
   EnviadorFalso,
   plantillasDePrueba,
 } from "@/core/emails/pruebas/en-memoria";
+import { RegistroIntentosEnMemoria } from "@/core/cuentas/pruebas/en-memoria";
 import { autorizado, ejecutarTarea, esTareaCron, type DependenciasCron } from "./tareas";
 
 const HORA = 60 * 60 * 1000;
@@ -16,6 +17,7 @@ let repositorio: RepositorioPedidosEnMemoria;
 let deps: DependenciasCron;
 let cola: ColaEmailsEnMemoria;
 let recordatorios: string[];
+let intentos: RegistroIntentosEnMemoria;
 
 beforeEach(() => {
   ahora = new Date("2026-12-10T12:00:00-03:00");
@@ -23,6 +25,7 @@ beforeEach(() => {
   repositorio = new RepositorioPedidosEnMemoria({ pin: 3 });
   recordatorios = [];
   cola = new ColaEmailsEnMemoria();
+  intentos = new RegistroIntentosEnMemoria();
   let token = 0;
   deps = {
     repositorio,
@@ -41,6 +44,7 @@ beforeEach(() => {
     avisar: async (pedido, tipo) => {
       if (tipo === "recordatorio_transferencia") recordatorios.push(pedido.id);
     },
+    intentos,
     emails: {
       cola,
       enviador: new EnviadorFalso(),
@@ -116,6 +120,7 @@ describe("ejecutarTarea", () => {
       recordatorios: { avisados: 1 },
       entregas: { entregados: 0 },
       emails: { enviados: 0, fallidos: 0, descartados: 0 },
+      intentos: { borrados: 0 },
     });
     expect(recordatorios).toEqual([nueva.id]);
     expect((await repositorio.obtenerPorId(vieja.id))?.estado).toBe("cancelado");
@@ -129,6 +134,12 @@ describe("ejecutarTarea", () => {
     const resultado = await ejecutarTarea("todas", deps);
     expect(resultado["vencer-reservas"]).toEqual({ error: "base caída" });
     expect(resultado.entregas).toEqual({ entregados: 0 });
+  });
+
+  it("'intentos' purga los intentos de ingreso de más de un día", async () => {
+    await intentos.registrar("ingreso:ip:1.1.1.1", new Date(ahora.getTime() - 25 * HORA));
+    await intentos.registrar("ingreso:ip:1.1.1.1", new Date(ahora.getTime() - HORA));
+    expect(await ejecutarTarea("intentos", deps)).toEqual({ intentos: { borrados: 1 } });
   });
 
   it("'emails' reintenta los emails pendientes", async () => {
