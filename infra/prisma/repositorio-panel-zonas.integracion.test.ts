@@ -70,6 +70,43 @@ describe("zonas de envío con Prisma", () => {
     ]);
   });
 
+  it("el precio único de la zona sigue igual a la tarifa de Andreani (versión anterior)", async () => {
+    const z = await crearZona(
+      deps,
+      {
+        ...base,
+        nombre: "Tucumán",
+        tarifas: [
+          { empresa: "correo_argentino", precio: 80000, plazoEstimado: "5 días" },
+          { empresa: "andreani", precio: 190000, plazoEstimado: "2 a 4 días" },
+        ],
+      },
+      admin,
+    );
+    if (!z.ok) throw new Error(z.error);
+    const leer = () => db.zonaEnvio.findUniqueOrThrow({ where: { id: z.zona.id } });
+    expect(await leer()).toMatchObject({ precio: 190000, plazoEstimado: "2 a 4 días" });
+
+    await editarZona(
+      deps,
+      z.zona.id,
+      { tarifas: [{ empresa: "correo_argentino", precio: 70000, plazoEstimado: "" }] },
+      admin,
+    );
+    // Sin Andreani, la más barata.
+    expect(await leer()).toMatchObject({ precio: 70000, plazoEstimado: "" });
+  });
+
+  it("una zona creada por la versión anterior, sin tarifas, cotiza su precio como Andreani", async () => {
+    await db.zonaEnvio.create({
+      data: { nombre: "Vieja", provincias: ["Salta"], precio: 99000, plazoEstimado: "3 días" },
+    });
+    const cotizador = new CotizadorPorZonas(new RepositorioZonasPrisma(db));
+    expect(
+      (await cotizador.cotizar({ provincia: "Salta", codigoPostal: "4400" }))?.opciones,
+    ).toEqual([{ empresa: "andreani", costo: 99000, plazoEstimado: "3 días" }]);
+  });
+
   it("editar las tarifas reemplaza la lista entera", async () => {
     const z = await crearZona(deps, { ...base, nombre: "Tucumán" }, admin);
     if (!z.ok) throw new Error(z.error);

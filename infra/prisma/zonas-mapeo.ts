@@ -1,4 +1,4 @@
-import { EMPRESAS_ENVIO, type ZonaEnvio } from "@/core/envios/tipos";
+import { EMPRESAS_ENVIO, tarifasDeZona, type ZonaEnvio } from "@/core/envios/tipos";
 import type { Prisma } from "@/generated/prisma/client";
 
 /** La zona con sus tarifas, como la lee el resto de infra. */
@@ -13,9 +13,13 @@ export function aZona(z: FilaZona): ZonaEnvio {
     nombre: z.nombre,
     provincias: z.provincias,
     codigosPostales: z.codigosPostales,
-    tarifas: [...z.tarifas]
-      .sort((a, b) => EMPRESAS_ENVIO.indexOf(a.empresa) - EMPRESAS_ENVIO.indexOf(b.empresa))
-      .map((t) => ({ empresa: t.empresa, precio: t.precio, plazoEstimado: t.plazoEstimado })),
+    // Una zona creada por la versión anterior no tiene tarifas: su precio único es Andreani.
+    tarifas: tarifasDeZona(
+      [...z.tarifas]
+        .sort((a, b) => EMPRESAS_ENVIO.indexOf(a.empresa) - EMPRESAS_ENVIO.indexOf(b.empresa))
+        .map((t) => ({ empresa: t.empresa, precio: t.precio, plazoEstimado: t.plazoEstimado })),
+      { precio: z.precio, plazoEstimado: z.plazoEstimado },
+    ),
     activa: z.activa,
     orden: z.orden,
   };

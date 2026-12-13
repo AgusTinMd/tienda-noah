@@ -52,6 +52,7 @@ beforeEach(async () => {
       data: {
         nombre: "Tucumán",
         provincias: ["Tucumán"],
+        precio: 2500,
         tarifas: { create: [{ empresa: "andreani", precio: 2500 }] },
       },
     })
@@ -172,6 +173,23 @@ describe("actualizar", () => {
     expect(r.ok && r.pedido.estado).toBe("cancelado");
     expect(r.ok && r.pedido.canceladoEn).toEqual(ahora);
     expect(await stockDe(sticker)).toBe(5);
+  });
+
+  it("guarda la empresa como texto, como la versión anterior, y lee lo que esa versión escribió", async () => {
+    const pedido = await creado({ estado: "pagado", venceEn: null });
+    await repositorio.actualizar(pedido.id, "pagado", { empresaEnvio: "correo_argentino" });
+    const fila = await db.pedido.findUniqueOrThrow({ where: { id: pedido.id } });
+    expect(fila.empresaEnvio).toBe("Correo Argentino");
+
+    for (const [texto, empresa] of [
+      ["Andreani", "andreani"],
+      [" correo argentino ", "correo_argentino"],
+      ["OCA", "andreani"],
+      [null, null],
+    ] as const) {
+      await db.pedido.update({ where: { id: pedido.id }, data: { empresaEnvio: texto } });
+      expect((await repositorio.obtenerPorId(pedido.id))?.empresaEnvio).toBe(empresa);
+    }
   });
 
   it("guarda el despacho con número y empresa de envío", async () => {

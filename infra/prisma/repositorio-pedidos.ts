@@ -13,6 +13,7 @@ import type {
   NuevoPedido,
   Pedido,
 } from "@/core/pedidos/tipos";
+import { empresaDesdeTexto, textoDeEmpresa } from "@/core/envios/tipos";
 
 type Transaccion = Prisma.TransactionClient;
 type FilaPedido = Prisma.PedidoGetPayload<{ include: { items: true } }>;
@@ -148,7 +149,7 @@ export function aPedido(fila: FilaPedido): Pedido {
     mercadoPagoPreferencia: fila.mercadoPagoPreferencia,
     mercadoPagoPago: fila.mercadoPagoPago,
     numeroSeguimiento: fila.numeroSeguimiento,
-    empresaEnvio: fila.empresaEnvio,
+    empresaEnvio: empresaDesdeTexto(fila.empresaEnvio),
     requiereRevision: fila.requiereRevision,
     motivoCancelacion: fila.motivoCancelacion,
     causaCancelacion: fila.causaCancelacion,
@@ -163,9 +164,10 @@ export function aPedido(fila: FilaPedido): Pedido {
 
 /** Traduce los cambios del dominio a columnas (comprador y dirección van aplanados). */
 function aColumnas(cambios: CambiosPedido): Prisma.PedidoUncheckedUpdateManyInput {
-  const { comprador, direccion, ...resto } = cambios;
+  const { comprador, direccion, empresaEnvio, ...resto } = cambios;
   return {
     ...resto,
+    ...(empresaEnvio !== undefined ? { empresaEnvio: textoDeEmpresa(empresaEnvio) } : {}),
     ...(comprador
       ? {
           emailComprador: comprador.email,
@@ -223,7 +225,7 @@ export class RepositorioPedidosPrisma implements RepositorioPedidos {
           costoEnvio: pedido.costoEnvio,
           total: pedido.total,
           zonaEnvioId: pedido.zonaEnvioId,
-          empresaEnvio: pedido.empresaEnvio,
+          empresaEnvio: textoDeEmpresa(pedido.empresaEnvio),
           medioPago: pedido.medioPago,
           estado: pedido.estado,
           venceEn: pedido.venceEn,
