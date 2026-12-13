@@ -308,11 +308,22 @@ Lógica en `core/resenas/resenas.ts`; acciones en `app/acciones/resenas.ts` y
 - **Ficha del producto:** las aprobadas, con promedio y cantidad, cacheadas con un tag por
   producto que se renueva al moderar.
 
+## Botón de arrepentimiento
+
+Res. 424/2020. Acción `solicitarArrepentimiento` en `app/acciones/arrepentimiento.ts`; el contrato está en `app/acciones/tipos.ts`. La lógica está en `core/arrepentimiento/arrepentimiento.ts`.
+
+- **Sin sesión**, con un límite de 5 solicitudes por hora por IP.
+- **Nunca se rechaza por el pedido:** aunque el número o el email no coincidan, o hayan pasado los 10 días, la solicitud se guarda (tabla `solicitudes_arrepentimiento`) y la evalúa Noah. Si el número y el email coinciden con un pedido, queda vinculada (`pedidoId`).
+- **Código del trámite:** `ARR-` y 8 caracteres sin letras ni números que se confundan (`infra/codigo-tramite.ts`). Se muestra en pantalla y le llega por email al comprador.
+- **Emails:** salen después de responder. Al comprador, el código; a Noah (`ConfigTienda.emailAvisos`), la solicitud con el estado del pedido y los días desde la compra y la entrega. Cada uno guarda cuándo salió (`emailCompradorEn`, `avisoNoahEn`); lo que falla lo reintenta el cron `arrepentimientos`, así llega dentro de las 24 h que pide la norma.
+- **Plantillas:** `emails/plantillas-arrepentimiento.ts`.
+
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
-`recordatorios`, `entregas`, `emails`, `intentos` y `todas` (todas, en ese orden). Se pueden correr varias veces sin efectos dobles.
+`recordatorios`, `entregas`, `emails`, `intentos`, `arrepentimientos` y `todas` (todas, en ese orden). Se pueden correr varias veces sin efectos dobles.
 `intentos` borra los intentos de ingreso y registro de más de 24 h (`LIMITES_CUENTAS.retencionIntentosMs`).
+`arrepentimientos` manda los emails del botón de arrepentimiento que no salieron, de solicitudes de hasta una semana.
 
 
 - **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).

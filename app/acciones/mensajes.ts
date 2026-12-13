@@ -139,6 +139,15 @@ export const MENSAJES_ZONAS = {
   lista_invalida: "La lista cambió mientras ordenabas. Recargá la página y probá de nuevo.",
 } as const;
 
+/** Botón de arrepentimiento: qué revisar según el campo con problemas. */
+export const MENSAJES_ARREPENTIMIENTO = {
+  numeroPedido:
+    "Revisá el número de pedido: escribilo como aparece en el email, por ejemplo NS-0012.",
+  email: "Revisá el email: tiene que ser el que usaste en la compra, por ejemplo nombre@gmail.com.",
+  nombre: "Escribí tu nombre y apellido (hasta 120 letras).",
+  motivo: "El motivo es demasiado largo: hasta 1000 letras.",
+} as const;
+
 /** Textos de las ediciones del mail club. */
 export const MENSAJES_MAIL_CLUB = {
   no_autorizado: MENSAJES.no_autorizado,
