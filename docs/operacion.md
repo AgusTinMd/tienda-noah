@@ -133,6 +133,32 @@ Para correr una tarea a mano:
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/todas
 ```
 
+## Base diaria: base despierta y backup
+
+El workflow `.github/workflows/base-diaria.yml` corre todos los días (y a mano desde la pestaña
+Actions). Hace una consulta mínima a la base para que el plan gratis de Supabase no la pause por
+inactividad, y guarda un backup lógico del esquema `public` como artefacto del workflow, cifrado y
+por 30 días.
+
+Necesita dos secrets del repositorio (Settings → Secrets and variables → Actions):
+
+| Secret              | Qué es                                                                                                                                              |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_DB_URL`   | Cadena de conexión del Session pooler (puerto 5432), con la misma forma que `DIRECT_URL`. Los runners de GitHub no tienen IPv6, por eso el pooler. |
+| `BACKUP_PASSPHRASE` | Clave para cifrar el backup. El repositorio es público y sus artefactos se pueden bajar: el backup nunca se sube sin cifrar.                       |
+
+La clave del backup también tiene que guardarse fuera de GitHub: sin ella el backup no se puede
+abrir. Si falta algún secret, el workflow falla y lo dice. Los workflows programados corren solo
+desde la rama por defecto (`main`), y GitHub los pausa en un repositorio público después de 60
+días sin actividad.
+
+Para restaurar un backup (con Postgres 17 instalado):
+
+```bash
+gpg --decrypt base-AAAA-MM-DD.dump.gpg > base.dump
+pg_restore --no-owner --no-privileges --dbname "<cadena de conexión>" base.dump
+```
+
 ## Emails con dominio propio
 
 Con `onboarding@resend.dev`, Resend solo entrega al email del dueño de la cuenta. Para mandarles a

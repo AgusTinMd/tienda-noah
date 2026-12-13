@@ -1,0 +1,76 @@
+# Una vez por día: mantiene despierta la base de Supabase (el plan gratis la pausa tras unos días
+# sin actividad) y guarda un backup lógico del esquema public como artefacto del workflow.
+#
+# Secrets del repositorio (Settings → Secrets and variables → Actions):
+# - SUPABASE_DB_URL: cadena de conexión de Postgres del Session pooler (puerto 5432), la misma
+#   forma que DIRECT_URL en .env.example. Los runners de GitHub no tienen IPv6, por eso el pooler.
+# - BACKUP_PASSPHRASE: clave para cifrar el backup. El repositorio es público y cualquiera puede
+#   bajar sus artefactos: el backup nunca se sube sin cifrar. Guardarla también fuera de GitHub:
+#   sin ella el backup no se puede abrir.
+#
+# Los workflows programados corren solo desde la rama por defecto (main).
+name: Base diaria
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # 06:17 de Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: base-diaria
+  cancel-in-progress: false
+
+jobs:
+  base:
+    name: Ping y backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      # Misma versión mayor que la base: pg_dump no puede ser más viejo que el servidor.
+      IMAGEN_POSTGRES: postgres:17
+    steps:
+      - name: Verificar los secrets
+        run: |
+          faltan=""
+          [ -n "$SUPABASE_DB_URL" ] || faltan="$faltan SUPABASE_DB_URL"
+          [ -n "$BACKUP_PASSPHRASE" ] || faltan="$faltan BACKUP_PASSPHRASE"
+          if [ -n "$faltan" ]; then
+            echo "::error::Faltan secrets del repositorio:$faltan"
+            exit 1
+          fi
+
+      # La cadena de conexión va por variable de entorno, nunca en la línea de comandos.
+      - name: Ping a la base
+        run: |
+          docker run --rm -e SUPABASE_DB_URL "$IMAGEN_POSTGRES" \
+            sh -c 'psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -tAc "select 1"' > /dev/null
+          echo "La base respondió."
+
+      - name: Backup lógico (esquema public)
+        run: |
+          mkdir -p backup
+          docker run --rm -e SUPABASE_DB_URL -v "$PWD/backup:/backup" "$IMAGEN_POSTGRES" \
+            sh -c 'pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges --format=custom --file=/backup/base.dump'
+          echo "Tamaño del backup: $(du -h backup/base.dump | cut -f1)"
+
+      - name: Cifrar el backup
+        run: |
+          fecha=$(date -u +%Y-%m-%d)
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            --output "backup/base-$fecha.dump.gpg" backup/base.dump
+          shred -u backup/base.dump
+          echo "FECHA_BACKUP=$fecha" >> "$GITHUB_ENV"
+
+      - name: Guardar el backup cifrado
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-base-${{ env.FECHA_BACKUP }}
+          path: backup/base-*.dump.gpg
+          if-no-files-found: error
+          retention-days: 30
