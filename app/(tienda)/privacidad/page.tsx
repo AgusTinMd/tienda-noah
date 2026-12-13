@@ -102,8 +102,8 @@ export default function Privacidad() {
             <>
               <p>
                 Usamos cookies necesarias para el carrito y la sesión: sin ellas la tienda no
-                funciona. Las de analítica y publicidad se activan solo si las aceptás en el aviso
-                de cookies:
+                funciona. Las de analítica o publicidad, si las hubiera, se activan solo si las
+                aceptás en el aviso de cookies.
               </p>
               <p>
                 <Dato clave="analitica" />

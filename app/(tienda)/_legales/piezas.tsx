@@ -4,6 +4,7 @@ import {
   datosLegales,
   datosPendientes,
   MARCADORES,
+  preliminar as esPreliminar,
   type DatoLegal,
   type DatosLegales,
 } from "@/cliente/legales";
@@ -29,23 +30,43 @@ export function EmailContacto({ datos = datosLegales }: { datos?: DatosLegales }
   );
 }
 
-/** Aviso arriba de la página mientras falte algún dato: así no llega a producción a medias. */
+/**
+ * Avisos arriba de la página: si es una versión preliminar (políticas sin confirmar) y si falta
+ * algún dato. Así no llega a producción a medias.
+ */
 export function AvisoPendiente({
   claves,
   datos = datosLegales,
+  preliminar = esPreliminar,
 }: {
   claves: readonly DatoLegal[];
   datos?: DatosLegales;
+  preliminar?: boolean;
 }) {
   const faltan = datosPendientes(datos, claves);
-  if (faltan.length === 0) return null;
+  if (faltan.length === 0 && !preliminar) return null;
   return (
-    <div role="note" className="rounded-tarjeta bg-error-claro px-4 py-3 text-error contorno">
-      <p className="font-extrabold">Contenido pendiente de revisión</p>
-      <p className="mt-1 text-sm text-texto">
-        Faltan datos de la tienda: {faltan.map((c) => MARCADORES[c]).join(", ")}. Este texto todavía
-        no vale como versión final.
-      </p>
+    <div
+      role="note"
+      className="flex flex-col gap-2 rounded-tarjeta bg-error-claro px-4 py-3 text-error contorno"
+    >
+      {preliminar ? (
+        <div>
+          <p className="font-extrabold">Versión preliminar, pendiente de confirmación</p>
+          <p className="text-sm text-texto">
+            Las políticas de esta página son una propuesta: la tienda todavía no las confirmó.
+          </p>
+        </div>
+      ) : null}
+      {faltan.length > 0 ? (
+        <div>
+          <p className="font-extrabold">Contenido pendiente de revisión</p>
+          <p className="text-sm text-texto">
+            Faltan datos de la tienda: {faltan.map((c) => MARCADORES[c]).join(", ")}. Este texto
+            todavía no vale como versión final.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
