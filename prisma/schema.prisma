@@ -606,8 +606,10 @@ model SolicitudArrepentimiento {
   creadaEn         DateTime  @default(now())
   /// Cuándo salió el email con el código al comprador.
   emailCompradorEn DateTime?
-  /// Cuándo salió el aviso a Noah.
+  /// Cuándo salió el aviso a Noah (individual, o en el resumen del cron si es limitada).
   avisoNoahEn      DateTime?
+  /// Llegó pasado el tope por email: sin emails individuales, va en el resumen diario a Noah.
+  limitada         Boolean   @default(false)
 
   @@index([creadaEn])
   @@map("solicitudes_arrepentimiento")

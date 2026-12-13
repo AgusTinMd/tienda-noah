@@ -69,3 +69,19 @@ describe("emails del botón de arrepentimiento", () => {
     expect(e.texto).toContain("https://tienda.test/panel/pedidos/p12");
   });
 });
+
+describe("resumen de solicitudes limitadas a Noah", () => {
+  it("una por bloque, con código, datos y si coincide con un pedido", () => {
+    const e = plantillasArrepentimiento.resumenNoah([
+      datos(),
+      datos({ codigo: "ARR-OTRO0002", numeroPedido: "NS-0013", nombre: "Bea" }),
+    ]);
+    expect(e.asunto).toContain("2");
+    expect(e.texto).toContain("ARR-7K3M9QX2");
+    expect(e.texto).toContain("ARR-OTRO0002");
+    expect(e.texto).toContain("NS-0013");
+    expect(e.texto).toContain("No encontramos un pedido con ese número y ese email");
+    expect(e.html).toContain("Ana &lt;Pérez&gt;");
+    expect(e.html).not.toContain("<Pérez>");
+  });
+});

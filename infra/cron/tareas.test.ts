@@ -61,6 +61,7 @@ beforeEach(() => {
       plantillas: {
         comprador: () => ({ asunto: "c", html: "", texto: "" }),
         noah: () => ({ asunto: "n", html: "", texto: "" }),
+        resumenNoah: () => ({ asunto: "r", html: "", texto: "" }),
       },
       destinatarioNoah: async () => "noah@example.com",
       tienda: { nombre: "Tienda", prefijoPedido: "NS", url: "https://t" },

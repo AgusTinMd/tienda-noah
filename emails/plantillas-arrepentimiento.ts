@@ -74,8 +74,8 @@ function comprador(d: DatosEmailArrepentimiento) {
   };
 }
 
-function noah(d: DatosEmailArrepentimiento) {
-  const titulo = `Pedido de arrepentimiento: ${d.numeroPedido}`;
+/** Lo que Noah necesita de una solicitud: datos, motivo y qué se encontró del pedido. */
+function partesParaNoah(d: DatosEmailArrepentimiento) {
   const pedido = d.pedido;
   const sobreElPedido = pedido
     ? `El pedido ${pedido.numero} está ${ESTADOS[pedido.estado] ?? pedido.estado}: ${pedido.diasDesdeCompra} días desde la compra` +
@@ -92,6 +92,12 @@ function noah(d: DatosEmailArrepentimiento) {
     ["Fecha", fecha(d.creadaEn)],
   ];
   const motivo = d.motivo ? `Motivo: ${d.motivo}` : "Sin motivo.";
+  return { pedido, sobreElPedido, filas, motivo };
+}
+
+function noah(d: DatosEmailArrepentimiento) {
+  const titulo = `Pedido de arrepentimiento: ${d.numeroPedido}`;
+  const { pedido, sobreElPedido, filas, motivo } = partesParaNoah(d);
   const cuerpo =
     caja(filasDato(filas, { cortarValores: true })) +
     parrafo(motivo) +
@@ -123,4 +129,61 @@ function noah(d: DatosEmailArrepentimiento) {
   };
 }
 
-export const plantillasArrepentimiento: PlantillasArrepentimiento = { comprador, noah };
+/*
+ * Resumen de las solicitudes que llegaron pasado el tope por email (muchas desde el mismo email
+ * en un día). No tuvieron email individual ni al comprador: hay que contestarle a mano.
+ */
+function resumenNoah(lista: DatosEmailArrepentimiento[]) {
+  const tienda = lista[0]?.tienda ?? "";
+  const linkTienda = lista[0]?.linkTienda ?? "";
+  const n = lista.length;
+  const titulo =
+    n === 1 ? "1 pedido de arrepentimiento sin aviso" : `${n} pedidos de arrepentimiento sin aviso`;
+  const intro =
+    "Llegaron desde un email que ya había hecho 3 pedidos en el día, así que no se mandó el aviso de cada uno ni el código al comprador. Son válidos igual: revisalos y respondele al comprador.";
+  const bloques = lista.map(partesParaNoah);
+  const cuerpo =
+    parrafo(intro) +
+    bloques
+      .map(
+        (b) =>
+          caja(filasDato(b.filas, { cortarValores: true })) +
+          parrafo(b.motivo) +
+          parrafo(b.sobreElPedido) +
+          (b.pedido ? boton("Ver el pedido", b.pedido.linkPanel) : ""),
+      )
+      .join("");
+  return {
+    asunto: `Arrepentimiento: ${n} ${n === 1 ? "pedido" : "pedidos"} para revisar (sin aviso individual)`,
+    html: pagina({
+      tienda,
+      resumen: intro,
+      titulo,
+      cuerpo,
+      linkPedido: linkTienda,
+      gato: "naranja",
+    }),
+    texto: [
+      titulo,
+      intro,
+      ...bloques.map((b) =>
+        [
+          ...b.filas.map(([e, v]) => `${e}: ${v}`),
+          b.motivo,
+          b.sobreElPedido,
+          b.pedido ? `Ver el pedido: ${b.pedido.linkPanel}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      ),
+      "--",
+      `${tienda} · aviso del panel`,
+    ].join("\n\n"),
+  };
+}
+
+export const plantillasArrepentimiento: PlantillasArrepentimiento = {
+  comprador,
+  noah,
+  resumenNoah,
+};
