@@ -49,7 +49,12 @@ beforeEach(async () => {
   ).id;
   zona = (
     await db.zonaEnvio.create({
-      data: { nombre: "Tucumán", provincias: ["Tucumán"], precio: 2500 },
+      data: {
+        nombre: "Tucumán",
+        provincias: ["Tucumán"],
+        precio: 2500,
+        tarifas: { create: [{ empresa: "andreani", precio: 2500 }] },
+      },
     })
   ).id;
   mailClub = (
@@ -83,6 +88,7 @@ function nuevoPedido(items: NuevoPedido["items"], datos: Partial<NuevoPedido> = 
     costoEnvio: 0,
     total: 1000,
     zonaEnvioId: null,
+    empresaEnvio: null,
     medioPago: "mercadopago",
     estado: "pendiente_pago",
     venceEn: new Date(ahora.getTime() + 30 * 60 * 1000),
@@ -169,20 +175,37 @@ describe("actualizar", () => {
     expect(await stockDe(sticker)).toBe(5);
   });
 
+  it("guarda la empresa como texto, como la versión anterior, y lee lo que esa versión escribió", async () => {
+    const pedido = await creado({ estado: "pagado", venceEn: null });
+    await repositorio.actualizar(pedido.id, "pagado", { empresaEnvio: "correo_argentino" });
+    const fila = await db.pedido.findUniqueOrThrow({ where: { id: pedido.id } });
+    expect(fila.empresaEnvio).toBe("Correo Argentino");
+
+    for (const [texto, empresa] of [
+      ["Andreani", "andreani"],
+      [" correo argentino ", "correo_argentino"],
+      ["OCA", "andreani"],
+      [null, null],
+    ] as const) {
+      await db.pedido.update({ where: { id: pedido.id }, data: { empresaEnvio: texto } });
+      expect((await repositorio.obtenerPorId(pedido.id))?.empresaEnvio).toBe(empresa);
+    }
+  });
+
   it("guarda el despacho con número y empresa de envío", async () => {
     const pedido = await creado({ estado: "pagado", venceEn: null });
     const ahora = new Date();
     const r = await repositorio.actualizar(pedido.id, "pagado", {
       estado: "despachado",
       numeroSeguimiento: "AND123",
-      empresaEnvio: "Correo Argentino",
+      empresaEnvio: "correo_argentino",
       despachadoEn: ahora,
     });
     expect(r.ok).toBe(true);
     expect(await repositorio.obtenerPorId(pedido.id)).toMatchObject({
       estado: "despachado",
       numeroSeguimiento: "AND123",
-      empresaEnvio: "Correo Argentino",
+      empresaEnvio: "correo_argentino",
       despachadoEn: ahora,
     });
   });
@@ -337,9 +360,8 @@ describe("casos de uso de core sobre Prisma", () => {
       cotizador: {
         cotizar: async () => ({
           zonaEnvioId: zona,
-          costo: 2500,
           nombreZona: "Tucumán",
-          plazoEstimado: "",
+          opciones: [{ empresa: "correo_argentino", costo: 2500, plazoEstimado: "" }],
         }),
       },
       catalogo: {
@@ -361,10 +383,12 @@ describe("casos de uso de core sobre Prisma", () => {
         { productoId: sticker, formato: "fisico", cantidad: 2 },
         { productoId: sticker, formato: "digital", cantidad: 1 },
       ],
+      empresaEnvio: "correo_argentino",
       medioPago: "mercadopago",
     });
     expect(r.ok && r.pedido.total).toBe(2 * 1000 + 400 + 2500);
     expect(r.ok && r.pedido.zonaEnvioId).toBe(zona);
+    expect(r.ok && r.pedido.empresaEnvio).toBe("correo_argentino");
     expect(await stockDe(sticker)).toBe(3);
 
     ahora = new Date(ahora.getTime() + 31 * 60 * 1000);
@@ -470,6 +494,7 @@ describe("panel: confirmar y rechazar sobre Prisma", () => {
         { productoId: sticker, formato: "fisico", cantidad: 2 },
         { productoId: sticker, formato: "digital", cantidad: 1 },
       ],
+      empresaEnvio: "andreani",
       medioPago: "transferencia",
     });
     if (!r.ok) throw new Error(r.error);

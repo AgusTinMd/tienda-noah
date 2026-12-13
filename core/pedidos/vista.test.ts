@@ -86,7 +86,8 @@ describe("vistaDelPedido", () => {
         codigoPostal: "4000",
       },
       numeroSeguimiento: null,
-      empresaEnvio: null,
+      empresaEnvio: "andreani",
+      nombreEmpresaEnvio: "Andreani",
       urlSeguimiento: null,
       puedePagarConMercadoPago: true,
       puedeSubirComprobante: false,
@@ -186,14 +187,30 @@ describe("vistaDelPedido", () => {
 describe("seguimiento del envío", () => {
   it("muestra el número y la empresa cuando el pedido está en camino", () => {
     const v = vistaDelPedido(
-      pedido({ estado: "despachado", numeroSeguimiento: "AND123", empresaEnvio: "Andreani" }),
+      pedido({
+        estado: "despachado",
+        numeroSeguimiento: "CP123",
+        empresaEnvio: "correo_argentino",
+      }),
       "NS",
       AHORA,
     );
     expect(v).toMatchObject({
       estadoTexto: "En camino",
-      numeroSeguimiento: "AND123",
-      empresaEnvio: "Andreani",
+      numeroSeguimiento: "CP123",
+      empresaEnvio: "correo_argentino",
+      nombreEmpresaEnvio: "Correo Argentino",
     });
+  });
+
+  it("un pedido viejo sin empresa es de Andreani; uno todo digital no tiene empresa", () => {
+    const viejo = vistaDelPedido(pedido({ empresaEnvio: null }), "NS", AHORA);
+    expect(viejo).toMatchObject({ empresaEnvio: "andreani", nombreEmpresaEnvio: "Andreani" });
+    const digital = vistaDelPedido(
+      pedido({ items: pedido().items.map((i) => ({ ...i, formato: "digital" as const })) }),
+      "NS",
+      AHORA,
+    );
+    expect(digital).toMatchObject({ empresaEnvio: null, nombreEmpresaEnvio: null });
   });
 });

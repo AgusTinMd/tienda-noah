@@ -1,3 +1,4 @@
+import type { EmpresaEnvio } from "../envios/tipos";
 import type { Centavos } from "../compartido/dinero";
 import {
   productosParaResenar,
@@ -57,6 +58,13 @@ export interface PedidoDeCuenta {
   /** Nombres de los productos, sin repetir, en el orden del pedido. */
   productos: string[];
   /**
+   * Empresa del envío: la que eligió el cliente al comprar (Andreani en pedidos viejos). Null si
+   * el pedido es todo digital.
+   */
+  empresaEnvio: EmpresaEnvio | null;
+  /** Para mostrar: "Andreani", "Correo Argentino"; null si no hay envío. */
+  nombreEmpresaEnvio: string | null;
+  /**
    * Los productos que ya se pueden reseñar (pedido entregado, o pago si se compró en digital),
    * cada uno una vez, con la reseña propia si ya la dejó. Vacío si el pedido todavía no habilita.
    */
@@ -101,6 +109,8 @@ export async function listarMisPedidos(
         total: p.total,
         unidades: p.items.reduce((n, i) => n + i.cantidad, 0),
         productos: [...new Set(p.items.map((i) => i.nombreProducto))],
+        empresaEnvio: v.empresaEnvio,
+        nombreEmpresaEnvio: v.nombreEmpresaEnvio,
         productosParaResenar: productosParaResenar(paraResenar(p), propias),
       };
     });

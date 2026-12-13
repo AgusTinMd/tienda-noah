@@ -2,7 +2,8 @@ import type { Formato } from "../catalogo/tipos";
 import { multiplicar, type Centavos } from "../compartido/dinero";
 import type { DescargasDelPedido } from "../descargas/tipos";
 import { numeroLegible } from "./numero";
-import { urlSeguimiento } from "./seguimiento";
+import { empresaParaMostrar } from "./seguimiento";
+import type { EmpresaEnvio } from "../envios/tipos";
 import type { Direccion, EstadoPedido, MedioPago, Pedido } from "./tipos";
 
 /**
@@ -30,7 +31,10 @@ export interface VistaPedidoCliente {
   direccion: Direccion | null;
   numeroSeguimiento: string | null;
   /** Empresa del envío (null en pedidos despachados antes de guardarla: Andreani). */
-  empresaEnvio: string | null;
+  /** La que eligió el cliente (o la que puso Noah); null si no hay envío. Viejos: Andreani. */
+  empresaEnvio: EmpresaEnvio | null;
+  /** Para mostrar: "Andreani", "Correo Argentino"; null si no hay envío. */
+  nombreEmpresaEnvio: string | null;
   /** Link para seguir el envío, o null si la empresa no tiene uno conocido. */
   urlSeguimiento: string | null;
   puedePagarConMercadoPago: boolean;
@@ -92,8 +96,7 @@ export function vistaDelPedido(
     comprador: { nombre: pedido.comprador.nombre, email: pedido.comprador.email },
     direccion: pedido.direccion,
     numeroSeguimiento: pedido.numeroSeguimiento,
-    empresaEnvio: pedido.empresaEnvio,
-    urlSeguimiento: urlSeguimiento(pedido.empresaEnvio, pedido.numeroSeguimiento),
+    ...empresaParaMostrar(pedido),
     puedePagarConMercadoPago: pagable && pedido.medioPago === "mercadopago",
     puedeSubirComprobante: pagable && pedido.medioPago === "transferencia",
     comprobanteSubido: pedido.comprobanteRuta !== null,

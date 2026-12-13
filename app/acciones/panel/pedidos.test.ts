@@ -80,20 +80,27 @@ describe("acciones del panel de pedidos", () => {
     expect(panel.linkComprobante).toHaveBeenCalledWith("p1", "ev3");
   });
 
-  it("despachar pasa el número y la empresa, recortados", async () => {
+  it("despachar pasa el número recortado y la empresa, si es una conocida", async () => {
     panel.despacharPedido.mockResolvedValue({ ok: true, pedido: { id: "p1" } });
     expect(await despacharPedido(" p1 ", "  360002123456789 ")).toEqual({
       ok: true,
       pedido: DETALLE,
     });
-    expect(panel.despacharPedido).toHaveBeenCalledWith("p1", "360002123456789", "", ACTOR);
-    await despacharPedido("p1", "X".repeat(100), " Correo Argentino ");
+    // Sin empresa: core deja la que eligió el cliente.
+    expect(panel.despacharPedido).toHaveBeenCalledWith("p1", "360002123456789", null, ACTOR);
+    await despacharPedido("p1", "X".repeat(100), "correo_argentino");
     expect(panel.despacharPedido).toHaveBeenLastCalledWith(
       "p1",
       "X".repeat(60),
-      "Correo Argentino",
+      "correo_argentino",
       ACTOR,
     );
+    panel.despacharPedido.mockClear();
+    expect(await despacharPedido("p1", "123", "Correo Argentino" as never)).toMatchObject({
+      ok: false,
+      error: "empresa_invalida",
+    });
+    expect(panel.despacharPedido).not.toHaveBeenCalled();
     panel.despacharPedido.mockResolvedValue({ ok: false, error: "falta_seguimiento" });
     expect(await despacharPedido("p1", "")).toMatchObject({
       ok: false,

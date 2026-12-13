@@ -1,5 +1,6 @@
 "use server";
 
+import { esEmpresaEnvio, NOMBRES_EMPRESA_ENVIO } from "@/core/envios/tipos";
 import { numeroLegible } from "@/core/pedidos/numero";
 import { cliente } from "@/cliente";
 import { checkout } from "@/infra/checkout";
@@ -50,9 +51,13 @@ export async function cotizarEnvio(destino: DestinoEntrada | null): Promise<Resu
     return {
       ok: true,
       requiereEnvio: true,
-      costo: r.costo,
       nombreZona: r.nombreZona,
-      plazoEstimado: r.plazoEstimado ?? "",
+      opciones: r.opciones.map((o) => ({
+        empresa: o.empresa,
+        nombreEmpresa: NOMBRES_EMPRESA_ENVIO[o.empresa],
+        costo: o.costo,
+        plazoEstimado: o.plazoEstimado,
+      })),
     };
   }
   return r.error === "sin_envio"
@@ -90,12 +95,16 @@ export async function crearPedido(datos: DatosCheckout): Promise<ResultadoPedido
     },
     direccion,
     items: items.map(({ productoId, formato, cantidad }) => ({ productoId, formato, cantidad })),
+    // Solo una empresa conocida; el precio lo pone core con su propia cotización.
+    empresaEnvio: esEmpresaEnvio(d.empresaEnvio) ? d.empresaEnvio : null,
     medioPago,
   });
   if (!r.ok) {
     switch (r.error) {
       case "comprador_invalido":
       case "falta_direccion":
+      case "falta_empresa_envio":
+      case "empresa_envio_no_disponible":
         return fallo(r.error);
       case "sin_envio":
         return { ok: false, error: "sin_envio", mensaje: r.mensaje };

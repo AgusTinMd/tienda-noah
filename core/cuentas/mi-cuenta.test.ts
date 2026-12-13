@@ -130,6 +130,7 @@ describe("mis pedidos", () => {
         numero: 9,
         usuarioId: ana,
         tokenSeguimiento: "t9",
+        empresaEnvio: "correo_argentino",
         creadoEn: new Date("2026-12-11T14:50:00Z"),
         venceEn: new Date("2026-12-11T15:20:00Z"),
       }),
@@ -146,6 +147,8 @@ describe("mis pedidos", () => {
         total: 4900,
         unidades: 3,
         productos: ["Sticker"],
+        empresaEnvio: "correo_argentino",
+        nombreEmpresaEnvio: "Correo Argentino",
         productosParaResenar: [],
       },
       {
@@ -158,6 +161,9 @@ describe("mis pedidos", () => {
         total: 4900,
         unidades: 3,
         productos: ["Sticker"],
+        // Pedido viejo, sin empresa guardada: Andreani.
+        empresaEnvio: "andreani",
+        nombreEmpresaEnvio: "Andreani",
         // Pago y con el digital: ya se puede reseñar.
         productosParaResenar: [{ productoId: "s", nombre: "Sticker", resena: null }],
       },
