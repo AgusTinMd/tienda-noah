@@ -34,6 +34,7 @@ const deps = (): DependenciasArrepentimiento => ({
   plantillas: {
     comprador: (d) => ({ asunto: `comprador ${d.codigo}`, html: "", texto: "" }),
     noah: (d) => ({ asunto: `noah ${d.pedido?.numero ?? "sin pedido"}`, html: "", texto: "" }),
+    resumenNoah: (l) => ({ asunto: `resumen ${l.length}`, html: "", texto: "" }),
   },
   destinatarioNoah: async () => "noah@example.com",
   tienda: { nombre: "Tienda", prefijoPedido: "NS", url: "https://tienda.test" },
@@ -160,5 +161,21 @@ describe("panel de solicitudes con Prisma", () => {
       { de: "pendiente", a: "en_curso", nota: "Le escribí", autor: "noah@example.com" },
     ]);
     expect((await listarArrepentimientos(panel, { estado: "en_curso" })).total).toBe(1);
+  });
+});
+
+describe("tope por email con Prisma", () => {
+  it("pasado el tope la guarda limitada y el cron la manda en el resumen, una sola vez", async () => {
+    const d = { numeroPedido: "NS-1", email: "ana@example.com", nombre: "Ana" };
+    for (let i = 0; i < 4; i++) await solicitarArrepentimiento(deps(), d, null);
+    await Promise.all(pendientes);
+    const filas = await db.solicitudArrepentimiento.findMany({ orderBy: { creadaEn: "asc" } });
+    expect(filas.map((f) => f.limitada)).toEqual([false, false, false, true]);
+    expect(filas[3]).toMatchObject({ emailCompradorEn: null, avisoNoahEn: null });
+
+    enviados = [];
+    expect(await enviarArrepentimientosPendientes(deps())).toEqual({ enviados: 1, pendientes: 0 });
+    expect(enviados.map((e) => e.asunto)).toEqual(["resumen 1"]);
+    expect(await enviarArrepentimientosPendientes(deps())).toEqual({ enviados: 0, pendientes: 0 });
   });
 });

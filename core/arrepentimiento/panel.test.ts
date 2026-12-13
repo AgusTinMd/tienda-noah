@@ -61,6 +61,7 @@ describe("listarArrepentimientos", () => {
       estado: "pendiente",
       nota: null,
       actualizadaEn: null,
+      limitada: false,
       coincide: true,
       pedido: {
         id: "p12",
@@ -72,6 +73,22 @@ describe("listarArrepentimientos", () => {
       },
     });
     expect(r.solicitudes[1]).toMatchObject({ id: "a2", coincide: false, pedido: null });
+  });
+
+  it("marca las que llegaron pasado el tope por email (sin emails individuales)", async () => {
+    repo.agregar({
+      id: "a9",
+      codigo: "ARR-NUEVE",
+      numeroPedido: "12",
+      email: "ana@example.com",
+      nombre: "Ana",
+      motivo: null,
+      creadaEn: new Date(AHORA.getTime() + 1000),
+      pedido: null,
+      limitada: true,
+    });
+    const [primera] = (await listarArrepentimientos(deps, {})).solicitudes;
+    expect(primera).toMatchObject({ id: "a9", limitada: true });
   });
 
   it("el plazo cuenta desde la entrega si la hubo, o desde la compra", async () => {

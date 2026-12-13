@@ -34,6 +34,8 @@ export interface SolicitudPanel {
   nota: string | null;
   /** Último cambio de estado o de nota; null si nadie la tocó. */
   actualizadaEn: Date | null;
+  /** Llegó pasado el tope por email: sin emails individuales (ver core/arrepentimiento). */
+  limitada: boolean;
   pedido: PedidoParaArrepentimiento | null;
 }
 
@@ -95,6 +97,12 @@ export interface FilaArrepentimientoPanel {
   /** Nota interna de Noah (no la ve el comprador). */
   nota: string | null;
   actualizadaEn: Date | null;
+  /**
+   * Llegó pasado el tope de 3 por día desde el mismo email: es válida igual, pero el comprador
+   * no recibió el código por email ni Noah el aviso individual (le llegó en el resumen diario).
+   * Hay que responderle a mano.
+   */
+  limitada: boolean;
   /** Si el número y el email coinciden con un pedido. */
   coincide: boolean;
   /** El pedido que coincide, o null. Los días se cuentan hasta la solicitud. */
@@ -152,6 +160,7 @@ function fila(s: SolicitudPanel, prefijo: string): FilaArrepentimientoPanel {
     estado: s.estado,
     nota: s.nota,
     actualizadaEn: s.actualizadaEn,
+    limitada: s.limitada,
     coincide: p !== null,
     pedido: p
       ? {

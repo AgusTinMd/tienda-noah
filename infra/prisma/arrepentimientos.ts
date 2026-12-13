@@ -39,7 +39,10 @@ export class ArrepentimientosPrisma implements RepositorioArrepentimientos {
     return this.db.solicitudArrepentimiento.findMany({
       where: {
         creadaEn: { gte: creadasDesde },
-        OR: [{ emailCompradorEn: null }, { avisoNoahEn: null }],
+        OR: [
+          { limitada: false, OR: [{ emailCompradorEn: null }, { avisoNoahEn: null }] },
+          { limitada: true, avisoNoahEn: null },
+        ],
       },
       orderBy: { creadaEn: "asc" },
     });

@@ -312,7 +312,7 @@ Lógica en `core/resenas/resenas.ts`; acciones en `app/acciones/resenas.ts` y
 
 Res. 424/2020. Acción `solicitarArrepentimiento` en `app/acciones/arrepentimiento.ts`; el contrato está en `app/acciones/tipos.ts`. La lógica está en `core/arrepentimiento/arrepentimiento.ts`.
 
-- **Sin sesión**, con un límite de 5 solicitudes por hora por IP y de 3 por día por email (normalizado). Pasado el de email se responde igual, con un código, pero no se guarda ni se manda nada: así nadie puede llenar de emails una casilla ajena ni averiguar si ese email ya pidió.
+- **Sin sesión**, con un límite de 5 solicitudes por hora por IP. Por email (normalizado) hay un tope de 3 por día: pasado ese tope la solicitud **se guarda igual**, con su código, pero marcada `limitada`. No sale el email al comprador ni el aviso individual a Noah; el cron `arrepentimientos` se las manda a Noah en un solo resumen. La respuesta es la misma en los dos casos, así que no deja saber si ese email ya pidió, nadie puede llenar de emails una casilla ajena y ningún arrepentimiento se pierde.
 - **El email al comprador no repite lo que se escribió** (nombre ni motivo), solo el número de pedido: cualquiera puede poner un email ajeno, y así no sirve para mandar texto o links a terceros.
 - **Nunca se rechaza por el pedido:** aunque el número o el email no coincidan, o hayan pasado los 10 días, la solicitud se guarda (tabla `solicitudes_arrepentimiento`) y la evalúa Noah. Si el número y el email coinciden con un pedido, queda vinculada (`pedidoId`).
 - **Código del trámite:** `ARR-` y 8 caracteres sin letras ni números que se confundan (`infra/codigo-tramite.ts`). Se muestra en pantalla y le llega por email al comprador.
@@ -325,7 +325,7 @@ Res. 424/2020. Acción `solicitarArrepentimiento` en `app/acciones/arrepentimien
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
 `recordatorios`, `entregas`, `emails`, `intentos`, `arrepentimientos` y `todas` (todas, en ese orden). Se pueden correr varias veces sin efectos dobles.
 `intentos` borra los intentos de ingreso y registro de más de 24 h (`LIMITES_CUENTAS.retencionIntentosMs`).
-`arrepentimientos` manda los emails del botón de arrepentimiento que no salieron, de solicitudes de hasta una semana.
+`arrepentimientos` manda los emails del botón de arrepentimiento que no salieron, de solicitudes de hasta una semana, y el resumen a Noah de las limitadas (pasado el tope por email).
 
 
 - **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).

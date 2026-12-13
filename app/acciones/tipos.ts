@@ -987,9 +987,9 @@ export type ResultadoBajaNewsletter = { ok: true } | Fallo<"token_invalido">;
 //     (guarda la solicitud y devuelve el código del trámite, p. ej. "ARR-7K3M9QX2", para
 //     mostrarlo en pantalla. No la rechaza aunque el pedido no coincida o hayan pasado los 10
 //     días: eso lo evalúa Noah. Después de responder le manda el código por email al comprador y
-//     un aviso a Noah; si alguno falla, lo reintenta el cron. Límites: 5 por hora por IP y 3 por
-//     día por email; pasado el de email se responde igual, con un código, pero no se guarda ni
-//     se manda nada, para no dejar saber si ese email ya pidió)
+//     un aviso a Noah; si alguno falla, lo reintenta el cron. Límite: 5 por hora por IP. Por
+//     email, pasadas 3 en el día la solicitud se guarda igual y responde igual, con su código,
+//     pero sin emails individuales: Noah la recibe en el resumen diario)
 // Máximos: número de pedido 20, email 254, nombre 120, motivo 1000 (opcional).
 
 export interface DatosArrepentimiento {
@@ -1023,7 +1023,10 @@ export type ResultadoArrepentimiento =
 //     (más nuevas primero, 20 por página (hasta 50). Cada fila trae si coincide con un pedido y,
 //     si coincide, los días desde la compra y la entrega hasta la solicitud, y `dentroDelPlazo`:
 //     si llegó dentro de los 10 días corridos desde la entrega, o desde la compra si no figura
-//     entregado. Coincidir o no, y el plazo, son datos para Noah: ninguna solicitud se rechaza sola)
+//     entregado. Coincidir o no, y el plazo, son datos para Noah: ninguna solicitud se rechaza sola.
+//     `limitada: true` = llegó pasado el tope de 3 por día desde ese email: es válida, pero el
+//     comprador no recibió el código por email (hay que responderle a mano); Noah la recibió en
+//     el resumen diario y no en un aviso individual)
 //   verArrepentimiento(id): Promise<ResultadoArrepentimientoPanel>
 //     (lo mismo que la fila, más `historial`: cada cambio con quién y cuándo)
 //   cambiarEstadoArrepentimiento(id, estado, nota): Promise<ResultadoArrepentimientoPanel>

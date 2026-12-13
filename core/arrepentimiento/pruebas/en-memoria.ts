@@ -17,7 +17,13 @@ export class ArrepentimientosEnMemoria implements RepositorioArrepentimientos {
 
   async crear(datos: NuevaSolicitud) {
     if (this.filas.some((s) => s.codigo === datos.codigo)) return null;
-    const s = { ...datos, id: `a${++this.n}`, emailCompradorEn: null, avisoNoahEn: null };
+    const s = {
+      ...datos,
+      limitada: datos.limitada ?? false,
+      id: `a${++this.n}`,
+      emailCompradorEn: null,
+      avisoNoahEn: null,
+    };
     this.filas.push(s);
     return { ...s };
   }
@@ -36,7 +42,10 @@ export class ArrepentimientosEnMemoria implements RepositorioArrepentimientos {
     return this.filas
       .filter(
         (s) =>
-          s.creadaEn >= creadasDesde && (s.emailCompradorEn === null || s.avisoNoahEn === null),
+          s.creadaEn >= creadasDesde &&
+          (s.limitada
+            ? s.avisoNoahEn === null
+            : s.emailCompradorEn === null || s.avisoNoahEn === null),
       )
       .map((s) => ({ ...s }));
   }
@@ -63,8 +72,18 @@ export class PanelArrepentimientosEnMemoria implements RepositorioPanelArrepenti
   filas: SolicitudPanel[] = [];
   eventos: (EventoArrepentimiento & { solicitudId: string })[] = [];
 
-  agregar(s: Omit<SolicitudPanel, "estado" | "nota" | "actualizadaEn">) {
-    this.filas.push({ ...s, estado: "pendiente", nota: null, actualizadaEn: null });
+  agregar(
+    s: Omit<SolicitudPanel, "estado" | "nota" | "actualizadaEn" | "limitada"> & {
+      limitada?: boolean;
+    },
+  ) {
+    this.filas.push({
+      ...s,
+      limitada: s.limitada ?? false,
+      estado: "pendiente",
+      nota: null,
+      actualizadaEn: null,
+    });
   }
 
   async listar(c: { estado: EstadoArrepentimiento | null; desde: number; cantidad: number }) {
