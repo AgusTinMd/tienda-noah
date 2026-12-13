@@ -109,7 +109,7 @@ jobs:
           sudo apt-get install -y -qq rclone > /dev/null
           # Solo el archivo cifrado.
           rclone copy -q backup/ "drive:$CARPETA_DRIVE" --include "base-*.dump.gpg"
-          # Retención: borra (sin papelera) las copias de más de 90 días.
-          rclone delete -q "drive:$CARPETA_DRIVE" --include "base-*.dump.gpg" \
+          # Retención: borra (sin papelera) las copias de más de 90 días, solo en esa carpeta.
+          rclone delete -q "drive:$CARPETA_DRIVE" --include "base-*.dump.gpg" --max-depth 1 \
             --min-age "$RETENCION_DRIVE" --drive-use-trash=false
           echo "Copia subida a Google Drive ($CARPETA_DRIVE)."
