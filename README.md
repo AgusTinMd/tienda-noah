@@ -22,6 +22,8 @@ módulos activos) vive en `cliente/`, y la lógica de negocio no depende del fra
 - **Mi cuenta:** pedidos (incluidos los hechos como invitado con el mismo email), descargas,
   reseñas pendientes de cada pedido y cambio de nombre y contraseña.
 - **Reseñas:** solo de compradores, con moderación desde el panel.
+- **Botón de arrepentimiento:** solicitud sin sesión con código de trámite por email (Res.
+  424/2020).
 - **Newsletter:** alta con doble confirmación, registro del consentimiento y baja con un clic
   (`List-Unsubscribe`).
 - **Emails transaccionales:** al comprador y a la administración, con cola, reintentos e

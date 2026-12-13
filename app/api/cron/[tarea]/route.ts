@@ -3,7 +3,7 @@ import { ejecutarCron } from "@/infra/servidor";
 
 /**
  * Tareas programadas: /api/cron/vencer-reservas, /api/cron/recordatorios, /api/cron/entregas,
- * /api/cron/emails, /api/cron/intentos y /api/cron/todas. Las dispara Vercel Cron (o un cron externo) con
+ * /api/cron/emails, /api/cron/intentos, /api/cron/arrepentimientos y /api/cron/todas. Las dispara Vercel Cron (o un cron externo) con
  * `Authorization: Bearer <CRON_SECRET>`. Se pueden correr varias veces sin efectos dobles.
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/cron/[tarea]">) {

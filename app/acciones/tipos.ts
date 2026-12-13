@@ -1017,3 +1017,39 @@ export type ResultadoVerBajaNewsletter =
   | Fallo<"token_invalido">;
 
 export type ResultadoBajaNewsletter = { ok: true } | Fallo<"token_invalido">;
+
+// ─────────────────────────────── Arrepentimiento (app/acciones/arrepentimiento.ts) ───────────────────────────────
+//
+// Botón de arrepentimiento (Res. 424/2020). No pide sesión.
+//   solicitarArrepentimiento(datos: DatosArrepentimiento): Promise<ResultadoArrepentimiento>
+//     (guarda la solicitud y devuelve el código del trámite, p. ej. "ARR-7K3M9QX2", para
+//     mostrarlo en pantalla. No la rechaza aunque el pedido no coincida o hayan pasado los 10
+//     días: eso lo evalúa Noah. Después de responder le manda el código por email al comprador y
+//     un aviso a Noah; si alguno falla, lo reintenta el cron. Límite: 5 por hora por IP. Por
+//     email, pasadas 3 en el día la solicitud se guarda igual y responde igual, con su código,
+//     pero sin emails individuales: Noah la recibe en el resumen diario)
+// Máximos: número de pedido 20, email 254, nombre 120, motivo 1000 (opcional).
+
+export interface DatosArrepentimiento {
+  /** Como figura en el email del pedido: "NS-0012" (también "ns12" o "12"). */
+  numeroPedido: string;
+  /** El email con que se hizo la compra. */
+  email: string;
+  nombre: string;
+  /** Opcional. */
+  motivo?: string | null;
+}
+
+export type CampoArrepentimiento = "numeroPedido" | "email" | "nombre" | "motivo";
+
+export type ResultadoArrepentimiento =
+  | {
+      ok: true;
+      /** Código del trámite, el mismo que le llega por email. */
+      codigo: string;
+    }
+  | (Fallo<"datos_invalidos"> & {
+      /** El campo del formulario que hay que marcar con el mensaje. */
+      campo: CampoArrepentimiento;
+    })
+  | Fallo<"demasiados_intentos">;
