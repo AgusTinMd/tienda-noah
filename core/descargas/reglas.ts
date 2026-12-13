@@ -5,6 +5,8 @@ export const ARCHIVOS_DIGITALES = {
   carpeta: "digitales",
   /** Cuánto dura un link de descarga: 24 horas (sección 7.5 del diseño). */
   duracionLinkMs: 24 * 60 * 60 * 1000,
+  /** Cuánto dura el link firmado de Storage al que redirige la tienda: alcanza para empezar a bajar. */
+  duracionFirmaMs: 5 * 60 * 1000,
   tiposPermitidos: ["image/png", "image/jpeg", "image/webp", "application/pdf", "application/zip"],
   /** Máximo por archivo del plan gratis de Supabase. */
   tamanioMaximoBytes: 50 * 1024 * 1024,

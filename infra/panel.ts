@@ -16,6 +16,7 @@ import {
   type FiltroPedidos,
 } from "@/core/pedidos/panel";
 import type { Actor } from "@/core/pedidos/tipos";
+import { descargasDelPanel } from "@/core/descargas/casos-de-uso";
 import { detalleDelPedidoPanel, filaDelPedidoPanel } from "@/core/pedidos/vista-panel";
 import { dependencias } from "./servidor";
 import { transferencia } from "./transferencia";
@@ -42,7 +43,8 @@ export const panelPedidos = {
     const d = await detallePedidoPanel(deps, pedidoId);
     if (!d) return null;
     const rechazados = d.historial.filter((e) => e.comprobanteRuta !== null);
-    const [comprobante, ...links] = await Promise.all([
+    const [descargas, comprobante, ...links] = await Promise.all([
+      descargasDelPanel({ repositorio: dependencias().descargas }, d.pedido),
       d.pedido.comprobanteRuta ? linkSeguro(pedidoId) : null,
       ...rechazados.map((e) => linkSeguro(pedidoId, e.id)),
     ]);
@@ -58,6 +60,7 @@ export const panelPedidos = {
       deps.reloj.ahora(),
       comprobante,
       linksRechazados,
+      descargas,
     );
   },
 

@@ -88,6 +88,32 @@ describe("RepositorioDescargasPrisma", () => {
     await repositorio.registrar(pedido, []);
     expect(await repositorio.delPedido(pedido)).toEqual([]);
   });
+
+  it("registra cada bajada: suma la cantidad y la primera fecha no cambia", async () => {
+    await repositorio.registrar(pedido, [archivos.png]);
+    const [d] = await repositorio.delPedido(pedido);
+    expect(d).toMatchObject({ cantidad: 0, primeraDescargaEn: null });
+
+    expect(await repositorio.paraBajar(d.id)).toMatchObject({
+      archivo: { nombre: "print.png", productoId: print },
+      tokenPedido: "tok",
+      estadoPedido: "entregado",
+    });
+    expect(await repositorio.paraBajar("no-existe")).toBeNull();
+
+    const primera = new Date("2026-12-10T12:00:00Z");
+    await Promise.all([
+      repositorio.registrarBajada(d.id, primera),
+      repositorio.registrarBajada(d.id, new Date("2026-12-10T12:00:01Z")),
+    ]);
+    await repositorio.registrarBajada(d.id, new Date("2026-12-11T12:00:00Z"));
+    const [despues] = await repositorio.delPedido(pedido);
+    expect(despues.cantidad).toBe(3);
+    // Dos clics a la vez: queda la fecha de uno de ellos, nunca la del tercero.
+    expect(despues.primeraDescargaEn!.getTime()).toBeLessThan(
+      new Date("2026-12-11T00:00:00Z").getTime(),
+    );
+  });
 });
 
 describe("al pagarse un pedido digital (dependencias de la app)", () => {

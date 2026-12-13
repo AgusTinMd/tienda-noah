@@ -146,10 +146,10 @@ sesión.
 - **Archivos:** cada formato digital tiene uno o más archivos en el bucket `privado`, carpeta `digitales/<productoId>/`. Los comprobantes van en otra carpeta, `comprobantes/`.
 - **Sin archivo no se vende:** un formato digital sin archivo no aparece en la ficha ni se puede agregar al carrito. Un producto que solo es digital y no tiene archivo no se muestra.
 - **Descargas:** cuando el pedido se paga, se registra una descarga por cada archivo de los productos comprados en digital (tabla `descargas`). `verPedido(token)` trae los links en `pedido.descargas`:
-  - son links firmados de Supabase que vencen a las 24 horas;
-  - se arman de nuevo cada vez que se abre el pedido;
-  - el archivo se baja con su nombre;
+  - son links de la tienda, `/api/descargas/<id>?t=<token del pedido>&v=<vence>`, que vencen a las 24 horas y se arman de nuevo cada vez que se abre el pedido. Uno vencido lleva a `/pedido/<token>`, que da links nuevos;
+  - al hacer clic, la tienda registra la descarga y redirige a un link firmado de Supabase de 5 minutos, con el nombre del archivo;
   - no hay límite de descargas: el token del pedido ya es el secreto.
+- **Registro de descargas:** cada clic suma `cantidadDescargas` y la primera vez guarda `primeraDescargaEn` (art. 1116 CCyC: un digital descargado no tiene derecho de arrepentimiento). No cuentan los prefetch del navegador (`Sec-Purpose`/`Purpose: prefetch`) ni los `HEAD`. El detalle del pedido del panel lo muestra en `descargas` (archivo, producto, cantidad y primera fecha).
 - **Email:** el de pago confirmado manda a descargar desde `/pedido/<token>`. Además del panel, los archivos se pueden cargar por consola (ver la [guía de operación](operacion.md#archivos-digitales-por-consola)).
 
 ## Emails al comprador (Resend)

@@ -1,4 +1,5 @@
 import "server-only";
+import type { DependenciasDescargas } from "@/core/descargas/casos-de-uso";
 import { cliente } from "@/cliente";
 import { vencerReservas } from "@/core/pedidos/casos-de-uso";
 import { ejecutarTarea, type TareaCron } from "./cron/tareas";
@@ -17,7 +18,7 @@ import {
   crearClienteStorage,
   firmadorDescargas,
 } from "./storage/supabase";
-import { urlPublica } from "./rutas";
+import { RUTAS, urlPublica } from "./rutas";
 import { relojDelSistema } from "./sistema";
 
 /** Dependencias de core armadas con la base de la app. */
@@ -74,11 +75,12 @@ export const dependenciasTransferencia = () => ({
   almacen: almacenComprobantes(clienteStorage()),
 });
 
-/** Dependencias de las descargas digitales (links firmados del bucket privado). */
-export const dependenciasDescargas = () => ({
+/** Dependencias de las descargas digitales (links de la tienda y firmados del bucket privado). */
+export const dependenciasDescargas = (): DependenciasDescargas => ({
   repositorio: dependencias().descargas,
   firmador: firmadorDescargas(clienteStorage()),
   reloj: relojDelSistema,
+  linkDescarga: (id, token, venceEn) => `${urlPublica()}${RUTAS.descarga(id, token, venceEn)}`,
 });
 
 /** Dependencias del panel de catálogo (productos, fotos, archivos digitales y categorías). */

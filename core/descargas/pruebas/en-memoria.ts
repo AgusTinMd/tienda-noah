@@ -1,9 +1,19 @@
 import type { FirmadorDescargas, RepositorioDescargas } from "../puertos";
+import type { EstadoPedido } from "../../pedidos/tipos";
 import type { ArchivoDigital, DescargaRegistrada } from "../tipos";
 
 /** Doble de prueba: archivos y descargas en memoria. */
 export class RepositorioDescargasEnMemoria implements RepositorioDescargas {
-  private descargas: { id: string; pedidoId: string; archivoId: string }[] = [];
+  private descargas: {
+    id: string;
+    pedidoId: string;
+    archivoId: string;
+    cantidad: number;
+    primeraDescargaEn: Date | null;
+  }[] = [];
+  /** Token y estado que devuelve `paraBajar` (todas las descargas son de un pedido "tok"). */
+  tokenDelPedido = "tok";
+  estadoDelPedido: EstadoPedido = "pagado";
 
   constructor(public archivos: ArchivoDigital[] = []) {}
 
@@ -17,14 +27,47 @@ export class RepositorioDescargasEnMemoria implements RepositorioDescargas {
         (d) => d.pedidoId === pedidoId && d.archivoId === archivoId,
       );
       if (!existe)
-        this.descargas.push({ id: `d${this.descargas.length + 1}`, pedidoId, archivoId });
+        this.descargas.push({
+          id: `d${this.descargas.length + 1}`,
+          pedidoId,
+          archivoId,
+          cantidad: 0,
+          primeraDescargaEn: null,
+        });
     }
   }
 
   async delPedido(pedidoId: string): Promise<DescargaRegistrada[]> {
     return this.descargas
       .filter((d) => d.pedidoId === pedidoId)
-      .map((d) => ({ id: d.id, archivo: this.archivos.find((a) => a.id === d.archivoId)! }));
+      .map((d) => ({
+        id: d.id,
+        archivo: this.archivos.find((a) => a.id === d.archivoId)!,
+        cantidad: d.cantidad,
+        primeraDescargaEn: d.primeraDescargaEn,
+      }));
+  }
+
+  async paraBajar(descargaId: string) {
+    const d = this.descargas.find((x) => x.id === descargaId);
+    if (!d) return null;
+    return {
+      archivo: this.archivos.find((a) => a.id === d.archivoId)!,
+      tokenPedido: this.tokenDelPedido,
+      estadoPedido: this.estadoDelPedido,
+    };
+  }
+
+  async registrarBajada(descargaId: string, en: Date) {
+    const d = this.descargas.find((x) => x.id === descargaId);
+    if (!d) return;
+    d.cantidad++;
+    d.primeraDescargaEn ??= en;
+  }
+
+  estado(descargaId: string) {
+    const d = this.descargas.find((x) => x.id === descargaId)!;
+    return { cantidad: d.cantidad, primeraDescargaEn: d.primeraDescargaEn };
   }
 
   /** Ids de los archivos con descarga registrada para el pedido, ordenados. */
