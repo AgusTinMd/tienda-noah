@@ -60,7 +60,14 @@ beforeEach(() => {
     cotizador: {
       cotizar: async ({ provincia }) =>
         provincia === "Tucumán"
-          ? { zonaEnvioId: "zona-tuc", costo: 2500, nombreZona: "Tucumán", plazoEstimado: "" }
+          ? {
+              zonaEnvioId: "zona-tuc",
+              nombreZona: "Tucumán",
+              opciones: [
+                { empresa: "correo_argentino", costo: 1800, plazoEstimado: "" },
+                { empresa: "andreani", costo: 2500, plazoEstimado: "" },
+              ],
+            }
           : null,
     },
     tokens: { token: () => `token-${++token}` },
@@ -81,6 +88,7 @@ function datos(cambios: Partial<DatosPedido> = {}): DatosPedido {
     comprador,
     direccion,
     items: [{ productoId: "sticker", formato: "fisico", cantidad: 2 }],
+    empresaEnvio: "andreani",
     medioPago: "mercadopago",
     ...cambios,
   };
@@ -135,6 +143,35 @@ describe("crearPedido", () => {
     expect(pedido.tokenSeguimiento).toBe("token-1");
   });
 
+  it("guarda la empresa elegida y su costo, con el precio que da el servidor", async () => {
+    const pedido = await pedidoCreado({ empresaEnvio: "correo_argentino" });
+    expect(pedido.empresaEnvio).toBe("correo_argentino");
+    expect(pedido.costoEnvio).toBe(1800);
+    expect(pedido.total).toBe(2000 + 1800);
+  });
+
+  it("con físicos exige elegir empresa, y que envíe a esa dirección", async () => {
+    expect(await crearPedido(deps, datos({ empresaEnvio: null }))).toEqual({
+      ok: false,
+      error: "falta_empresa_envio",
+    });
+    expect(
+      await crearPedido(deps, datos({ empresaEnvio: "oca" as unknown as "andreani" })),
+    ).toEqual({ ok: false, error: "empresa_envio_no_disponible" });
+    deps.cotizador = {
+      cotizar: async () => ({
+        zonaEnvioId: "zona-sur",
+        nombreZona: "Sur",
+        opciones: [{ empresa: "correo_argentino", costo: 6000, plazoEstimado: "" }],
+      }),
+    };
+    expect(await crearPedido(deps, datos({ empresaEnvio: "andreani" }))).toEqual({
+      ok: false,
+      error: "empresa_envio_no_disponible",
+    });
+    expect(repositorio.stock.get("sticker")).toBe(5);
+  });
+
   it("descuenta el stock físico al crear (reserva)", async () => {
     await pedidoCreado();
     expect(repositorio.stock.get("sticker")).toBe(3);
@@ -155,6 +192,7 @@ describe("crearPedido", () => {
     expect(pedido.costoEnvio).toBe(0);
     expect(pedido.direccion).toBeNull();
     expect(pedido.zonaEnvioId).toBeNull();
+    expect(pedido.empresaEnvio).toBeNull();
     expect(repositorio.stock.get("sticker")).toBe(5);
   });
 
@@ -527,8 +565,8 @@ describe("cancelarPedido", () => {
 });
 
 describe("despacho y entrega", () => {
-  async function pedidoPagado() {
-    const pedido = await pedidoCreado();
+  async function pedidoPagado(cambios: Partial<DatosPedido> = {}) {
+    const pedido = await pedidoCreado(cambios);
     const r = await registrarPagoAprobado(deps, pedido.id, "pago-1");
     if (!r.ok) throw new Error(r.error);
     return r.pedido;
@@ -543,7 +581,7 @@ describe("despacho y entrega", () => {
     const r = await despacharPedido(deps, pedido.id, " AND123 ", NOAH);
     expect(r.ok && r.pedido.estado).toBe("despachado");
     expect(r.ok && r.pedido.numeroSeguimiento).toBe("AND123");
-    expect(r.ok && r.pedido.empresaEnvio).toBe("Andreani");
+    expect(r.ok && r.pedido.empresaEnvio).toBe("andreani");
     expect(r.ok && r.pedido.despachadoEn).toEqual(ahora);
     expect((await repositorio.historial(pedido.id)).at(-1)).toMatchObject({
       de: "pagado",
@@ -553,16 +591,23 @@ describe("despacho y entrega", () => {
     });
   });
 
-  it("despachar guarda la empresa de envío si se indica", async () => {
-    const pedido = await pedidoPagado();
-    const r = await despacharPedido(deps, pedido.id, "AND123", NOAH, "  Correo Argentino ");
-    expect(r.ok && r.pedido.empresaEnvio).toBe("Correo Argentino");
-    expect((await repositorio.historial(pedido.id)).at(-1)?.detalle).toBe(
-      "Correo Argentino: AND123",
+  it("despachar sin empresa deja la que eligió el cliente; con otra, la cambia", async () => {
+    const elegida = await pedidoPagado({ empresaEnvio: "correo_argentino" });
+    const r = await despacharPedido(deps, elegida.id, "CP123", NOAH);
+    expect(r.ok && r.pedido.empresaEnvio).toBe("correo_argentino");
+    expect((await repositorio.historial(elegida.id)).at(-1)?.detalle).toBe(
+      "Correo Argentino: CP123",
     );
-    const otro = await pedidoPagado();
-    const sinEmpresa = await despacharPedido(deps, otro.id, "AND124", NOAH, "   ");
-    expect(sinEmpresa.ok && sinEmpresa.pedido.empresaEnvio).toBe("Andreani");
+    const otro = await pedidoPagado({ empresaEnvio: "correo_argentino" });
+    const cambiada = await despacharPedido(deps, otro.id, "AND124", NOAH, "andreani");
+    expect(cambiada.ok && cambiada.pedido.empresaEnvio).toBe("andreani");
+  });
+
+  it("un pedido viejo sin empresa se despacha por Andreani", async () => {
+    const pedido = await pedidoPagado();
+    await repositorio.actualizar(pedido.id, "pagado", { empresaEnvio: null });
+    const r = await despacharPedido(deps, pedido.id, "AND125", NOAH);
+    expect(r.ok && r.pedido.empresaEnvio).toBe("andreani");
   });
 
   it("despachar avisa al comprador y un pedido mixto conserva sus descargas del pago", async () => {

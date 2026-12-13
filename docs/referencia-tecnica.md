@@ -47,15 +47,19 @@ import { checkout, PROVINCIAS } from "@/infra/checkout";
 // En el checkout, antes de crear el pedido:
 const envio = await checkout.cotizarEnvio(["fisico", "digital"], { provincia, codigoPostal });
 // Solo digitales → { ok: true, requiereEnvio: false, costo: 0 }
+// Con físicos → { ok: true, requiereEnvio: true, nombreZona, opciones: [{ empresa, costo, plazoEstimado }] }
+//   (una por empresa con tarifa en la zona, de la más barata a la más cara)
 // Sin zona → { ok: false, error: "sin_envio", mensaje } (el checkout no puede seguir)
 
-// Al confirmar (vuelve a cotizar y guarda costo y zona en el pedido):
-const resultado = await checkout.crearPedido(datos);
+// Al confirmar con la empresa elegida (vuelve a cotizar y guarda zona, empresa y su costo):
+const resultado = await checkout.crearPedido({ ...datos, empresaEnvio: "correo_argentino" });
 ```
 
 Reglas de la tabla de zonas (`core/envios/zonas.ts`):
 
-- Un solo precio por pedido, el de la zona.
+- Un precio por pedido para cada empresa de envío (Andreani y Correo Argentino), según las tarifas de la zona (tabla `tarifas_envio`). Una empresa sin tarifa en la zona no se ofrece ahí.
+- El cliente elige la empresa. El servidor valida que esa empresa envíe a la zona y toma el precio de su propia cotización, nunca el que mande el navegador (`falta_empresa_envio` o `empresa_envio_no_disponible` si no).
+- Las empresas están en `EMPRESAS_ENVIO` (`core/envios/tipos.ts`). Sumar otra opción, como un retiro en sucursal, es agregarla ahí y al enum `EmpresaEnvio` de la base.
 - Solo cuentan las zonas activas.
 - El código postal (4 dígitos o CPA) gana sobre la provincia. Si dos zonas empatan, gana la de menor `orden`.
 - Una zona sin provincias ni códigos no cubre nada (no hay comodín): "Resto del país" lista sus provincias.
@@ -195,7 +199,8 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 - **Cambios:** confirmar o rechazar transferencia, cancelar (solo antes del pago), marcar entregado y marcar revisado un pago de Mercado Pago marcado para revisar (con nota opcional, sin cambiar el estado). Rechazar vuelve el pedido a pendiente de pago dentro del plazo original, con el stock reservado.
 - **Despacho:** `despacharPedido(id, numeroSeguimiento, empresa?)`, solo para pedidos pagados con productos físicos.
   - El pedido pasa a despachado ("En camino") y el comprador recibe el email con el número.
-  - `empresa` se indica solo si no es Andreani.
+  - Sin `empresa` queda la que eligió el cliente; con otra, la cambia. Los pedidos viejos sin empresa son de Andreani.
+  - Los links de seguimiento por empresa van en `PLANTILLAS_SEGUIMIENTO` (`core/pedidos/seguimiento.ts`); por ahora no hay ninguno confirmado.
   - Se marca entregado solo a los 15 días contados desde el despacho (`despachadoEn`), o antes desde el panel.
   - Las descargas de un pedido mixto se registran al pagarse y no cambian.
 - **Stock bajo:** el umbral es `ConfigTienda.umbralStockBajo` (3 por defecto).
@@ -208,6 +213,7 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 Acciones en `app/acciones/panel/zonas.ts`; el contrato está en `app/acciones/tipos.ts`. Es la misma tabla `zonas_envio` que usa el cotizador del checkout.
 
 - **Operaciones:** listar, crear, editar, pausar o reactivar, borrar (solo si ningún pedido la usó) y ordenar.
+- **Tarifas:** una por empresa que envía a la zona (al menos una), con precio en centavos y plazo. Al editar, la lista de tarifas se reemplaza entera.
 - **Provincias:** las 24 oficiales. Una provincia puede estar en dos zonas: gana la de más arriba.
 - **Códigos postales:** sueltos (`4000`, o el CPA `T4000ABC`) o rangos (`4000-4199`).
   - Ganan sobre la provincia.

@@ -223,6 +223,7 @@ export class RepositorioPedidosPrisma implements RepositorioPedidos {
           costoEnvio: pedido.costoEnvio,
           total: pedido.total,
           zonaEnvioId: pedido.zonaEnvioId,
+          empresaEnvio: pedido.empresaEnvio,
           medioPago: pedido.medioPago,
           estado: pedido.estado,
           venceEn: pedido.venceEn,

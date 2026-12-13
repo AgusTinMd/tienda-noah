@@ -580,7 +580,9 @@ export type ErrorAccionPanel =
   | "conflicto"
   | "falta_motivo"
   /** Despachar sin número de seguimiento. */
-  | "falta_seguimiento";
+  | "falta_seguimiento"
+  /** Despachar con una empresa que no es de EMPRESAS_ENVIO. */
+  | "empresa_invalida";
 
 export type ResultadoAccionPanel =
   { ok: true; pedido: DetallePedidoPanel } | Fallo<ErrorAccionPanel>;

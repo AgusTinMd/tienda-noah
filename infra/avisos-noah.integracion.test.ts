@@ -20,6 +20,7 @@ const datosPedido = (cantidad = 1) => ({
   comprador: { email: "ana@example.com", nombre: "Ana", telefono: null },
   direccion,
   items: [{ productoId: sticker, formato: "fisico" as const, cantidad }],
+  empresaEnvio: "andreani" as const,
   medioPago: "mercadopago" as const,
 });
 
@@ -34,7 +35,13 @@ beforeEach(async () => {
     },
   });
   sticker = p.id;
-  await db.zonaEnvio.create({ data: { nombre: "Tucumán", provincias: ["Tucumán"], precio: 1900 } });
+  await db.zonaEnvio.create({
+    data: {
+      nombre: "Tucumán",
+      provincias: ["Tucumán"],
+      tarifas: { create: [{ empresa: "andreani", precio: 1900 }] },
+    },
+  });
 });
 
 describe("avisos a Noah por email (dependencias de la app)", () => {

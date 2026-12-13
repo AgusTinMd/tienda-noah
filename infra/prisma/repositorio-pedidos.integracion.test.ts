@@ -49,7 +49,11 @@ beforeEach(async () => {
   ).id;
   zona = (
     await db.zonaEnvio.create({
-      data: { nombre: "Tucumán", provincias: ["Tucumán"], precio: 2500 },
+      data: {
+        nombre: "Tucumán",
+        provincias: ["Tucumán"],
+        tarifas: { create: [{ empresa: "andreani", precio: 2500 }] },
+      },
     })
   ).id;
   mailClub = (
@@ -83,6 +87,7 @@ function nuevoPedido(items: NuevoPedido["items"], datos: Partial<NuevoPedido> = 
     costoEnvio: 0,
     total: 1000,
     zonaEnvioId: null,
+    empresaEnvio: null,
     medioPago: "mercadopago",
     estado: "pendiente_pago",
     venceEn: new Date(ahora.getTime() + 30 * 60 * 1000),
@@ -175,14 +180,14 @@ describe("actualizar", () => {
     const r = await repositorio.actualizar(pedido.id, "pagado", {
       estado: "despachado",
       numeroSeguimiento: "AND123",
-      empresaEnvio: "Correo Argentino",
+      empresaEnvio: "correo_argentino",
       despachadoEn: ahora,
     });
     expect(r.ok).toBe(true);
     expect(await repositorio.obtenerPorId(pedido.id)).toMatchObject({
       estado: "despachado",
       numeroSeguimiento: "AND123",
-      empresaEnvio: "Correo Argentino",
+      empresaEnvio: "correo_argentino",
       despachadoEn: ahora,
     });
   });
@@ -337,9 +342,8 @@ describe("casos de uso de core sobre Prisma", () => {
       cotizador: {
         cotizar: async () => ({
           zonaEnvioId: zona,
-          costo: 2500,
           nombreZona: "Tucumán",
-          plazoEstimado: "",
+          opciones: [{ empresa: "correo_argentino", costo: 2500, plazoEstimado: "" }],
         }),
       },
       catalogo: {
@@ -361,10 +365,12 @@ describe("casos de uso de core sobre Prisma", () => {
         { productoId: sticker, formato: "fisico", cantidad: 2 },
         { productoId: sticker, formato: "digital", cantidad: 1 },
       ],
+      empresaEnvio: "correo_argentino",
       medioPago: "mercadopago",
     });
     expect(r.ok && r.pedido.total).toBe(2 * 1000 + 400 + 2500);
     expect(r.ok && r.pedido.zonaEnvioId).toBe(zona);
+    expect(r.ok && r.pedido.empresaEnvio).toBe("correo_argentino");
     expect(await stockDe(sticker)).toBe(3);
 
     ahora = new Date(ahora.getTime() + 31 * 60 * 1000);
@@ -470,6 +476,7 @@ describe("panel: confirmar y rechazar sobre Prisma", () => {
         { productoId: sticker, formato: "fisico", cantidad: 2 },
         { productoId: sticker, formato: "digital", cantidad: 1 },
       ],
+      empresaEnvio: "andreani",
       medioPago: "transferencia",
     });
     if (!r.ok) throw new Error(r.error);

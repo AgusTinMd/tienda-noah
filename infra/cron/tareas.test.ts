@@ -29,7 +29,11 @@ beforeEach(() => {
     reloj,
     tokens: { token: () => `t-${++token}` },
     cotizador: {
-      cotizar: async () => ({ zonaEnvioId: "z", costo: 100, nombreZona: "Z", plazoEstimado: "" }),
+      cotizar: async () => ({
+        zonaEnvioId: "z",
+        nombreZona: "Z",
+        opciones: [{ empresa: "andreani", costo: 100, plazoEstimado: "" }],
+      }),
     },
     catalogo: {
       repositorio: new RepositorioCatalogoEnMemoria([
@@ -59,6 +63,7 @@ async function pedido(medioPago: "mercadopago" | "transferencia") {
     comprador: { email: "ana@example.com", nombre: "Ana", telefono: null },
     direccion: { calle: "x", ciudad: "x", provincia: "Tucumán", codigoPostal: "4000" },
     items: [{ productoId: "pin", formato: "fisico", cantidad: 1 }],
+    empresaEnvio: "andreani",
     medioPago,
   });
   if (!r.ok) throw new Error(r.error);

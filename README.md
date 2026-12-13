@@ -12,8 +12,8 @@ módulos activos) vive en `cliente/`, y la lógica de negocio no depende del fra
 - **Catálogo:** productos con formato físico (con stock) y digital, categorías, búsqueda sin
   tildes y filtros por precio.
 - **Mail club:** una edición por mes, a la venta hasta el día de corte configurado.
-- **Checkout:** carrito, envíos por zonas (provincia o código postal) y reserva de stock con
-  vencimiento.
+- **Checkout:** carrito, envíos por zonas (provincia o código postal) con Andreani o Correo
+  Argentino a elección del cliente, y reserva de stock con vencimiento.
 - **Pagos:** Mercado Pago Checkout Pro (API de Orders, con webhook firmado) y transferencia
   bancaria con subida del comprobante.
 - **Productos digitales:** archivos privados y links de descarga firmados que vencen.

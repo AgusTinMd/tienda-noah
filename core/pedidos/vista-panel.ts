@@ -1,5 +1,5 @@
 import type { EmpresaEnvio } from "../envios/tipos";
-import { urlSeguimiento } from "./seguimiento";
+import { empresaParaMostrar } from "./seguimiento";
 import type { Formato } from "../catalogo/tipos";
 import { multiplicar, type Centavos } from "../compartido/dinero";
 import { DURACION_LINK_COMPROBANTE_S } from "../pagos/transferencia";
@@ -222,8 +222,7 @@ export function detalleDelPedidoPanel(
     costoEnvio: pedido.costoEnvio,
     token: pedido.tokenSeguimiento,
     numeroSeguimiento: pedido.numeroSeguimiento,
-    empresaEnvio: pedido.empresaEnvio,
-    urlSeguimiento: urlSeguimiento(pedido.empresaEnvio, pedido.numeroSeguimiento),
+    ...empresaParaMostrar(pedido),
     mercadoPagoPago: pedido.mercadoPagoPago,
     causaCancelacion: pedido.causaCancelacion,
     motivoCancelacion: pedido.motivoCancelacion,
