@@ -101,14 +101,16 @@ export default function Privacidad() {
           contenido: (
             <>
               <p>
-                Usamos cookies necesarias para el carrito y la sesión: sin ellas la tienda no
-                funciona. Las de analítica o publicidad, si las hubiera, se activan solo si las
-                aceptás en el aviso de cookies.
+                Usamos solo cookies necesarias para el carrito y la sesión: sin ellas la tienda no
+                funciona.
               </p>
               <p>
                 <Dato clave="analitica" />
               </p>
-              <p>Si elegís “Solo las necesarias”, no se activa ninguna de esas.</p>
+              <p>
+                Si más adelante sumamos analítica o publicidad, te vamos a pedir permiso antes en el
+                aviso de cookies, y si no aceptás no se activa ninguna.
+              </p>
             </>
           ),
         },
