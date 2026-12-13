@@ -29,10 +29,15 @@ const ESTADOS: Record<string, string> = {
   cancelado: "cancelado",
 };
 
+/*
+ * El del comprador no repite nada de lo que se escribió en el formulario salvo el número de
+ * pedido (que solo admite letras, números y un guion): cualquiera puede poner el email de otra
+ * persona, y un nombre o motivo con un link convertiría este email en un relé de phishing.
+ */
 function comprador(d: DatosEmailArrepentimiento) {
   const titulo = "Recibimos tu pedido de arrepentimiento";
   const parrafos = [
-    `Hola, ${d.nombre}:`,
+    `Hola:`,
     `Recibimos tu pedido para arrepentirte de la compra ${d.numeroPedido} el ${fecha(d.creadaEn)}. Este es el código del trámite: guardalo por si necesitás consultarlo.`,
     `Lo revisamos y te escribimos a este email para coordinar la devolución. Si tenés alguna duda, respondé este email con el código.`,
   ];

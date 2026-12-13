@@ -982,7 +982,9 @@ export type ResultadoBajaNewsletter = { ok: true } | Fallo<"token_invalido">;
 //     (guarda la solicitud y devuelve el código del trámite, p. ej. "ARR-7K3M9QX2", para
 //     mostrarlo en pantalla. No la rechaza aunque el pedido no coincida o hayan pasado los 10
 //     días: eso lo evalúa Noah. Después de responder le manda el código por email al comprador y
-//     un aviso a Noah; si alguno falla, lo reintenta el cron. Límite: 5 por hora por IP)
+//     un aviso a Noah; si alguno falla, lo reintenta el cron. Límites: 5 por hora por IP y 3 por
+//     día por email; pasado el de email se responde igual, con un código, pero no se guarda ni
+//     se manda nada, para no dejar saber si ese email ya pidió)
 // Máximos: número de pedido 20, email 254, nombre 120, motivo 1000 (opcional).
 
 export interface DatosArrepentimiento {

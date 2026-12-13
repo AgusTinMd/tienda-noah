@@ -166,6 +166,33 @@ describe("solicitarArrepentimiento", () => {
     expect((await solicitarArrepentimiento(deps, datos, "9.9.9.9")).ok).toBe(true);
   });
 
+  it("hasta 3 por día por email: después responde igual, pero no guarda ni manda nada", async () => {
+    const variantes = ["ana@example.com", " ANA@example.com ", "Ana@Example.com"];
+    for (const email of variantes) {
+      expect((await solicitarArrepentimiento(deps, { ...datos, email }, null)).ok).toBe(true);
+    }
+    await correrTareas();
+    const enviadosAntes = enviador.enviados.length;
+
+    // La cuarta parece igual (no deja saber si el email ya pidió), pero no se guarda.
+    const r = await solicitarArrepentimiento(
+      deps,
+      { ...datos, email: "ana@EXAMPLE.com" },
+      "7.7.7.7",
+    );
+    expect(r).toEqual({ ok: true, codigo: expect.stringMatching(/^ARR-/) });
+    await correrTareas();
+    expect(repositorio.filas).toHaveLength(3);
+    expect(enviador.enviados).toHaveLength(enviadosAntes);
+
+    // Otro email no se ve afectado, y al día siguiente vuelve a poder.
+    await solicitarArrepentimiento(deps, { ...datos, email: "otra@example.com" }, null);
+    expect(repositorio.filas).toHaveLength(4);
+    ahora = new Date(ahora.getTime() + ARREPENTIMIENTO.ventanaEmailMs + 1);
+    await solicitarArrepentimiento(deps, datos, null);
+    expect(repositorio.filas).toHaveLength(5);
+  });
+
   it("si el código ya existe, genera otro", async () => {
     codigos = ["ARR-AAAA2222", "ARR-AAAA2222", "ARR-BBBB3333"];
     await solicitarArrepentimiento(deps, datos, null);

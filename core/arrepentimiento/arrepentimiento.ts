@@ -25,6 +25,13 @@ export const ARREPENTIMIENTO = {
   /** Solicitudes por IP en la ventana. */
   ventanaMs: 60 * MINUTO,
   solicitudesPorIp: 5,
+  /**
+   * Solicitudes por email (del comprador) por día. Pasado el tope se responde igual que siempre,
+   * con un código, pero no se guarda ni se manda nada: así nadie puede llenar de emails una
+   * casilla ajena ni averiguar si ese email ya pidió.
+   */
+  ventanaEmailMs: DIA,
+  solicitudesPorEmail: 3,
   /** El cron reintenta los emails de las solicitudes de hasta una semana. */
   reintentoMs: 7 * DIA,
   /** Intentos para generar un código que no exista. */
@@ -185,6 +192,17 @@ async function superaLimite(deps: DependenciasArrepentimiento, ip: string | null
   return false;
 }
 
+async function superaLimiteEmail(deps: DependenciasArrepentimiento, email: string) {
+  const clave = `arrepentimiento:email:${email}`;
+  const ahora = deps.reloj.ahora();
+  const desde = new Date(ahora.getTime() - ARREPENTIMIENTO.ventanaEmailMs);
+  if ((await deps.intentos.contarDesde(clave, desde)) >= ARREPENTIMIENTO.solicitudesPorEmail) {
+    return true;
+  }
+  await deps.intentos.registrar(clave, ahora);
+  return false;
+}
+
 async function pedidoDe(deps: DependenciasArrepentimiento, numeroPedido: string, email: string) {
   const numero = numeroDePedido(numeroPedido, deps.tienda.prefijoPedido);
   return numero === null ? null : deps.pedidos.porNumeroYEmail(numero, email);
@@ -202,6 +220,9 @@ export async function solicitarArrepentimiento(
   const l = limpiar((entrada ?? {}) as DatosArrepentimiento);
   if (!l.ok) return { ok: false, error: "datos_invalidos", campo: l.campo };
   if (await superaLimite(deps, ip)) return { ok: false, error: "demasiados_intentos" };
+  if (await superaLimiteEmail(deps, l.datos.email)) {
+    return { ok: true, codigo: deps.generarCodigo() };
+  }
 
   const pedido = await pedidoDe(deps, l.datos.numeroPedido, l.datos.email);
   const creadaEn = deps.reloj.ahora();

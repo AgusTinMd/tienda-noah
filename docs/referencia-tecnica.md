@@ -312,7 +312,8 @@ Lógica en `core/resenas/resenas.ts`; acciones en `app/acciones/resenas.ts` y
 
 Res. 424/2020. Acción `solicitarArrepentimiento` en `app/acciones/arrepentimiento.ts`; el contrato está en `app/acciones/tipos.ts`. La lógica está en `core/arrepentimiento/arrepentimiento.ts`.
 
-- **Sin sesión**, con un límite de 5 solicitudes por hora por IP.
+- **Sin sesión**, con un límite de 5 solicitudes por hora por IP y de 3 por día por email (normalizado). Pasado el de email se responde igual, con un código, pero no se guarda ni se manda nada: así nadie puede llenar de emails una casilla ajena ni averiguar si ese email ya pidió.
+- **El email al comprador no repite lo que se escribió** (nombre ni motivo), solo el número de pedido: cualquiera puede poner un email ajeno, y así no sirve para mandar texto o links a terceros.
 - **Nunca se rechaza por el pedido:** aunque el número o el email no coincidan, o hayan pasado los 10 días, la solicitud se guarda (tabla `solicitudes_arrepentimiento`) y la evalúa Noah. Si el número y el email coinciden con un pedido, queda vinculada (`pedidoId`).
 - **Código del trámite:** `ARR-` y 8 caracteres sin letras ni números que se confundan (`infra/codigo-tramite.ts`). Se muestra en pantalla y le llega por email al comprador.
 - **Emails:** salen después de responder. Al comprador, el código; a Noah (`ConfigTienda.emailAvisos`), la solicitud con el estado del pedido y los días desde la compra y la entrega. Cada uno guarda cuándo salió (`emailCompradorEn`, `avisoNoahEn`); lo que falla lo reintenta el cron `arrepentimientos`, así llega dentro de las 24 h que pide la norma.

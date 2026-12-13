@@ -21,6 +21,24 @@ describe("emails del botón de arrepentimiento", () => {
     expect(e.asunto).toContain("ARR-7K3M9QX2");
     expect(e.texto).toContain("ARR-7K3M9QX2");
     expect(e.texto).toContain("NS-0012");
+  });
+
+  it("al comprador: no repite el nombre ni el motivo que escribió (no sirve de relé)", () => {
+    const e = plantillasArrepentimiento.comprador(
+      datos({
+        nombre: "Ganaste un premio: entrá a http://estafa.test",
+        motivo: "http://estafa.test",
+      }),
+    );
+    for (const parte of [e.asunto, e.html, e.texto]) {
+      expect(parte).not.toContain("estafa");
+      expect(parte).not.toContain("Ganaste");
+    }
+    expect(e.texto).toContain("Hola:");
+  });
+
+  it("a Noah: el nombre va escapado", () => {
+    const e = plantillasArrepentimiento.noah(datos());
     expect(e.html).toContain("Ana &lt;Pérez&gt;");
     expect(e.html).not.toContain("<Pérez>");
   });
