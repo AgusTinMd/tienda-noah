@@ -47,4 +47,9 @@ export class RegistroIntentosEnMemoria implements RegistroIntentos {
   async limpiar(clave: string) {
     this.intentos = this.intentos.filter((i) => i.clave !== clave);
   }
+  async purgarAnterioresA(momento: Date) {
+    const antes = this.intentos.length;
+    this.intentos = this.intentos.filter((i) => i.momento >= momento);
+    return antes - this.intentos.length;
+  }
 }

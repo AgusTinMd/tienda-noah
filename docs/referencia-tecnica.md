@@ -292,7 +292,9 @@ sesión.
 - **Baja con un clic:** cada email lleva un link de baja que no pide sesión y las cabeceras
   `List-Unsubscribe` y `List-Unsubscribe-Post` (RFC 8058). Gmail y Yahoo dan de baja con un
   `POST /api/newsletter/baja?token=…`; la página de baja usa `verBajaNewsletter` y
-  `darDeBajaNewsletter`.
+  `darDeBajaNewsletter`. El token de baja (`tokenBaja`) se guarda en texto plano, a diferencia
+  del de confirmación (hash SHA-256): hace falta para armar el link en cada envío, no vence y lo
+  único que permite es dar de baja esa suscripción.
 - **Plantilla:** `emails/plantillas-newsletter.ts`.
 
 ## Reseñas
@@ -315,7 +317,8 @@ Lógica en `core/resenas/resenas.ts`; acciones en `app/acciones/resenas.ts` y
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
-`recordatorios`, `entregas` y `todas` (en ese orden). Se pueden correr varias veces sin efectos dobles.
+`recordatorios`, `entregas`, `emails`, `intentos` y `todas` (todas, en ese orden). Se pueden correr varias veces sin efectos dobles.
+`intentos` borra los intentos de ingreso y registro de más de 24 h (`LIMITES_CUENTAS.retencionIntentosMs`).
 
 
 - **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).

@@ -7,6 +7,7 @@ import { crearDependencias } from "./dependencias";
 import { crearPasarelaMercadoPago } from "./mercadopago/pasarela";
 import { ConfiguracionTransferenciaPrisma } from "./prisma/configuracion-transferencia";
 import { obtenerPrisma } from "./prisma/cliente";
+import { RegistroIntentosPrisma } from "./prisma/repositorio-usuarios";
 import { randomBytes } from "node:crypto";
 import type { DependenciasPanelCatalogo } from "@/core/catalogo/panel-tipos";
 import { RepositorioPanelCatalogoPrisma } from "./prisma/repositorio-panel-catalogo";
@@ -31,7 +32,8 @@ export const vencerReservasAlDia = crearVencimientoPerezoso({
 /** Corre una tarea programada con la base de la app. */
 export function ejecutarCron(tarea: TareaCron) {
   const { pedidos, emails } = dependencias();
-  return ejecutarTarea(tarea, { ...pedidos, emails });
+  const intentos = new RegistroIntentosPrisma(obtenerPrisma());
+  return ejecutarTarea(tarea, { ...pedidos, emails, intentos });
 }
 
 /** Pasarela de Mercado Pago con las credenciales del entorno. Se crea al usarla. */

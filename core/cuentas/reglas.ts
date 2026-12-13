@@ -13,6 +13,8 @@ export const LIMITES_CUENTAS = {
   /** Registros por IP en la ventana. */
   ventanaRegistroMs: 60 * MINUTO,
   registrosPorIp: 5,
+  /** Cuánto se guardan los intentos: pasado esto no cuentan para ninguna ventana y se borran. */
+  retencionIntentosMs: 24 * 60 * MINUTO,
 } as const;
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

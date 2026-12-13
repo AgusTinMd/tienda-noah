@@ -212,3 +212,14 @@ export async function asignarAdmin(
 
 /** Puede entrar al panel. */
 export const esAdmin = (rol: Rol) => rol === "admin" || rol === "desarrollador";
+
+/**
+ * Tarea programada: borra los intentos de ingreso y registro viejos. `registrar` solo limpia
+ * la clave que recibe, así que las claves que no vuelven (una IP de paso) quedarían para siempre.
+ */
+export async function purgarIntentosViejos(
+  deps: Pick<DependenciasCuentas, "intentos" | "reloj">,
+): Promise<{ borrados: number }> {
+  const limite = new Date(deps.reloj.ahora().getTime() - LIMITES_CUENTAS.retencionIntentosMs);
+  return { borrados: await deps.intentos.purgarAnterioresA(limite) };
+}

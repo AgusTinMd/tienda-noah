@@ -134,7 +134,9 @@ build no necesita la base. Los tests de integración necesitan una base y se cor
   app entra solo por Prisma desde el servidor.
 - Los archivos digitales y los comprobantes están en un bucket privado y se sirven con links
   firmados de corta duración.
-- Los tokens de los links de email se guardan solo como hash, son de un solo uso y vencen.
+- Los tokens de los links de email se guardan solo como hash, son de un solo uso y vencen. La
+  excepción es el token de baja del newsletter: se guarda en texto plano porque hace falta para
+  armar el link de baja de cada envío, y solo permite darse de baja.
 - Los secretos viven en variables de entorno, nunca en el repositorio (`.env.example` no tiene
   valores reales).
 
