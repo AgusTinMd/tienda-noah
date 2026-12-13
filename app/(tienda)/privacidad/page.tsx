@@ -19,6 +19,7 @@ export default function Privacidad() {
         "emailContacto",
         "analitica",
         "conservacionDatos",
+        "plazoArrepentimientos",
       ]}
       secciones={[
         {
@@ -48,6 +49,10 @@ export default function Privacidad() {
               </li>
               <li>
                 <strong>Si te suscribís a las novedades:</strong> email y, si querés, tu nombre.
+              </li>
+              <li>
+                <strong>Si usás el botón de arrepentimiento:</strong> el número de pedido, tu
+                nombre, tu email y el motivo (si lo escribiste).
               </li>
               <li>
                 <strong>Si dejás una reseña:</strong> el puntaje, el texto y el nombre que se
@@ -121,6 +126,10 @@ export default function Privacidad() {
             <>
               <p>
                 <Dato clave="conservacionDatos" />
+              </p>
+              <p>
+                Las solicitudes de arrepentimiento se guardan con tu nombre y tu email, junto con el
+                número de pedido y el motivo, durante <Dato clave="plazoArrepentimientos" />.
               </p>
               <p>La suscripción a novedades dura hasta que te des de baja.</p>
             </>

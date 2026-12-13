@@ -28,6 +28,8 @@ export interface DatosLegales {
   licenciaDigitales: string | null;
   /** Cuánto tiempo se guardan los datos personales. */
   conservacionDatos: string | null;
+  /** Cuánto tiempo se guardan las solicitudes de arrepentimiento (con nombre y email). */
+  plazoArrepentimientos: string | null;
   /** Herramientas de analítica o publicidad que se activan si se aceptan las cookies. */
   analitica: string | null;
   /** Fecha en que se publicaron por última vez, p. ej. "1 de febrero de 2027". */
@@ -56,6 +58,7 @@ export const MARCADORES: Record<DatoLegal, string> = {
   productoFallado: "[QUÉ HACEMOS SI UN PRODUCTO LLEGA MAL]",
   licenciaDigitales: "[LICENCIA DE USO DE LOS ARCHIVOS DIGITALES]",
   conservacionDatos: "[CUÁNTO TIEMPO SE GUARDAN LOS DATOS]",
+  plazoArrepentimientos: "[CUÁNTO TIEMPO SE GUARDAN LOS ARREPENTIMIENTOS]",
   analitica: "[HERRAMIENTAS DE ANALÍTICA Y PUBLICIDAD]",
   actualizadas: "[FECHA DE ÚLTIMA ACTUALIZACIÓN]",
 };
@@ -81,6 +84,8 @@ export const datosLegales: DatosLegales = {
     "Los archivos son para uso personal y no comercial: no se pueden revender, compartir ni usar en productos para vender.",
   conservacionDatos:
     "Los guardamos mientras tengas la cuenta activa o hagan falta para tu pedido, y después el tiempo que exijan las leyes (por ejemplo, las impositivas).",
+  // Lo define Noah: no hay valor preliminar.
+  plazoArrepentimientos: null,
   // Coincide con el código: la tienda no carga ninguna herramienta de analítica ni de publicidad.
   analitica: "Hoy no usamos ninguna herramienta de analítica ni de publicidad.",
   actualizadas: null,
