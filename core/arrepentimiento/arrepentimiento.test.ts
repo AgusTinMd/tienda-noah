@@ -54,7 +54,15 @@ beforeEach(() => {
     reloj: { ahora: () => ahora },
     generarCodigo: () => codigos.shift() ?? `ARR-Z${++generados}`,
     enviador,
-    plantillas: { comprador: plantilla("comprador"), noah: plantilla("noah") },
+    plantillas: {
+      comprador: plantilla("comprador"),
+      noah: plantilla("noah"),
+      resumenNoah: (lista) => ({
+        asunto: `resumen ${lista.map((d) => d.codigo).join(",")}`,
+        html: "<p></p>",
+        texto: JSON.stringify(lista),
+      }),
+    },
     destinatarioNoah: async () => emailNoah,
     tienda: { nombre: "Noah Store", prefijoPedido: "NS", url: "https://tienda.test" },
     linkPanel: (id) => `https://tienda.test/panel/pedidos/${id}`,
@@ -103,6 +111,7 @@ describe("solicitarArrepentimiento", () => {
         creadaEn: ahora,
         emailCompradorEn: null,
         avisoNoahEn: null,
+        limitada: false,
       },
     ]);
   });
@@ -164,6 +173,38 @@ describe("solicitarArrepentimiento", () => {
     expect((await solicitarArrepentimiento(deps, datos, "8.8.8.8")).ok).toBe(true);
     ahora = new Date(ahora.getTime() + ARREPENTIMIENTO.ventanaMs + 1);
     expect((await solicitarArrepentimiento(deps, datos, "9.9.9.9")).ok).toBe(true);
+  });
+
+  it("pasado el tope de 3 por día por email: la guarda igual, marcada, y no manda emails", async () => {
+    const variantes = ["ana@example.com", " ANA@example.com ", "Ana@Example.com"];
+    for (const email of variantes) {
+      expect((await solicitarArrepentimiento(deps, { ...datos, email }, null)).ok).toBe(true);
+    }
+    await correrTareas();
+    const enviadosAntes = enviador.enviados.length;
+
+    // La cuarta responde igual, con su código real, y queda guardada: un arrepentimiento
+    // legítimo no se pierde aunque alguien haya agotado el tope de ese email.
+    const r = await solicitarArrepentimiento(
+      deps,
+      { ...datos, email: "ana@EXAMPLE.com" },
+      "7.7.7.7",
+    );
+    await correrTareas();
+    expect(repositorio.filas).toHaveLength(4);
+    const cuarta = repositorio.filas[3];
+    expect(r).toEqual({ ok: true, codigo: cuarta.codigo });
+    expect(cuarta).toMatchObject({ limitada: true, emailCompradorEn: null, avisoNoahEn: null });
+    // Ni el código al comprador ni el aviso individual a Noah.
+    expect(enviador.enviados).toHaveLength(enviadosAntes);
+    expect(repositorio.filas.slice(0, 3).every((s) => !s.limitada)).toBe(true);
+
+    // Otro email no se ve afectado, y al día siguiente vuelve a ser normal.
+    await solicitarArrepentimiento(deps, { ...datos, email: "otra@example.com" }, null);
+    expect(repositorio.filas[4].limitada).toBe(false);
+    ahora = new Date(ahora.getTime() + ARREPENTIMIENTO.ventanaEmailMs + 1);
+    await solicitarArrepentimiento(deps, datos, null);
+    expect(repositorio.filas[5].limitada).toBe(false);
   });
 
   it("si el código ya existe, genera otro", async () => {
@@ -229,6 +270,44 @@ describe("emails de la solicitud", () => {
     expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 1, pendientes: 0 });
     expect(enviador.enviados.map((e) => e.para)).toEqual(["ana@example.com", "noah@example.com"]);
     expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 0, pendientes: 0 });
+  });
+
+  it("el cron le manda a Noah un solo resumen con las limitadas, y no las repite", async () => {
+    for (let i = 0; i < ARREPENTIMIENTO.solicitudesPorEmail + 2; i++) {
+      await solicitarArrepentimiento(deps, datos, null);
+    }
+    await correrTareas();
+    const limitadas = repositorio.filas.filter((s) => s.limitada);
+    expect(limitadas).toHaveLength(2);
+    const antes = enviador.enviados.length;
+
+    expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 1, pendientes: 0 });
+    const nuevos = enviador.enviados.slice(antes);
+    expect(nuevos).toHaveLength(1);
+    expect(nuevos[0]).toMatchObject({
+      para: "noah@example.com",
+      asunto: `resumen ${limitadas.map((s) => s.codigo).join(",")}`,
+    });
+    expect(nuevos[0].claveIdempotencia).toMatch(/^arrepentimiento-resumen-/);
+    expect(limitadas.every((s) => s.avisoNoahEn?.getTime() === ahora.getTime())).toBe(true);
+    // Al comprador no le llega nada de las limitadas.
+    expect(limitadas.every((s) => s.emailCompradorEn === null)).toBe(true);
+
+    expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 0, pendientes: 0 });
+  });
+
+  it("si el resumen no sale (o no hay email de avisos), las limitadas quedan para la próxima", async () => {
+    for (let i = 0; i <= ARREPENTIMIENTO.solicitudesPorEmail; i++) {
+      await solicitarArrepentimiento(deps, datos, null);
+    }
+    await correrTareas();
+    emailNoah = "";
+    expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 0, pendientes: 1 });
+    emailNoah = "noah@example.com";
+    enviador.respuesta = async () => ({ ok: false, definitivo: false, error: "caído" });
+    expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 0, pendientes: 1 });
+    enviador.respuesta = async () => ({ ok: true });
+    expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 1, pendientes: 0 });
   });
 
   it("el cron deja de reintentar las solicitudes de hace más de una semana", async () => {

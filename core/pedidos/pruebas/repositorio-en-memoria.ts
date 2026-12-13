@@ -71,7 +71,6 @@ export class RepositorioPedidosEnMemoria implements RepositorioPedidos {
       mercadoPagoPreferencia: null,
       mercadoPagoPago: null,
       numeroSeguimiento: null,
-      empresaEnvio: null,
       requiereRevision: false,
       motivoCancelacion: null,
       causaCancelacion: null,

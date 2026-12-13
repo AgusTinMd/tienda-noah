@@ -61,9 +61,8 @@ beforeEach(() => {
     cotizador: {
       cotizar: async () => ({
         zonaEnvioId: "zona-tuc",
-        costo: 2500,
         nombreZona: "Tucumán",
-        plazoEstimado: "",
+        opciones: [{ empresa: "andreani", costo: 2500, plazoEstimado: "" }],
       }),
     },
     tokens: { token: () => `token-${++token}` },
@@ -87,6 +86,7 @@ function datos(cambios: Partial<DatosPedido> = {}): DatosPedido {
       { productoId: "sticker", formato: "fisico", cantidad: 2 },
       { productoId: "pin", formato: "fisico", cantidad: 1 },
     ],
+    empresaEnvio: "andreani",
     medioPago: "mercadopago",
     ...cambios,
   };

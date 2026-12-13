@@ -25,6 +25,15 @@ export const ARREPENTIMIENTO = {
   /** Solicitudes por IP en la ventana. */
   ventanaMs: 60 * MINUTO,
   solicitudesPorIp: 5,
+  /**
+   * Solicitudes por email (del comprador) por día. Pasado el tope la solicitud se guarda igual,
+   * con su código, pero marcada como `limitada`: no sale el email al comprador ni el aviso
+   * individual a Noah, que la recibe en el resumen del cron. Así nadie puede llenar de emails una
+   * casilla ajena, la respuesta no deja saber si ese email ya pidió, y ningún arrepentimiento se
+   * pierde (la Res. 424/2020 no admite trabas).
+   */
+  ventanaEmailMs: DIA,
+  solicitudesPorEmail: 3,
   /** El cron reintenta los emails de las solicitudes de hasta una semana. */
   reintentoMs: 7 * DIA,
   /** Intentos para generar un código que no exista. */
@@ -46,21 +55,26 @@ export interface SolicitudArrepentimiento {
   creadaEn: Date;
   /** Cuándo salió el email con el código al comprador; null si todavía no. */
   emailCompradorEn: Date | null;
-  /** Cuándo salió el aviso a Noah; null si todavía no. */
+  /** Cuándo salió el aviso a Noah (individual, o en el resumen si es limitada); null si todavía no. */
   avisoNoahEn: Date | null;
+  /** Llegó pasado el tope por email: sin emails individuales; va en el resumen a Noah. */
+  limitada: boolean;
 }
 
 export type NuevaSolicitud = Omit<
   SolicitudArrepentimiento,
-  "id" | "emailCompradorEn" | "avisoNoahEn"
->;
+  "id" | "emailCompradorEn" | "avisoNoahEn" | "limitada"
+> & { limitada?: boolean };
 
 export interface RepositorioArrepentimientos {
   /** Null si ya existe una solicitud con ese código. */
   crear(datos: NuevaSolicitud): Promise<SolicitudArrepentimiento | null>;
   marcarEmailComprador(id: string, en: Date): Promise<void>;
   marcarAvisoNoah(id: string, en: Date): Promise<void>;
-  /** Creadas desde esa fecha con algún email sin mandar. */
+  /**
+   * Creadas desde esa fecha con algún email sin mandar: las normales, con el del comprador o el
+   * aviso a Noah pendiente; las limitadas, solo si falta incluirlas en el resumen a Noah.
+   */
   pendientesDeEnvio(creadasDesde: Date): Promise<SolicitudArrepentimiento[]>;
 }
 
@@ -108,6 +122,8 @@ export interface PlantillasArrepentimiento {
   comprador(d: DatosEmailArrepentimiento): Contenido;
   /** A Noah: la solicitud para evaluar. */
   noah(d: DatosEmailArrepentimiento): Contenido;
+  /** A Noah: las solicitudes limitadas (pasado el tope por email), juntas en un email. */
+  resumenNoah(solicitudes: DatosEmailArrepentimiento[]): Contenido;
 }
 
 export interface DependenciasArrepentimiento {
@@ -185,6 +201,17 @@ async function superaLimite(deps: DependenciasArrepentimiento, ip: string | null
   return false;
 }
 
+async function superaLimiteEmail(deps: DependenciasArrepentimiento, email: string) {
+  const clave = `arrepentimiento:email:${email}`;
+  const ahora = deps.reloj.ahora();
+  const desde = new Date(ahora.getTime() - ARREPENTIMIENTO.ventanaEmailMs);
+  if ((await deps.intentos.contarDesde(clave, desde)) >= ARREPENTIMIENTO.solicitudesPorEmail) {
+    return true;
+  }
+  await deps.intentos.registrar(clave, ahora);
+  return false;
+}
+
 async function pedidoDe(deps: DependenciasArrepentimiento, numeroPedido: string, email: string) {
   const numero = numeroDePedido(numeroPedido, deps.tienda.prefijoPedido);
   return numero === null ? null : deps.pedidos.porNumeroYEmail(numero, email);
@@ -202,6 +229,7 @@ export async function solicitarArrepentimiento(
   const l = limpiar((entrada ?? {}) as DatosArrepentimiento);
   if (!l.ok) return { ok: false, error: "datos_invalidos", campo: l.campo };
   if (await superaLimite(deps, ip)) return { ok: false, error: "demasiados_intentos" };
+  const limitada = await superaLimiteEmail(deps, l.datos.email);
 
   const pedido = await pedidoDe(deps, l.datos.numeroPedido, l.datos.email);
   const creadaEn = deps.reloj.ahora();
@@ -211,9 +239,10 @@ export async function solicitarArrepentimiento(
       codigo: deps.generarCodigo(),
       pedidoId: pedido?.id ?? null,
       creadaEn,
+      limitada,
     });
     if (solicitud) {
-      deps.enSegundoPlano(() => enviarEmails(deps, solicitud).catch(() => null));
+      if (!limitada) deps.enSegundoPlano(() => enviarEmails(deps, solicitud).catch(() => null));
       return { ok: true, codigo: solicitud.codigo };
     }
   }
@@ -287,17 +316,51 @@ async function enviarEmails(
   return { enviados, pendientes };
 }
 
-/** Tarea programada: reintenta los emails que no salieron de las solicitudes recientes. */
+/** Un solo email a Noah con las limitadas que faltan; si sale, las marca. Cuenta como un email. */
+async function enviarResumen(
+  deps: DependenciasArrepentimiento,
+  limitadas: SolicitudArrepentimiento[],
+): Promise<{ enviados: number; pendientes: number }> {
+  if (!limitadas.length) return { enviados: 0, pendientes: 0 };
+  const para = (await deps.destinatarioNoah()).trim();
+  if (!para) return { enviados: 0, pendientes: 1 };
+  const datos = await Promise.all(
+    limitadas.map(async (s) =>
+      datosDelEmail(deps, s, await pedidoDe(deps, s.numeroPedido, s.email)),
+    ),
+  );
+  const ultima = limitadas[limitadas.length - 1];
+  const r = await deps.enviador.enviar({
+    para,
+    ...deps.plantillas.resumenNoah(datos),
+    // El mismo grupo no se manda dos veces aunque el cron corra de nuevo antes de marcarlas.
+    claveIdempotencia: `arrepentimiento-resumen-${ultima.codigo}-${limitadas.length}`,
+  });
+  if (!r.ok) return { enviados: 0, pendientes: 1 };
+  const en = deps.reloj.ahora();
+  for (const s of limitadas) await deps.repositorio.marcarAvisoNoah(s.id, en);
+  return { enviados: 1, pendientes: 0 };
+}
+
+/**
+ * Tarea programada (una vez por día): reintenta los emails que no salieron de las solicitudes
+ * recientes y le manda a Noah el resumen de las limitadas.
+ */
 export async function enviarArrepentimientosPendientes(
   deps: DependenciasArrepentimiento,
 ): Promise<{ enviados: number; pendientes: number }> {
   const desde = new Date(deps.reloj.ahora().getTime() - ARREPENTIMIENTO.reintentoMs);
   let enviados = 0;
   let pendientes = 0;
-  for (const s of await deps.repositorio.pendientesDeEnvio(desde)) {
+  const todas = await deps.repositorio.pendientesDeEnvio(desde);
+  for (const s of todas.filter((x) => !x.limitada)) {
     const r = await enviarEmails(deps, s).catch(() => ({ enviados: 0, pendientes: 1 }));
     enviados += r.enviados;
     pendientes += r.pendientes;
   }
-  return { enviados, pendientes };
+  const limitadas = todas
+    .filter((x) => x.limitada && !x.avisoNoahEn)
+    .sort((a, b) => a.creadaEn.getTime() - b.creadaEn.getTime());
+  const r = await enviarResumen(deps, limitadas).catch(() => ({ enviados: 0, pendientes: 1 }));
+  return { enviados: enviados + r.enviados, pendientes: pendientes + r.pendientes };
 }

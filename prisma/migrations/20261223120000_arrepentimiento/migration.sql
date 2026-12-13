@@ -13,6 +13,7 @@ CREATE TABLE "solicitudes_arrepentimiento" (
     "creadaEn" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "emailCompradorEn" TIMESTAMP(3),
     "avisoNoahEn" TIMESTAMP(3),
+    "limitada" BOOLEAN NOT NULL DEFAULT false,
 
     CONSTRAINT "solicitudes_arrepentimiento_pkey" PRIMARY KEY ("id")
 );

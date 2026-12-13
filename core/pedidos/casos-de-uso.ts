@@ -5,7 +5,8 @@ import {
   type ProblemaDisponibilidad,
 } from "../catalogo/casos-de-uso";
 import { multiplicar, sumar } from "../compartido/dinero";
-import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
+import { MENSAJE_SIN_ENVIO, opcionElegida } from "../envios/casos-de-uso";
+import { NOMBRES_EMPRESA_ENVIO, type EmpresaEnvio } from "../envios/tipos";
 import type { CotizadorEnvio } from "../envios/puertos";
 import type { TipoAviso, TipoEmailPedido } from "../emails/tipos";
 import type { Reloj } from "../puertos/reloj";
@@ -17,7 +18,7 @@ import type {
   Registro,
   RepositorioPedidos,
 } from "./puertos";
-import { EMPRESA_POR_DEFECTO } from "./seguimiento";
+import { empresaDelPedido } from "./seguimiento";
 import { COMPROBANTE, PLAZOS } from "./reglas";
 import {
   COMPRADOR,
@@ -190,12 +191,21 @@ export interface DatosPedido {
   /** Obligatoria si hay ítems físicos; se ignora si son todos digitales. */
   direccion: Direccion | null;
   items: ItemSolicitado[];
+  /** Empresa elegida entre las opciones de la cotización. Obligatoria si hay ítems físicos. */
+  empresaEnvio?: EmpresaEnvio | null;
   medioPago: MedioPago;
 }
 
 export type ResultadoCreacion =
   | { ok: true; pedido: Pedido }
-  | { ok: false; error: "comprador_invalido" | "falta_direccion" }
+  | {
+      ok: false;
+      error:
+        | "comprador_invalido"
+        | "falta_direccion"
+        | "falta_empresa_envio"
+        | "empresa_envio_no_disponible";
+    }
   | { ok: false; error: "sin_envio"; mensaje: string }
   | { ok: false; error: "items_no_disponibles"; problemas: ProblemaDisponibilidad[] }
   | { ok: false; error: "sin_stock"; productoIds: string[] };
@@ -239,16 +249,22 @@ export async function crearPedido(
   let direccion: Direccion | null = null;
   let costoEnvio = 0;
   let zonaEnvioId: string | null = null;
+  let empresaEnvio: EmpresaEnvio | null = null;
   if (tieneFisicos(items)) {
     if (!direccionCompleta(datos.direccion)) return { ok: false, error: "falta_direccion" };
+    if (!datos.empresaEnvio) return { ok: false, error: "falta_empresa_envio" };
     direccion = datos.direccion;
     const cotizacion = await deps.cotizador.cotizar({
       provincia: direccion.provincia,
       codigoPostal: direccion.codigoPostal,
     });
     if (!cotizacion) return { ok: false, error: "sin_envio", mensaje: MENSAJE_SIN_ENVIO };
-    costoEnvio = cotizacion.costo;
+    // El precio sale de la cotización del servidor, nunca de lo que mande el navegador.
+    const opcion = opcionElegida(cotizacion, datos.empresaEnvio);
+    if (!opcion) return { ok: false, error: "empresa_envio_no_disponible" };
+    costoEnvio = opcion.costo;
     zonaEnvioId = cotizacion.zonaEnvioId;
+    empresaEnvio = opcion.empresa;
   }
 
   const ahora = deps.reloj.ahora();
@@ -265,6 +281,7 @@ export async function crearPedido(
     costoEnvio,
     total: subtotal + costoEnvio,
     zonaEnvioId,
+    empresaEnvio,
     medioPago: datos.medioPago,
     estado: "pendiente_pago",
     venceEn: new Date(ahora.getTime() + plazo),
@@ -510,8 +527,9 @@ export async function cancelarPedido(
 }
 
 /**
- * Pedido pagado con productos físicos → despachado, con el número de seguimiento (y la empresa,
- * Andreani si no se indica). Manda el email "en camino". Las descargas de un pedido mixto ya se
+ * Pedido pagado con productos físicos → despachado, con el número de seguimiento. Sin `empresa`
+ * queda la que eligió el cliente (Andreani en pedidos viejos); con otra, la cambia. Manda el
+ * email "en camino". Las descargas de un pedido mixto ya se
  * registraron al pagarse: no cambian. El entregado automático cuenta desde acá (`despachadoEn`).
  */
 export async function despacharPedido(
@@ -519,13 +537,13 @@ export async function despacharPedido(
   pedidoId: string,
   numeroSeguimiento: string,
   actor: Actor,
-  empresa = "",
+  empresa: EmpresaEnvio | null = null,
 ): Promise<ResultadoPedido> {
   const seguimiento = numeroSeguimiento.trim();
   if (!seguimiento) return { ok: false, error: "falta_seguimiento" };
-  const empresaEnvio = empresa.trim() || EMPRESA_POR_DEFECTO;
   const r = await conPedido(deps, pedidoId, async (pedido) => {
-    if (!tieneFisicos(pedido.items)) return { ok: false, error: "transicion_invalida" };
+    const empresaEnvio = empresa ?? empresaDelPedido(pedido);
+    if (!empresaEnvio) return { ok: false, error: "transicion_invalida" };
     return transicionar(
       deps,
       pedido,
@@ -536,7 +554,7 @@ export async function despacharPedido(
         empresaEnvio,
         despachadoEn: deps.reloj.ahora(),
       },
-      registro(deps, actor, `${empresaEnvio}: ${seguimiento}`),
+      registro(deps, actor, `${NOMBRES_EMPRESA_ENVIO[empresaEnvio]}: ${seguimiento}`),
     );
   });
   return avisarSiCambio(deps, r, "pedido_despachado");
