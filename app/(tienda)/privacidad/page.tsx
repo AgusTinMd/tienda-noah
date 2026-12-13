@@ -12,7 +12,14 @@ export default function Privacidad() {
     <PaginaLegal
       titulo="Política de privacidad"
       bajada="Qué datos tuyos guardamos, para qué los usamos, con quién los compartimos y cómo pedir verlos, corregirlos o borrarlos."
-      claves={["razonSocial", "cuit", "localidad", "emailContacto", "analitica"]}
+      claves={[
+        "razonSocial",
+        "cuit",
+        "localidad",
+        "emailContacto",
+        "analitica",
+        "conservacionDatos",
+      ]}
       secciones={[
         {
           id: "responsable",
@@ -109,11 +116,12 @@ export default function Privacidad() {
           id: "cuanto-tiempo",
           titulo: "Cuánto tiempo los guardamos",
           contenido: (
-            <p>
-              Mientras tengas cuenta o haga falta para tu pedido, y después el tiempo que pidan las
-              leyes impositivas y de defensa del consumidor. La suscripción a novedades dura hasta
-              que te des de baja.
-            </p>
+            <>
+              <p>
+                <Dato clave="conservacionDatos" />
+              </p>
+              <p>La suscripción a novedades dura hasta que te des de baja.</p>
+            </>
           ),
         },
         {

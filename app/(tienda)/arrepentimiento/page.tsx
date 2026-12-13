@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AvisoPendiente, EmailContacto } from "../_legales/piezas";
+import { AvisoPendiente, Dato, EmailContacto } from "../_legales/piezas";
 import { FormArrepentimiento } from "../_legales/FormArrepentimiento";
 import { hrefCambios } from "../navegacion";
 
@@ -23,13 +23,15 @@ export default function Arrepentimiento() {
         <ul className="list-disc space-y-1 pl-5 leading-relaxed">
           <li>No hace falta tener cuenta.</li>
           <li>Dentro de las 24 horas te mandamos un código de trámite por email.</li>
-          <li>Te devolvemos el dinero por el mismo medio con que pagaste.</li>
+          <li>
+            <Dato clave="reintegro" />
+          </li>
         </ul>
         <p className="text-sm leading-relaxed text-texto-suave">
           Más detalles en <Link href={hrefCambios}>Cambios y devoluciones</Link>. ¿Dudas?{" "}
           <EmailContacto />.
         </p>
-        <AvisoPendiente claves={["emailContacto"]} />
+        <AvisoPendiente claves={["emailContacto", "reintegro"]} />
       </div>
       <FormArrepentimiento />
     </div>

@@ -18,6 +18,16 @@ export interface DatosLegales {
   condicionesCambio: string | null;
   /** Qué pasa con los archivos digitales (PNG) si alguien se arrepiente o tiene un problema. */
   devolucionDigitales: string | null;
+  /** Cómo se manda de vuelta un producto al arrepentirse y quién paga ese envío. */
+  devolucionArrepentimiento: string | null;
+  /** Cómo y en cuánto tiempo se devuelve el dinero. */
+  reintegro: string | null;
+  /** Qué hace la tienda si un producto llega roto, fallado o equivocado, y quién paga el envío. */
+  productoFallado: string | null;
+  /** Qué se puede hacer con los archivos digitales comprados (uso personal, comercial…). */
+  licenciaDigitales: string | null;
+  /** Cuánto tiempo se guardan los datos personales. */
+  conservacionDatos: string | null;
   /** Herramientas de analítica o publicidad que se activan si se aceptan las cookies. */
   analitica: string | null;
   /** Fecha en que se publicaron por última vez, p. ej. "1 de febrero de 2027". */
@@ -35,6 +45,11 @@ export const MARCADORES: Record<DatoLegal, string> = {
   plazoCambio: "[PLAZO DE CAMBIO]",
   condicionesCambio: "[CONDICIONES Y COSTO DEL CAMBIO]",
   devolucionDigitales: "[POLÍTICA PARA ARCHIVOS DIGITALES]",
+  devolucionArrepentimiento: "[CÓMO SE DEVUELVE EL PRODUCTO Y QUIÉN PAGA EL ENVÍO]",
+  reintegro: "[CÓMO Y CUÁNDO SE DEVUELVE EL DINERO]",
+  productoFallado: "[QUÉ HACEMOS SI UN PRODUCTO LLEGA MAL]",
+  licenciaDigitales: "[LICENCIA DE USO DE LOS ARCHIVOS DIGITALES]",
+  conservacionDatos: "[CUÁNTO TIEMPO SE GUARDAN LOS DATOS]",
   analitica: "[HERRAMIENTAS DE ANALÍTICA Y PUBLICIDAD]",
   actualizadas: "[FECHA DE ÚLTIMA ACTUALIZACIÓN]",
 };
@@ -47,6 +62,11 @@ export const datosLegales: DatosLegales = {
   plazoCambio: null,
   condicionesCambio: null,
   devolucionDigitales: null,
+  devolucionArrepentimiento: null,
+  reintegro: null,
+  productoFallado: null,
+  licenciaDigitales: null,
+  conservacionDatos: null,
   analitica: null,
   actualizadas: null,
 };

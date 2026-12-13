@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoTexto } from "@/componentes/Campo";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
@@ -15,6 +15,16 @@ import {
 } from "./arrepentimiento";
 
 type Errores = Partial<Record<CampoArrepentimiento, string>>;
+
+/** Mientras el formulario no esté conectado: que nadie crea que su pedido se mandó. */
+function CartelEjemplo({ children }: { children: ReactNode }) {
+  return (
+    <div role="note" className="rounded-campo bg-error-claro px-4 py-3 text-error contorno">
+      <p className="font-extrabold">Vista de ejemplo</p>
+      <p className="text-sm font-bold">{children}</p>
+    </div>
+  );
+}
 
 /**
  * Formulario del botón de arrepentimiento: número de pedido, email, nombre y motivo opcional.
@@ -67,19 +77,30 @@ export function FormArrepentimiento({
         aria-labelledby={`${id}-listo`}
         className="flex flex-col gap-3 rounded-tarjeta bg-retrato p-5 contorno"
       >
-        <h2 id={`${id}-listo`} ref={confirmacion} tabIndex={-1} className="text-2xl">
-          Recibimos tu pedido de arrepentimiento
-        </h2>
-        <DatoCopiable etiqueta="Código de trámite" valor={listo.codigo} />
-        <p className="leading-relaxed">
-          Guardalo: identifica tu pedido. También te lo mandamos a <strong>{listo.email}</strong>{" "}
-          dentro de las 24 horas, y te escribimos para coordinar la devolución.
-        </p>
         {deEjemplo ? (
-          <p className="text-sm font-bold text-texto-suave">
-            Código de ejemplo: el formulario todavía no está conectado.
-          </p>
+          <CartelEjemplo>No se envió nada: es una vista de ejemplo.</CartelEjemplo>
         ) : null}
+        <h2 id={`${id}-listo`} ref={confirmacion} tabIndex={-1} className="text-2xl">
+          {deEjemplo ? "Así se va a ver la confirmación" : "Recibimos tu pedido de arrepentimiento"}
+        </h2>
+        <DatoCopiable
+          etiqueta={deEjemplo ? "Código de trámite (de ejemplo)" : "Código de trámite"}
+          valor={listo.codigo}
+        />
+        <p className="leading-relaxed">
+          {deEjemplo ? (
+            <>
+              Cuando el formulario esté conectado, acá vas a ver tu código y también te va a llegar
+              a <strong>{listo.email}</strong> dentro de las 24 horas. Por ahora, si querés
+              arrepentirte de una compra, escribinos por email.
+            </>
+          ) : (
+            <>
+              Guardalo: identifica tu pedido. También te lo mandamos a{" "}
+              <strong>{listo.email}</strong> dentro de las 24 horas.
+            </>
+          )}
+        </p>
         <Link href="/" className="font-extrabold">
           Volver a la tienda
         </Link>
@@ -95,11 +116,7 @@ export function FormArrepentimiento({
       aria-busy={enviando}
       className="flex flex-col gap-4 rounded-tarjeta bg-fondo p-4 contorno md:p-6"
     >
-      {deEjemplo ? (
-        <p className="rounded-campo bg-banda px-4 py-2 text-sm font-bold">
-          Vista de ejemplo: el formulario todavía no manda el pedido.
-        </p>
-      ) : null}
+      {deEjemplo ? <CartelEjemplo>El formulario todavía no manda el pedido.</CartelEjemplo> : null}
       <fieldset className="flex flex-col gap-4" disabled={enviando}>
         <legend className="sr-only">Datos de la compra</legend>
         <Campo

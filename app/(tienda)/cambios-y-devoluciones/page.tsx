@@ -14,7 +14,15 @@ export default function CambiosYDevoluciones() {
     <PaginaLegal
       titulo="Cambios y devoluciones"
       bajada="Qué hacer si te arrepentís de la compra, si querés cambiar algo o si algo llegó mal."
-      claves={["emailContacto", "plazoCambio", "condicionesCambio", "devolucionDigitales"]}
+      claves={[
+        "emailContacto",
+        "devolucionArrepentimiento",
+        "reintegro",
+        "devolucionDigitales",
+        "plazoCambio",
+        "condicionesCambio",
+        "productoFallado",
+      ]}
       secciones={[
         {
           id: "arrepentimiento",
@@ -33,10 +41,12 @@ export default function CambiosYDevoluciones() {
                 </li>
                 <li>Dentro de las 24 horas te mandamos por email un código de trámite.</li>
                 <li>
-                  El producto tiene que volver como lo recibiste. El envío de vuelta lo pagamos
-                  nosotros: te decimos cómo mandarlo.
+                  El producto tiene que volver como lo recibiste.{" "}
+                  <Dato clave="devolucionArrepentimiento" />
                 </li>
-                <li>Te devolvemos el dinero por el mismo medio con que pagaste.</li>
+                <li>
+                  <Dato clave="reintegro" />
+                </li>
               </ul>
             </>
           ),
@@ -53,9 +63,6 @@ export default function CambiosYDevoluciones() {
               </p>
               <p>
                 <Dato clave="devolucionDigitales" />
-              </p>
-              <p>
-                Si el archivo no se descarga o está dañado, escribinos y te lo mandamos de nuevo.
               </p>
             </>
           ),
@@ -84,9 +91,9 @@ export default function CambiosYDevoluciones() {
             <>
               <p>
                 Si un producto llegó roto, con una falla o no es el que pediste, escribinos a{" "}
-                <EmailContacto /> con el número de pedido y una foto. Lo cambiamos o te devolvemos
-                el dinero, y el envío corre por nuestra cuenta. Esto es aparte del arrepentimiento y
-                vale la garantía legal de la Ley 24.240.
+                <EmailContacto /> con el número de pedido y una foto.{" "}
+                <Dato clave="productoFallado" /> Esto es aparte del arrepentimiento, y además tenés
+                la garantía legal de la Ley 24.240.
               </p>
               <p>
                 Si el envío no llega en el plazo estimado, mirá el seguimiento en la página de tu

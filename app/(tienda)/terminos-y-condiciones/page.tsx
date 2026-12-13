@@ -15,7 +15,7 @@ export default function Terminos() {
     <PaginaLegal
       titulo="Términos y condiciones"
       bajada={`Las reglas para comprar en ${tienda}: quién vende, cómo se paga, cómo llegan los pedidos y qué derechos tenés.`}
-      claves={["razonSocial", "cuit", "localidad", "emailContacto"]}
+      claves={["razonSocial", "cuit", "localidad", "emailContacto", "licenciaDigitales"]}
       secciones={[
         {
           id: "quien-vende",
@@ -112,10 +112,12 @@ export default function Terminos() {
           id: "digitales",
           titulo: "Productos digitales",
           contenido: (
-            <p>
-              Los archivos son para uso personal: no se pueden revender, compartir ni usar con fines
-              comerciales sin permiso. El link de descarga es tuyo; no lo publiques.
-            </p>
+            <>
+              <p>
+                <Dato clave="licenciaDigitales" />
+              </p>
+              <p>El link de descarga es tuyo: no lo publiques.</p>
+            </>
           ),
         },
         {
@@ -157,8 +159,7 @@ export default function Terminos() {
           titulo: "Reseñas",
           contenido: (
             <p>
-              Las reseñas las escriben quienes compraron. Antes de publicarlas las revisamos: no
-              publicamos las que tengan insultos, datos personales o nada que ver con el producto.
+              Las reseñas las escriben quienes compraron y se publican después de que las revisamos.
             </p>
           ),
         },
