@@ -44,6 +44,8 @@ model User {
   resenas              Resena[]
   suscripcionesPush    SuscripcionPush[]
 
+  eventosArrepentimiento EventoArrepentimiento[]
+
   @@map("usuarios")
 }
 
@@ -592,9 +594,9 @@ model CambioCatalogo {
 
 /// Solicitud de revocar una compra (Res. 424/2020). No se rechaza por el pedido: la evalúa Noah.
 model SolicitudArrepentimiento {
-  id               String    @id @default(cuid())
+  id               String                  @id @default(cuid())
   /// Código del trámite que se le da al comprador.
-  codigo           String    @unique
+  codigo           String                  @unique
   /// El número de pedido tal como lo escribió.
   numeroPedido     String
   email            String
@@ -602,13 +604,46 @@ model SolicitudArrepentimiento {
   motivo           String?
   /// El pedido con ese número y ese email, si existe.
   pedidoId         String?
-  pedido           Pedido?   @relation(fields: [pedidoId], references: [id], onDelete: SetNull)
-  creadaEn         DateTime  @default(now())
+  pedido           Pedido?                 @relation(fields: [pedidoId], references: [id], onDelete: SetNull)
+  creadaEn         DateTime                @default(now())
   /// Cuándo salió el email con el código al comprador.
   emailCompradorEn DateTime?
   /// Cuándo salió el aviso a Noah.
   avisoNoahEn      DateTime?
+  /// Seguimiento de Noah en el panel.
+  estado           EstadoArrepentimiento   @default(pendiente)
+  /// Nota interna de Noah (no la ve el comprador).
+  nota             String?
+  /// Último cambio de estado o de nota.
+  actualizadaEn    DateTime?
+  eventos          EventoArrepentimiento[]
 
   @@index([creadaEn])
+  @@index([estado, creadaEn])
   @@map("solicitudes_arrepentimiento")
+}
+
+enum EstadoArrepentimiento {
+  pendiente
+  en_curso
+  resuelta
+  rechazada
+}
+
+/// Historial de una solicitud de arrepentimiento: cada cambio de estado o de nota en el panel.
+model EventoArrepentimiento {
+  id             String                   @id @default(cuid())
+  solicitudId    String
+  de             EstadoArrepentimiento
+  a              EstadoArrepentimiento
+  nota           String?
+  /// Si se borra la cuenta, queda el email.
+  actorUsuarioId String?
+  actorEmail     String
+  creadoEn       DateTime                 @default(now())
+  solicitud      SolicitudArrepentimiento @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  actorUsuario   User?                    @relation(fields: [actorUsuarioId], references: [id], onDelete: SetNull)
+
+  @@index([solicitudId, creadoEn])
+  @@map("eventos_arrepentimiento")
 }

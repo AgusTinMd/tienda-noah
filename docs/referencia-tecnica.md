@@ -318,6 +318,7 @@ Res. 424/2020. Acción `solicitarArrepentimiento` en `app/acciones/arrepentimien
 - **Código del trámite:** `ARR-` y 8 caracteres sin letras ni números que se confundan (`infra/codigo-tramite.ts`). Se muestra en pantalla y le llega por email al comprador.
 - **Emails:** salen después de responder. Al comprador, el código; a Noah (`ConfigTienda.emailAvisos`), la solicitud con el estado del pedido y los días desde la compra y la entrega. Cada uno guarda cuándo salió (`emailCompradorEn`, `avisoNoahEn`); lo que falla lo reintenta el cron `arrepentimientos`, así llega dentro de las 24 h que pide la norma.
 - **Plantillas:** `emails/plantillas-arrepentimiento.ts`.
+- **Panel:** `app/acciones/panel/arrepentimientos.ts` (solo admin; lógica en `core/arrepentimiento/panel.ts`). Lista paginada (más nuevas primero, filtro por estado) con si coincide con un pedido, los días desde la compra y la entrega y si llegó dentro de los 10 días; detalle con historial; y cambio de estado (`pendiente`, `en_curso`, `resuelta`, `rechazada`) con una nota interna. Cada cambio deja un evento en `eventos_arrepentimiento` con el admin y la fecha.
 
 ## Tareas programadas (crons)
 
