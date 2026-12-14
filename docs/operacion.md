@@ -133,6 +133,76 @@ Para correr una tarea a mano:
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/todas
 ```
 
+## Base diaria: base despierta y backup
+
+El workflow `.github/workflows/base-diaria.yml` corre todos los días (y a mano desde la pestaña
+Actions). Hace una consulta mínima a la base para que el plan gratis de Supabase no la pause por
+inactividad, y guarda un backup lógico del esquema `public`, cifrado, en dos lugares:
+
+- como artefacto del workflow, por 30 días;
+- en la carpeta `tienda-backups` de Google Drive, por 90 días (las copias más viejas se borran
+  solas, sin pasar por la papelera).
+
+Si la subida a Drive falla, el artefacto de GitHub ya quedó guardado y el job se marca fallido.
+
+### Secrets
+
+Van en Settings → Secrets and variables → Actions del repositorio:
+
+| Secret                | Qué es                                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_DB_URL`     | Cadena de conexión del Session pooler (puerto 5432), con la misma forma que `DIRECT_URL`. Los runners de GitHub no tienen IPv6, por eso el pooler. |
+| `BACKUP_PASSPHRASE`   | Clave para cifrar el backup. El repositorio es público y sus artefactos se pueden bajar: el backup nunca se sube sin cifrar.                       |
+| `DRIVE_CLIENT_ID`     | Client ID del cliente OAuth de Google Cloud.                                                                                                        |
+| `DRIVE_CLIENT_SECRET` | Client secret de ese cliente.                                                                                                                       |
+| `DRIVE_TOKEN`         | Token de rclone (el JSON con `refresh_token`) de la cuenta de Google donde se guardan las copias.                                                   |
+
+**`BACKUP_PASSPHRASE`** tiene que ser aleatoria, de al menos 32 caracteres, por ejemplo la salida
+de `openssl rand -base64 32`. Se guarda también fuera de GitHub, en un gestor de contraseñas: un
+secret de GitHub no se puede volver a leer, y sin la clave ningún backup se puede abrir.
+
+### Google Drive
+
+Hace falta OAuth de usuario: una cuenta de servicio no tiene cuota en el "Mi unidad" de una cuenta
+personal de Google (solo podría subir a una unidad compartida de Workspace).
+
+1. En Google Cloud Console, en un proyecto propio: habilitar la **Google Drive API**, configurar la
+   pantalla de consentimiento OAuth (tipo externo) con el scope
+   `https://www.googleapis.com/auth/drive.file`, y crear un **cliente OAuth** de tipo "App de
+   escritorio". Su client ID y client secret son `DRIVE_CLIENT_ID` y `DRIVE_CLIENT_SECRET`.
+2. Pasar la app de "Testing" a **"In production"** en la pantalla de consentimiento. En "Testing",
+   Google vence el refresh token a los 7 días y el backup deja de subirse. `drive.file` no es un
+   scope sensible: no pide verificación de Google.
+3. En una computadora con navegador y [rclone](https://rclone.org/) instalado, crear un remote con
+   `rclone config`: tipo `drive`, el client ID y el client secret del paso 1, scope `drive.file`
+   (opción "Access to files created by rclone only") y sin `root_folder_id`. Al final abre el
+   navegador para autorizar con la cuenta de Google donde van las copias.
+   `rclone authorize "drive" "<client id>" "<client secret>"` sirve para hacer solo la
+   autorización.
+4. `rclone config show <remote>` muestra la línea `token = {...}`: ese JSON entero es `DRIVE_TOKEN`.
+
+La carpeta `tienda-backups` la crea el workflow en la primera subida, en la raíz del Drive de esa
+cuenta. No hace falta crearla ni tomar su id: con el scope `drive.file`, rclone solo ve los
+archivos y carpetas que creó él, y una carpeta hecha a mano le resulta invisible. Esa misma
+limitación es la que protege el resto del Drive.
+
+### Primera corrida
+
+Los workflows programados corren solo desde la rama por defecto (`main`), y GitHub los pausa en un
+repositorio público después de 60 días sin actividad. Apenas el workflow llegue a `main`, conviene
+correrlo a mano (Actions → Base diaria → Run workflow) y confirmar dos cosas: que el artefacto
+`backup-base-AAAA-MM-DD` aparece en la corrida y que el archivo llega a `tienda-backups` en Drive.
+Si falta algún secret, el workflow falla y dice cuál.
+
+### Restaurar
+
+Con el `.dump.gpg` (del artefacto o de Drive) y Postgres 17 instalado:
+
+```bash
+gpg --decrypt base-AAAA-MM-DD.dump.gpg > base.dump
+pg_restore --no-owner --no-privileges --dbname "<cadena de conexión>" base.dump
+```
+
 ## Emails con dominio propio
 
 Con `onboarding@resend.dev`, Resend solo entrega al email del dueño de la cuenta. Para mandarles a

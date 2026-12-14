@@ -1,4 +1,5 @@
 import "server-only";
+import type { EmpresaEnvio } from "@/core/envios/tipos";
 import { cliente } from "@/cliente";
 import { DURACION_LINK_COMPROBANTE_S } from "@/core/pagos/transferencia";
 import {
@@ -70,8 +71,12 @@ export const panelPedidos = {
     rechazarTransferencia(dependencias().pedidos, pedidoId, motivo, actor),
   cancelarPedido: (pedidoId: string, motivo: string, actor: Actor) =>
     cancelarPedido(dependencias().pedidos, pedidoId, motivo, actor),
-  despacharPedido: (pedidoId: string, numeroSeguimiento: string, empresa: string, actor: Actor) =>
-    despacharPedido(dependencias().pedidos, pedidoId, numeroSeguimiento, actor, empresa),
+  despacharPedido: (
+    pedidoId: string,
+    numeroSeguimiento: string,
+    empresa: EmpresaEnvio | null,
+    actor: Actor,
+  ) => despacharPedido(dependencias().pedidos, pedidoId, numeroSeguimiento, actor, empresa),
   marcarEntregado: (pedidoId: string, actor: Actor) =>
     marcarEntregado(dependencias().pedidos, pedidoId, actor),
   marcarPagoRevisado: (pedidoId: string, nota: string, actor: Actor) =>

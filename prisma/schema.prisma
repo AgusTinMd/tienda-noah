@@ -212,20 +212,43 @@ model EdicionMailClub {
 // ───────────────────────────────────── Envíos ─────────────────────────────────────
 
 model ZonaEnvio {
-  id              String   @id @default(cuid())
+  id              String        @id @default(cuid())
   nombre          String
   provincias      String[]
   /// Opcional: códigos postales que entran en la zona aunque su provincia no esté.
-  codigosPostales String[] @default([])
+  codigosPostales String[]      @default([])
+  /// Precio y plazo por empresa; una empresa sin tarifa no se ofrece en la zona.
+  tarifas         TarifaEnvio[]
+  /// Versión anterior (expand/contract): precio único, igual a la tarifa de Andreani. Se borra en
+  /// prisma/pendientes/ cuando la release llegue a main.
   precio          Int
-  plazoEstimado   String   @default("")
+  plazoEstimado   String        @default("")
   /// Las zonas inactivas no se usan para cotizar.
-  activa          Boolean  @default(true)
+  activa          Boolean       @default(true)
   /// Desempate cuando una dirección cae en dos zonas: gana la de menor orden.
-  orden           Int      @default(0)
+  orden           Int           @default(0)
   pedidos         Pedido[]
 
   @@map("zonas_envio")
+}
+
+/// Empresas de envío que puede elegir el cliente.
+enum EmpresaEnvio {
+  andreani
+  correo_argentino
+}
+
+model TarifaEnvio {
+  id            String       @id @default(cuid())
+  zonaId        String
+  zona          ZonaEnvio    @relation(fields: [zonaId], references: [id], onDelete: Cascade)
+  empresa       EmpresaEnvio
+  /// Precio único por pedido, en centavos (0 = gratis).
+  precio        Int
+  plazoEstimado String       @default("")
+
+  @@unique([zonaId, empresa])
+  @@map("tarifas_envio")
 }
 
 // ───────────────────────────────────── Pedidos ─────────────────────────────────────
@@ -291,7 +314,9 @@ model Pedido {
   mercadoPagoPreferencia String?
   mercadoPagoPago        String?
   numeroSeguimiento      String?
-  /// Empresa del envío si Noah la indicó al despachar; null: Andreani.
+  /// Empresa elegida por el cliente (Noah la puede cambiar al despachar), con su nombre
+  /// ("Andreani", "Correo Argentino"). Texto mientras la versión anterior comparta la base; pasa
+  /// al enum en prisma/pendientes/. Null: sin envío, o pedido viejo (Andreani).
   empresaEnvio           String?
   /// Token del link público de seguimiento (/pedido/[token]).
   tokenSeguimiento       String            @unique

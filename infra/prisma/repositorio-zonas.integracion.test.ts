@@ -21,18 +21,35 @@ beforeEach(async () => {
         nombre: "Tucumán",
         provincias: ["Tucumán"],
         precio: 250000,
-        plazoEstimado: "2 a 4 días hábiles",
+        tarifas: {
+          create: [
+            { empresa: "andreani", precio: 250000, plazoEstimado: "2 a 4 días hábiles" },
+            { empresa: "correo_argentino", precio: 180000 },
+          ],
+        },
         orden: 1,
       },
     })
   ).id;
   granTucuman = (
     await db.zonaEnvio.create({
-      data: { nombre: "Yerba Buena", codigosPostales: ["4107"], precio: 150000, orden: 0 },
+      data: {
+        nombre: "Yerba Buena",
+        codigosPostales: ["4107"],
+        orden: 0,
+        precio: 150000,
+        tarifas: { create: [{ empresa: "andreani", precio: 150000 }] },
+      },
     })
   ).id;
   await db.zonaEnvio.create({
-    data: { nombre: "Apagada", provincias: ["Salta"], precio: 100, activa: false },
+    data: {
+      nombre: "Apagada",
+      provincias: ["Salta"],
+      activa: false,
+      precio: 100,
+      tarifas: { create: [{ empresa: "andreani", precio: 100 }] },
+    },
   });
 });
 
@@ -40,7 +57,11 @@ describe("RepositorioZonasPrisma", () => {
   it("lista solo las zonas activas, por orden", async () => {
     const zonas = await new RepositorioZonasPrisma(db).listarActivas();
     expect(zonas.map((z) => z.nombre)).toEqual(["Yerba Buena", "Tucumán"]);
-    expect(zonas[1]).toMatchObject({ provincias: ["Tucumán"], activa: true, precio: 250000 });
+    expect(zonas[1]).toMatchObject({ provincias: ["Tucumán"], activa: true });
+    expect(zonas[1].tarifas).toEqual([
+      { empresa: "andreani", precio: 250000, plazoEstimado: "2 a 4 días hábiles" },
+      { empresa: "correo_argentino", precio: 180000, plazoEstimado: "" },
+    ]);
   });
 });
 
@@ -51,13 +72,24 @@ describe("cotizador por zonas sobre Prisma", () => {
         formatos: ["fisico"],
         destino: { provincia: "tucuman", codigoPostal: "4000" },
       }),
-    ).toMatchObject({ ok: true, zonaEnvioId: tucuman, costo: 250000 });
+    ).toMatchObject({
+      ok: true,
+      zonaEnvioId: tucuman,
+      opciones: [
+        { empresa: "correo_argentino", costo: 180000 },
+        { empresa: "andreani", costo: 250000 },
+      ],
+    });
     expect(
       await cotizarEnvio(deps, {
         formatos: ["fisico"],
         destino: { provincia: "Tucumán", codigoPostal: "T4107ABC" },
       }),
-    ).toMatchObject({ ok: true, zonaEnvioId: granTucuman, costo: 150000 });
+    ).toMatchObject({
+      ok: true,
+      zonaEnvioId: granTucuman,
+      opciones: [{ empresa: "andreani", costo: 150000 }],
+    });
   });
 
   it("una zona inactiva no cotiza", async () => {
@@ -83,6 +115,7 @@ describe("cotizador por zonas sobre Prisma", () => {
         codigoPostal: "4107",
       },
       items: [{ productoId: producto.id, formato: "fisico", cantidad: 2 }],
+      empresaEnvio: "andreani",
       medioPago: "transferencia",
     });
     expect(r.ok).toBe(true);

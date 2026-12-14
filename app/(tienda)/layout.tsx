@@ -9,7 +9,10 @@ import { Pie } from "@/componentes/Pie";
 import { BotonSalir } from "./_cuenta/BotonSalir";
 import { leerCarrito, leerSesion } from "./datos";
 import {
+  enlacesLegales,
   enlacesPie,
+  hrefArrepentimiento,
+  hrefPrivacidad,
   enlacesPrincipales,
   hrefCarrito,
   hrefCuenta,
@@ -73,6 +76,8 @@ export default async function LayoutTienda({ children }: LayoutProps<"/">) {
         texto={cliente.marca.textoPie}
         instagram={cliente.marca.instagram}
         enlaces={enlacesPie}
+        legales={enlacesLegales}
+        arrepentimiento={{ texto: "Botón de arrepentimiento", href: hrefArrepentimiento }}
         anio={anio}
         newsletter={
           cliente.modulos.newsletter ? (
@@ -83,7 +88,7 @@ export default async function LayoutTienda({ children }: LayoutProps<"/">) {
           ) : null
         }
       />
-      <AvisoCookies />
+      <AvisoCookies hrefInfo={`${hrefPrivacidad}#cookies`} />
     </>
   );
 }

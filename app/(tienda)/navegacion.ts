@@ -16,6 +16,19 @@ export const hrefCuenta = "/cuenta";
 /** Pedir el link para elegir otra contraseña. */
 export const hrefRecuperar = "/recuperar";
 
+export const hrefTerminos = "/terminos-y-condiciones";
+export const hrefPrivacidad = "/privacidad";
+export const hrefCambios = "/cambios-y-devoluciones";
+/** Botón de arrepentimiento (Res. 424/2020): tiene que estar a la vista en toda la tienda. */
+export const hrefArrepentimiento = "/arrepentimiento";
+
+/** Las páginas legales, abajo del pie. */
+export const enlacesLegales: EnlaceNav[] = [
+  { texto: "Términos y condiciones", href: hrefTerminos },
+  { texto: "Privacidad", href: hrefPrivacidad },
+  { texto: "Cambios y devoluciones", href: hrefCambios },
+];
+
 /** Enlaces del pie: las secciones y el seguimiento sin cuenta. */
 export const enlacesPie: EnlaceNav[] = [
   ...enlacesPrincipales,

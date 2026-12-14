@@ -145,3 +145,37 @@ export function CampoSelector({
     </Envoltorio>
   );
 }
+
+/** Texto largo (varias líneas) con el mismo estilo que los campos. */
+export function CampoTexto({
+  etiqueta,
+  ayuda,
+  error,
+  etiquetaOculta,
+  className,
+  id: idPropio,
+  ...area
+}: PropsEtiqueta & Omit<ComponentProps<"textarea">, "className">) {
+  const idAuto = useId();
+  const id = idPropio ?? idAuto;
+  return (
+    <Envoltorio
+      id={id}
+      etiqueta={etiqueta}
+      ayuda={ayuda}
+      error={error}
+      etiquetaOculta={etiquetaOculta}
+      requerido={area.required}
+      className={className}
+    >
+      <textarea
+        id={id}
+        rows={4}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describir(id, ayuda, error)}
+        className={unir(caja, "py-3 leading-relaxed")}
+        {...area}
+      />
+    </Envoltorio>
+  );
+}

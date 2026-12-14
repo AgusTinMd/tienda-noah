@@ -18,6 +18,9 @@ export const MENSAJES = {
   falta_direccion: "Completá la dirección de envío.",
   sin_envio:
     "Todavía no hacemos envíos a esa dirección. Escribinos y vemos cómo hacerte llegar el pedido.",
+  falta_empresa_envio: "Elegí con qué empresa querés recibir el pedido.",
+  empresa_envio_no_disponible:
+    "Esa empresa ya no envía a tu dirección. Volvé a calcular el envío y elegí otra opción.",
   sin_stock: "Se agotó un producto mientras confirmabas. Revisá tu carrito.",
   // Pedido y pagos
   pedido_no_existe: "No encontramos ese pedido. Revisá el link.",
@@ -35,6 +38,7 @@ export const MENSAJES = {
   falta_motivo: "Escribí el motivo: le llega al comprador por email.",
   sin_comprobante: "Este pedido no tiene comprobante.",
   falta_seguimiento: "Escribí el número de seguimiento: le llega al comprador por email.",
+  empresa_invalida: "Elegí la empresa de envío de la lista.",
   // Cuenta
   credenciales_invalidas: "El email o la contraseña no son correctos.",
   demasiados_intentos: "Hubo demasiados intentos. Esperá unos minutos y probá de nuevo.",
@@ -131,6 +135,8 @@ export const MENSAJES_ZONAS = {
   nombre_largo: "El nombre es demasiado largo: hasta 60 caracteres.",
   precio_invalido: "El precio tiene que ser un número, de $0 para arriba.",
   plazo_largo: "El plazo es demasiado largo: hasta 60 caracteres.",
+  sin_tarifas: "Cargá el precio de al menos una empresa de envío.",
+  empresa_invalida: "Revisá las empresas: cada una puede tener un solo precio en la zona.",
   provincia_invalida: "Alguna provincia no es una de las 24. Elegilas de la lista.",
   codigo_invalido:
     "Revisá los códigos postales: van de 4 números (4000) o como rango (4000-4199), el primero menor.",
