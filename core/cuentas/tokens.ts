@@ -1,6 +1,6 @@
 import type { EnviadorEmails } from "../emails/puertos";
 import type { DependenciasCuentas } from "./casos-de-uso";
-import { contraseniaValida, emailValido, normalizarEmail } from "./reglas";
+import { contraseniaValida, emailUtilizable, normalizarEmail } from "./reglas";
 import type { UsuarioSesion } from "./tipos";
 
 /*
@@ -142,7 +142,8 @@ export async function pedirRecuperacion(
   ip: string | null,
 ): Promise<ResultadoPedidoLink> {
   const email = normalizarEmail(emailCrudo ?? "");
-  if (!emailValido(email)) return { ok: false, error: "email_invalido" };
+  // Solo el chequeo mínimo: se busca una cuenta que ya existe, no se carga un email nuevo.
+  if (!emailUtilizable(email)) return { ok: false, error: "email_invalido" };
   if (ip && (await superaLimite(deps, `recuperar:ip:${ip}`, TOKENS_CUENTA.pedidosPorIp))) {
     return { ok: false, error: "demasiados_intentos" };
   }
