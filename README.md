@@ -140,7 +140,8 @@ build no necesita la base. Los tests de integración necesitan una base y se cor
   excepción es el token de baja del newsletter: se guarda en texto plano porque hace falta para
   armar el link de baja de cada envío, y solo permite darse de baja.
 - Un workflow diario mantiene despierta la base y guarda un backup lógico cifrado en una carpeta
-  de Google Drive, con 90 días de retención (ver la
+  de Google Drive, con 90 días de retención, a través de una app web de Google Apps Script
+  (`scripts/backup-drive.gs`; ver la
   [guía de operación](docs/operacion.md#base-diaria-base-despierta-y-backup)).
 - Los secretos viven en variables de entorno, nunca en el repositorio (`.env.example` no tiene
   valores reales).
