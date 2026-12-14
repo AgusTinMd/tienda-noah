@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { solicitarArrepentimiento } from "@/app/acciones/arrepentimiento";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoTexto } from "@/componentes/Campo";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
 import {
-  enviarDeEjemplo,
   MAXIMOS,
   revisarArrepentimiento,
   type CampoArrepentimiento,
@@ -16,22 +16,12 @@ import {
 
 type Errores = Partial<Record<CampoArrepentimiento, string>>;
 
-/** Mientras el formulario no esté conectado: que nadie crea que su pedido se mandó. */
-function CartelEjemplo({ children }: { children: ReactNode }) {
-  return (
-    <div role="note" className="rounded-campo bg-error-claro px-4 py-3 text-error contorno">
-      <p className="font-extrabold">Vista de ejemplo</p>
-      <p className="text-sm font-bold">{children}</p>
-    </div>
-  );
-}
-
 /**
  * Formulario del botón de arrepentimiento: número de pedido, email, nombre y motivo opcional.
- * Sin `enviar` es una maqueta: responde con un código de ejemplo y lo dice.
+ * Manda con solicitarArrepentimiento; `enviar` la reemplaza en las vistas previas.
  */
 export function FormArrepentimiento({
-  enviar,
+  enviar = solicitarArrepentimiento,
 }: {
   enviar?: (datos: DatosArrepentimiento) => Promise<ResultadoArrepentimiento>;
 }) {
@@ -42,7 +32,6 @@ export function FormArrepentimiento({
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState<{ codigo: string; email: string } | null>(null);
   const [enviando, iniciar] = useTransition();
-  const deEjemplo = !enviar;
 
   function alEnviar(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -53,19 +42,26 @@ export function FormArrepentimiento({
       nombre: String(f.get("nombre") ?? "").trim(),
       motivo: String(f.get("motivo") ?? "").trim(),
     };
-    const e = revisarArrepentimiento(datos);
-    setErrores(e);
-    setError(null);
-    if (Object.keys(e).length > 0) {
+    const enfocarError = () => {
       requestAnimationFrame(() =>
         formulario.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
       );
-      return;
-    }
+    };
+    const e = revisarArrepentimiento(datos);
+    setErrores(e);
+    setError(null);
+    if (Object.keys(e).length > 0) return enfocarError();
     iniciar(async () => {
-      const r = await (enviar ?? enviarDeEjemplo)(datos).catch(() => null);
+      const r = await enviar({ ...datos, motivo: datos.motivo || null }).catch(() => null);
       if (!r) return setError("No pudimos mandar el pedido. Probá de nuevo en un rato.");
-      if (!r.ok) return setError(r.mensaje);
+      if (!r.ok) {
+        // El servidor marca el campo con problemas; si no hay, el mensaje va arriba del botón.
+        if (r.error === "datos_invalidos") {
+          setErrores({ [r.campo]: r.mensaje });
+          return enfocarError();
+        }
+        return setError(r.mensaje);
+      }
       setListo({ codigo: r.codigo, email: datos.email });
       requestAnimationFrame(() => confirmacion.current?.focus());
     });
@@ -77,29 +73,13 @@ export function FormArrepentimiento({
         aria-labelledby={`${id}-listo`}
         className="flex flex-col gap-3 rounded-tarjeta bg-retrato p-5 contorno"
       >
-        {deEjemplo ? (
-          <CartelEjemplo>No se envió nada: es una vista de ejemplo.</CartelEjemplo>
-        ) : null}
         <h2 id={`${id}-listo`} ref={confirmacion} tabIndex={-1} className="text-2xl">
-          {deEjemplo ? "Así se va a ver la confirmación" : "Recibimos tu pedido de arrepentimiento"}
+          Recibimos tu pedido de arrepentimiento
         </h2>
-        <DatoCopiable
-          etiqueta={deEjemplo ? "Código de trámite (de ejemplo)" : "Código de trámite"}
-          valor={listo.codigo}
-        />
+        <DatoCopiable etiqueta="Código de trámite" valor={listo.codigo} />
         <p className="leading-relaxed">
-          {deEjemplo ? (
-            <>
-              Cuando el formulario esté conectado, acá vas a ver tu código y también te va a llegar
-              a <strong>{listo.email}</strong> dentro de las 24 horas. Por ahora, si querés
-              arrepentirte de una compra, escribinos por email.
-            </>
-          ) : (
-            <>
-              Guardalo: identifica tu pedido. También te lo mandamos a{" "}
-              <strong>{listo.email}</strong> dentro de las 24 horas.
-            </>
-          )}
+          Guardalo: identifica tu pedido. También te lo mandamos a <strong>{listo.email}</strong>{" "}
+          dentro de las 24 horas. Después te escribimos para seguir con la devolución.
         </p>
         <Link href="/" className="font-extrabold">
           Volver a la tienda
@@ -116,7 +96,6 @@ export function FormArrepentimiento({
       aria-busy={enviando}
       className="flex flex-col gap-4 rounded-tarjeta bg-fondo p-4 contorno md:p-6"
     >
-      {deEjemplo ? <CartelEjemplo>El formulario todavía no manda el pedido.</CartelEjemplo> : null}
       <fieldset className="flex flex-col gap-4" disabled={enviando}>
         <legend className="sr-only">Datos de la compra</legend>
         <Campo
