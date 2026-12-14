@@ -18,6 +18,7 @@ import {
   type ResultadoAccionPanel,
 } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
+import { hrefMailto } from "@/componentes/mailto";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
 import { EnlaceSeguimiento } from "@/componentes/EnlaceSeguimiento";
 import { formatearPrecio } from "@/componentes/formato";
@@ -468,7 +469,7 @@ export function DetallePedido({
           <Bloque titulo="Comprador">
             <p className="font-extrabold break-words">{p.comprador.nombre}</p>
             <p className="break-all">
-              <a href={`mailto:${p.comprador.email}`}>{p.comprador.email}</a>
+              <a href={hrefMailto(p.comprador.email)}>{p.comprador.email}</a>
             </p>
             {p.telefono ? (
               <p>
@@ -516,7 +517,11 @@ export function DetallePedido({
             </ol>
           </Bloque>
 
-          <Link href={`/pedido/${p.token}`} target="_blank" className="text-sm font-extrabold">
+          <Link
+            href={`/pedido/${encodeURIComponent(p.token)}`}
+            target="_blank"
+            className="text-sm font-extrabold"
+          >
             Ver el pedido como lo ve {nombre}
             <span className="sr-only"> (se abre en otra pestaña)</span>
           </Link>

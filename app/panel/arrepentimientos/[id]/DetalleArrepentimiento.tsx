@@ -11,6 +11,7 @@ import { Boton } from "@/componentes/Boton";
 import { CampoSelector, CampoTexto } from "@/componentes/Campo";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
 import { Insignia } from "@/componentes/Insignia";
+import { hrefMailto } from "@/componentes/mailto";
 import { Tarjeta } from "@/componentes/Tarjeta";
 import { fechaConHora } from "@/componentes/tiempo";
 import { hrefPedido } from "../../pedidos/filtros";
@@ -117,9 +118,7 @@ export function DetalleArrepentimiento({
         <dl className="grid gap-3 sm:grid-cols-2">
           <Dato titulo="Nombre">{s.nombre}</Dato>
           <Dato titulo="Email">
-            <a
-              href={`mailto:${s.email}?subject=${encodeURIComponent(`Tu arrepentimiento ${s.codigo}`)}`}
-            >
+            <a href={hrefMailto(s.email, { asunto: `Tu arrepentimiento ${s.codigo}` })}>
               {s.email}
             </a>
           </Dato>
