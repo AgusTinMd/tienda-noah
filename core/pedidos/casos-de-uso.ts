@@ -1,3 +1,4 @@
+import { emailValido } from "../cuentas/reglas";
 import {
   verificarDisponibilidad,
   type DependenciasCatalogo,
@@ -210,8 +211,6 @@ export type ResultadoCreacion =
   | { ok: false; error: "items_no_disponibles"; problemas: ProblemaDisponibilidad[] }
   | { ok: false; error: "sin_stock"; productoIds: string[] };
 
-const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 function direccionCompleta(d: Direccion | null): d is Direccion {
   return !!d && [d.calle, d.ciudad, d.provincia, d.codigoPostal].every((v) => v.trim() !== "");
 }
@@ -229,7 +228,7 @@ export async function crearPedido(
     nombre: datos.comprador.nombre.trim(),
     telefono: datos.comprador.telefono?.trim() || null,
   };
-  if (!EMAIL_VALIDO.test(comprador.email) || !comprador.nombre) {
+  if (!emailValido(comprador.email) || !comprador.nombre) {
     return { ok: false, error: "comprador_invalido" };
   }
 

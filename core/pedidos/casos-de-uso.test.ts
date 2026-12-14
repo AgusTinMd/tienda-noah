@@ -222,6 +222,9 @@ describe("crearPedido", () => {
     expect(
       await crearPedido(deps, datos({ comprador: { ...comprador, email: "no-es-email" } })),
     ).toEqual({ ok: false, error: "comprador_invalido" });
+    expect(
+      await crearPedido(deps, datos({ comprador: { ...comprador, email: "a?bcc=x@y.com" } })),
+    ).toEqual({ ok: false, error: "comprador_invalido" });
     expect(await crearPedido(deps, datos({ comprador: { ...comprador, nombre: "  " } }))).toEqual({
       ok: false,
       error: "comprador_invalido",
