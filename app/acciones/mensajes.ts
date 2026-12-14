@@ -145,6 +145,14 @@ export const MENSAJES_ZONAS = {
   lista_invalida: "La lista cambió mientras ordenabas. Recargá la página y probá de nuevo.",
 } as const;
 
+/** Textos del panel de solicitudes de arrepentimiento. */
+export const MENSAJES_PANEL_ARREPENTIMIENTO = {
+  no_autorizado: MENSAJES.no_autorizado,
+  no_existe: "No encontramos esa solicitud. Recargá la página.",
+  estado_invalido: "Elegí un estado: pendiente, en curso, resuelta o rechazada.",
+  nota_invalida: "La nota puede tener hasta 2000 caracteres.",
+} as const;
+
 /** Botón de arrepentimiento: qué revisar según el campo con problemas. */
 export const MENSAJES_ARREPENTIMIENTO = {
   numeroPedido:

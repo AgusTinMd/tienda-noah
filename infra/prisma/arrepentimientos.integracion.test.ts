@@ -5,7 +5,16 @@ import {
   type DependenciasArrepentimiento,
 } from "@/core/arrepentimiento/arrepentimiento";
 import type { EmailSaliente } from "@/core/emails/tipos";
-import { ArrepentimientosPrisma, PedidosParaArrepentimientoPrisma } from "./arrepentimientos";
+import {
+  cambiarEstadoArrepentimiento,
+  detalleArrepentimiento,
+  listarArrepentimientos,
+} from "@/core/arrepentimiento/panel";
+import {
+  ArrepentimientosPrisma,
+  PanelArrepentimientosPrisma,
+  PedidosParaArrepentimientoPrisma,
+} from "./arrepentimientos";
 import { clienteDePruebas, vaciarEsquemaDePruebas } from "./pruebas/base-de-pruebas";
 import { RegistroIntentosPrisma } from "./repositorio-usuarios";
 
@@ -105,6 +114,53 @@ describe("solicitudes de arrepentimiento con Prisma", () => {
 
     expect(await enviarArrepentimientosPendientes(deps())).toEqual({ enviados: 2, pendientes: 0 });
     expect(await enviarArrepentimientosPendientes(deps())).toEqual({ enviados: 0, pendientes: 0 });
+  });
+});
+
+describe("panel de solicitudes con Prisma", () => {
+  it("lista con el pedido, cambia el estado con nota y deja el evento con el admin", async () => {
+    const p = await pedido("ana@example.com");
+    await solicitarArrepentimiento(
+      deps(),
+      { numeroPedido: String(p.numero), email: "ana@example.com", nombre: "Ana" },
+      null,
+    );
+    await solicitarArrepentimiento(
+      deps(),
+      { numeroPedido: "999", email: "otra@example.com", nombre: "Otra" },
+      null,
+    );
+    await Promise.all(pendientes);
+    const admin = await db.user.create({ data: { email: "noah@example.com", rol: "admin" } });
+    const panel = {
+      repositorio: new PanelArrepentimientosPrisma(db),
+      reloj: { ahora: () => new Date() },
+      prefijoPedido: "NS",
+    };
+
+    const lista = await listarArrepentimientos(panel, {});
+    expect(lista.total).toBe(2);
+    expect(lista.solicitudes.map((s) => [s.nombre, s.coincide, s.estado])).toEqual([
+      ["Otra", false, "pendiente"],
+      ["Ana", true, "pendiente"],
+    ]);
+    const ana = lista.solicitudes[1];
+    expect(ana.pedido).toMatchObject({ id: p.id, estado: "entregado", dentroDelPlazo: true });
+
+    expect(
+      await cambiarEstadoArrepentimiento(
+        panel,
+        ana.id,
+        { estado: "en_curso", nota: "Le escribí" },
+        { usuarioId: admin.id, email: admin.email },
+      ),
+    ).toEqual({ ok: true });
+    const d = await detalleArrepentimiento(panel, ana.id);
+    expect(d).toMatchObject({ estado: "en_curso", nota: "Le escribí" });
+    expect(d?.historial).toMatchObject([
+      { de: "pendiente", a: "en_curso", nota: "Le escribí", autor: "noah@example.com" },
+    ]);
+    expect((await listarArrepentimientos(panel, { estado: "en_curso" })).total).toBe(1);
   });
 });
 

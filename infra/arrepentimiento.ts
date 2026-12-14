@@ -7,11 +7,21 @@ import {
   type DependenciasArrepentimiento,
 } from "@/core/arrepentimiento/arrepentimiento";
 import { plantillasArrepentimiento } from "@/emails/plantillas-arrepentimiento";
+import {
+  cambiarEstadoArrepentimiento,
+  detalleArrepentimiento,
+  listarArrepentimientos,
+  type ActorPanel,
+  type DependenciasPanelArrepentimiento,
+  type EstadoArrepentimiento,
+  type FiltroArrepentimientos,
+} from "@/core/arrepentimiento/panel";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { codigoDeTramite } from "./codigo-tramite";
 import { enviadorDelEntorno } from "./emails/enviadores";
 import {
   ArrepentimientosPrisma,
+  PanelArrepentimientosPrisma,
   PedidosParaArrepentimientoPrisma,
 } from "./prisma/arrepentimientos";
 import { obtenerPrisma } from "./prisma/cliente";
@@ -45,4 +55,21 @@ export function crearDependenciasArrepentimiento(
 export const arrepentimiento = {
   solicitar: (datos: DatosArrepentimiento, ip: string | null) =>
     solicitarArrepentimiento(crearDependenciasArrepentimiento(obtenerPrisma()), datos, ip),
+};
+
+const depsPanel = (): DependenciasPanelArrepentimiento => ({
+  repositorio: new PanelArrepentimientosPrisma(obtenerPrisma()),
+  reloj: relojDelSistema,
+  prefijoPedido: cliente.prefijoPedido,
+});
+
+/** Las solicitudes en el panel. No chequea la sesión: lo hacen las acciones de app/acciones/panel/. */
+export const panelArrepentimientos = {
+  listar: (filtro: FiltroArrepentimientos) => listarArrepentimientos(depsPanel(), filtro),
+  detalle: (id: string) => detalleArrepentimiento(depsPanel(), id),
+  cambiarEstado: (
+    id: string,
+    cambio: { estado: EstadoArrepentimiento; nota: string },
+    actor: ActorPanel,
+  ) => cambiarEstadoArrepentimiento(depsPanel(), id, cambio, actor),
 };

@@ -22,6 +22,11 @@ import type { Configuracion } from "@/core/configuracion/tipos";
 import type { EmpresaEnvio, TarifaEnvio, ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
 import type { CampoEdicion, EdicionPanel } from "@/core/catalogo/panel-mail-club";
 import type { ResumenPanel } from "@/core/pedidos/panel";
+import type {
+  DetalleArrepentimientoPanel,
+  EstadoArrepentimiento,
+  PaginaArrepentimientos,
+} from "@/core/arrepentimiento/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
 import type { DetallePedidoPanel, FilaPedidoPanel } from "@/core/pedidos/vista-panel";
 import type { CategoriaAdmin as CategoriaPanel } from "@/core/catalogo/panel-tipos";
@@ -1053,3 +1058,44 @@ export type ResultadoArrepentimiento =
       campo: CampoArrepentimiento;
     })
   | Fallo<"demasiados_intentos">;
+
+// ─────────────────────────────── Panel: arrepentimientos (app/acciones/panel/arrepentimientos.ts) ───────────────────────────────
+//
+// Las solicitudes del botón de arrepentimiento (solo admin).
+//   listarArrepentimientos(filtro?: FiltroArrepentimientosPanel): Promise<ResultadoListaArrepentimientos>
+//     (más nuevas primero, 20 por página (hasta 50). Cada fila trae si coincide con un pedido y,
+//     si coincide, los días desde la compra y la entrega hasta la solicitud, y `dentroDelPlazo`:
+//     si llegó dentro de los 10 días corridos desde la entrega, o desde la compra si no figura
+//     entregado. Coincidir o no, y el plazo, son datos para Noah: ninguna solicitud se rechaza sola.
+//     `limitada: true` = llegó pasado el tope de 3 por día desde ese email: es válida, pero el
+//     comprador no recibió el código por email (hay que responderle a mano); Noah la recibió en
+//     el resumen diario y no en un aviso individual)
+//   verArrepentimiento(id): Promise<ResultadoArrepentimientoPanel>
+//     (lo mismo que la fila, más `historial`: cada cambio con quién y cuándo)
+//   cambiarEstadoArrepentimiento(id, estado, nota): Promise<ResultadoArrepentimientoPanel>
+//     (estado: "pendiente" | "en_curso" | "resuelta" | "rechazada". La nota es interna, hasta
+//     2000 caracteres; vacía la borra. Se puede guardar solo la nota con el mismo estado. Cada
+//     llamada deja un evento en el historial y devuelve la solicitud actualizada)
+
+export type {
+  DetalleArrepentimientoPanel,
+  EstadoArrepentimiento,
+  EventoArrepentimiento,
+  FilaArrepentimientoPanel,
+  PaginaArrepentimientos,
+} from "@/core/arrepentimiento/panel";
+
+export interface FiltroArrepentimientosPanel {
+  estado?: EstadoArrepentimiento | null;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export type ResultadoListaArrepentimientos =
+  { ok: true; lista: PaginaArrepentimientos } | Fallo<"no_autorizado">;
+
+export type ErrorArrepentimientoPanel =
+  "no_autorizado" | "no_existe" | "estado_invalido" | "nota_invalida";
+
+export type ResultadoArrepentimientoPanel =
+  { ok: true; solicitud: DetalleArrepentimientoPanel } | Fallo<ErrorArrepentimientoPanel>;
