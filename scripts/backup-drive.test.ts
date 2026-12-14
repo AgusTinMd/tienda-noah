@@ -12,6 +12,7 @@ const CODIGO = readFileSync(join(__dirname, "backup-drive.gs"), "utf8");
 const TOKEN = "t".repeat(48);
 
 interface Archivo {
+  id: string;
   nombre: string;
   bytes: Buffer;
   enPapelera: boolean;
@@ -26,9 +27,12 @@ function crearEntorno() {
   const propiedades = new Map<string, string>([["BACKUP_TOKEN", TOKEN]]);
   const carpetas = new Map<string, { nombre: string; archivos: Archivo[]; enPapelera: boolean }>();
   let ids = 0;
+  let idsArchivos = 0;
+  const falla = { crearArchivo: false };
   const carpetaFalsa = (id: string) => {
     const c = carpetas.get(id)!;
     const archivoFalso = (a: Archivo) => ({
+      getId: () => a.id,
       getName: () => a.nombre,
       setTrashed: (v: boolean) => void (a.enPapelera = v),
     });
@@ -37,7 +41,15 @@ function crearEntorno() {
       getId: () => id,
       isTrashed: () => c.enPapelera,
       createFile: (blob: { nombre: string; bytes: Buffer }) => {
-        c.archivos.push({ nombre: blob.nombre, bytes: blob.bytes, enPapelera: false });
+        if (falla.crearArchivo) throw new Error("Drive caído");
+        const a = {
+          id: `f${++idsArchivos}`,
+          nombre: blob.nombre,
+          bytes: blob.bytes,
+          enPapelera: false,
+        };
+        c.archivos.push(a);
+        return archivoFalso(a);
       },
       getFiles: () => iterador(vivos().map(archivoFalso)),
       getFilesByName: (n: string) =>
@@ -93,7 +105,22 @@ function crearEntorno() {
         } as never) as { texto: string }
       ).texto,
     );
-  return { f, post, propiedades, carpetas };
+  /** Pone un archivo en la carpeta de backups (creándola), como si estuviera de antes. */
+  const sembrar = (nombre: string) => {
+    if (!propiedades.get("CARPETA_ID")) {
+      (contexto.DriveApp as { createFolder: (n: string) => unknown }).createFolder(
+        "tienda-backups",
+      );
+      propiedades.set("CARPETA_ID", `c${ids}`);
+    }
+    carpetas.get(propiedades.get("CARPETA_ID")!)!.archivos.push({
+      id: `f${++idsArchivos}`,
+      nombre,
+      bytes: Buffer.from("viejo"),
+      enPapelera: false,
+    });
+  };
+  return { f, post, propiedades, carpetas, falla, sembrar };
 }
 
 let e: ReturnType<typeof crearEntorno>;
@@ -142,6 +169,23 @@ describe("lógica pura", () => {
     expect(ok("A".repeat(Math.ceil(maximo / 3) * 4 + 4))).toBe(false);
   });
 
+  it("fechaAceptable: solo la fecha de hoy, ayer o mañana (UTC)", () => {
+    const hoyFijo = new Date("2026-12-14T12:00:00Z");
+    const ok = (n: string) => e.f.fechaAceptable(n as never, hoyFijo as never);
+    expect(ok("base-2026-12-13.dump.gpg")).toBe(true);
+    expect(ok("base-2026-12-14.dump.gpg")).toBe(true);
+    expect(ok("base-2026-12-15.dump.gpg")).toBe(true);
+    for (const n of [
+      "base-2026-12-12.dump.gpg",
+      "base-2026-12-16.dump.gpg",
+      "base-2099-01-01.dump.gpg",
+      "base-2026-02-30.dump.gpg",
+      "otra.gpg",
+    ]) {
+      expect(ok(n), n).toBe(false);
+    }
+  });
+
   it("vencidos: las copias con fecha de hace más de 90 días, nada más", () => {
     const hoyFijo = new Date("2026-12-14T12:00:00Z");
     expect(
@@ -168,7 +212,7 @@ describe("doPost", () => {
     const carpeta = e.carpetas.get(id)!;
     expect(carpeta.nombre).toBe("tienda-backups");
     expect(carpeta.archivos).toEqual([
-      { nombre, bytes: Buffer.from("cifrado con gpg"), enPapelera: false },
+      { id: "f1", nombre, bytes: Buffer.from("cifrado con gpg"), enPapelera: false },
     ]);
     // La segunda vez usa la misma carpeta y reemplaza la copia del mismo día.
     expect(e.post({ token: TOKEN, nombre, contenidoBase64: contenido })).toEqual({ ok: true });
@@ -179,17 +223,40 @@ describe("doPost", () => {
   it("borra (a la papelera) solo las copias de más de 90 días de esa carpeta", () => {
     const vieja = `base-${haceDias(120)}.dump.gpg`;
     const reciente = `base-${haceDias(30)}.dump.gpg`;
-    e.post({ token: TOKEN, nombre: vieja, contenidoBase64: contenido });
+    e.sembrar(vieja);
+    e.sembrar(reciente);
+    e.sembrar("notas.txt");
     const carpeta = e.carpetas.get(e.propiedades.get("CARPETA_ID")!)!;
-    // La de recién se subió y quedó vieja: la próxima subida la limpia.
-    e.post({ token: TOKEN, nombre: reciente, contenidoBase64: contenido });
-    carpeta.archivos.push({ nombre: "notas.txt", bytes: Buffer.from(""), enPapelera: false });
     e.post({ token: TOKEN, nombre: `base-${hoy()}.dump.gpg`, contenidoBase64: contenido });
     expect(carpeta.archivos.filter((a) => !a.enPapelera).map((a) => a.nombre)).toEqual([
       reciente,
       "notas.txt",
       `base-${hoy()}.dump.gpg`,
     ]);
+  });
+
+  it("rechaza fechas lejos de hoy: con el token filtrado no se suben copias que nunca vencen", () => {
+    for (const nombre of [`base-${haceDias(3)}.dump.gpg`, "base-2099-01-01.dump.gpg"]) {
+      expect(e.post({ token: TOKEN, nombre, contenidoBase64: contenido })).toEqual({
+        error: "datos_invalidos",
+      });
+    }
+    expect(e.carpetas.size).toBe(0);
+  });
+
+  it("al reemplazar la copia del día, si crear la nueva falla, la anterior queda", () => {
+    const nombre = `base-${hoy()}.dump.gpg`;
+    e.post({ token: TOKEN, nombre, contenidoBase64: contenido });
+    const carpeta = e.carpetas.get(e.propiedades.get("CARPETA_ID")!)!;
+    e.falla.crearArchivo = true;
+    expect(e.post({ token: TOKEN, nombre, contenidoBase64: contenido })).toEqual({
+      error: "error_interno",
+    });
+    expect(carpeta.archivos.filter((a) => !a.enPapelera).map((a) => a.id)).toEqual(["f1"]);
+    // Cuando sale bien, queda solo la nueva.
+    e.falla.crearArchivo = false;
+    e.post({ token: TOKEN, nombre, contenidoBase64: contenido });
+    expect(carpeta.archivos.filter((a) => !a.enPapelera).map((a) => a.id)).toEqual(["f2"]);
   });
 
   it("si la carpeta guardada ya no existe o está en la papelera, crea otra", () => {

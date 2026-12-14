@@ -147,7 +147,10 @@ modo de prueba el acceso vence a los 7 días).
 
 - Las copias de más de 90 días (por la fecha del nombre) van a la papelera de Drive, que las
   borra del todo a los 30 días. Solo se tocan los `base-AAAA-MM-DD.dump.gpg` de esa carpeta.
-- Una corrida repetida el mismo día reemplaza la copia de ese día.
+- Una corrida repetida el mismo día reemplaza la copia de ese día: primero se guarda la nueva y
+  recién después la anterior va a la papelera.
+- Solo se acepta el backup de hoy, ayer o mañana (UTC, por la fecha del nombre): aunque el token se
+  filtrara, no se podrían subir copias con fechas que nunca vencen.
 - Drive es el único destino: si la subida falla, o faltan sus secrets, el job falla y ese día no
   queda backup. El ping a la base corre igual, antes del backup.
 - Al terminar, haya fallado o no, todo lo del backup se borra del runner.
@@ -172,6 +175,10 @@ de 32 caracteres), por ejemplo `openssl rand -hex 32`. Es lo único que impide q
 archivos a la carpeta: la URL de la app web no es secreta.
 
 ### Google Drive (Apps Script)
+
+Conviene usar una cuenta de Google dedicada a los backups, y no una personal o de trabajo: el
+script corre con los permisos de Drive de la cuenta que lo implementa, y así un problema con la
+app web no alcanza al resto de los archivos.
 
 Con la cuenta de Google donde se quieren guardar las copias:
 

@@ -9,8 +9,10 @@
  *
  * - El token se compara con BACKUP_TOKEN (Propiedades del script). Va en el cuerpo porque una app
  *   web no ve las cabeceras.
+ * - Solo acepta el backup de hoy, ayer o mañana (UTC), por la fecha del nombre.
  * - El archivo va a la carpeta "tienda-backups" del Drive de la cuenta: se crea la primera vez y
- *   su id queda en la propiedad CARPETA_ID. Una copia del mismo día reemplaza a la anterior.
+ *   su id queda en la propiedad CARPETA_ID. Una copia del mismo día reemplaza a la anterior
+ *   (primero se guarda la nueva; si eso falla, la anterior queda).
  * - Las copias de esa carpeta con más de 90 días (por la fecha del nombre) van a la papelera.
  * - Responde { "ok": true } o { "error": "..." }, sin detalles internos.
  *
@@ -60,10 +62,26 @@ function fechaDelNombre(nombre) {
   return real ? fecha : null;
 }
 
+var DIA_MS = 24 * 60 * 60 * 1000;
+
+/** Medianoche UTC del día de esa fecha. */
+function diaUtc(fecha) {
+  return Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate());
+}
+
+/**
+ * Si el nombre es de un backup de hoy, ayer o mañana (UTC; el margen cubre una corrida cerca de
+ * la medianoche). Así, aunque se filtre el token, no se pueden subir copias con fechas que nunca
+ * vencen.
+ */
+function fechaAceptable(nombre, hoy) {
+  var fecha = fechaDelNombre(nombre);
+  return fecha !== null && Math.abs(fecha.getTime() - diaUtc(hoy)) <= DIA_MS;
+}
+
 /** De esos nombres, los backups con fecha de hace más de RETENCION_DIAS días (días enteros, UTC). */
 function vencidos(nombres, hoy) {
-  var hoyUtc = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate());
-  var limite = hoyUtc - RETENCION_DIAS * 24 * 60 * 60 * 1000;
+  var limite = diaUtc(hoy) - RETENCION_DIAS * DIA_MS;
   return nombres.filter(function (nombre) {
     var fecha = fechaDelNombre(nombre);
     return fecha !== null && fecha.getTime() < limite;
@@ -111,23 +129,31 @@ function doPost(e) {
   if (!mismoToken(propiedades.getProperty("BACKUP_TOKEN"), datos.token)) {
     return responder({ error: "no_autorizado" });
   }
-  if (!nombreValido(datos.nombre) || !fechaDelNombre(datos.nombre)) {
+  var hoy = new Date();
+  if (!nombreValido(datos.nombre) || !fechaAceptable(datos.nombre, hoy)) {
     return responder({ error: "datos_invalidos" });
   }
   if (!base64Valido(datos.contenidoBase64)) return responder({ error: "datos_invalidos" });
 
   try {
     var carpeta = carpetaDeBackups(propiedades);
-    // Una corrida repetida el mismo día reemplaza la copia de ese día.
-    aLaPapelera(carpeta.getFilesByName(datos.nombre));
     var bytes = Utilities.base64Decode(datos.contenidoBase64);
-    carpeta.createFile(Utilities.newBlob(bytes, "application/octet-stream", datos.nombre));
+    var nuevo = carpeta.createFile(
+      Utilities.newBlob(bytes, "application/octet-stream", datos.nombre),
+    );
+    // Una corrida repetida el mismo día reemplaza la copia de ese día, recién con la nueva ya
+    // guardada: si createFile falla, la anterior sigue ahí.
+    var mismoNombre = carpeta.getFilesByName(datos.nombre);
+    while (mismoNombre.hasNext()) {
+      var anterior = mismoNombre.next();
+      if (anterior.getId() !== nuevo.getId()) anterior.setTrashed(true);
+    }
 
     // Retención: solo los backups de esta carpeta (por el nombre), nunca otros archivos.
     var nombres = [];
     var archivos = carpeta.getFiles();
     while (archivos.hasNext()) nombres.push(archivos.next().getName());
-    var viejos = vencidos(nombres, new Date());
+    var viejos = vencidos(nombres, hoy);
     for (var i = 0; i < viejos.length; i++) aLaPapelera(carpeta.getFilesByName(viejos[i]));
 
     return responder({ ok: true });
