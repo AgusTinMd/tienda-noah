@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { hrefMailto } from "@/componentes/mailto";
 import type { ReactNode } from "react";
 import {
   datosLegales,
@@ -24,7 +25,7 @@ export function Dato({ clave, datos = datosLegales }: { clave: DatoLegal; datos?
 export function EmailContacto({ datos = datosLegales }: { datos?: DatosLegales }) {
   const email = datos.emailContacto?.trim();
   return email ? (
-    <a href={`mailto:${email}`}>{email}</a>
+    <a href={hrefMailto(email)}>{email}</a>
   ) : (
     <Dato clave="emailContacto" datos={datos} />
   );

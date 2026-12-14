@@ -4,6 +4,10 @@ import { cliente } from "@/cliente";
 import { Contador, MarcoPanel } from "@/app/panel/_piezas/MarcoPanel";
 import { pendientesDe, ResumenInicio } from "@/app/panel/_piezas/ResumenInicio";
 import { DetalleDePrueba } from "./PantallasPedidos";
+import { ListaArrepentimientos } from "@/app/panel/arrepentimientos/ListaArrepentimientos";
+import { leerVista as leerVistaArrepentimientos } from "@/app/panel/arrepentimientos/vista";
+import { arrepentimientosDePrueba, paginaDePrueba } from "./arrepentimientos";
+import { ArrepentimientoDePrueba } from "./PantallasArrepentimientos";
 import { leerVista } from "@/app/panel/pedidos/filtros";
 import { ListaPedidos } from "@/app/panel/pedidos/ListaPedidos";
 import { ListaProductos } from "@/app/panel/productos/ListaProductos";
@@ -77,6 +81,17 @@ function Pantalla({ p }: { p: Parametros }) {
   if (pantalla === "zona" || pantalla === "zona-nueva")
     return <ZonaDePrueba nueva={pantalla === "zona-nueva"} />;
   if (pantalla === "configuracion") return <ConfiguracionDePrueba />;
+  if (pantalla === "arrepentimientos") {
+    const vista = leerVistaArrepentimientos(p);
+    return (
+      <ListaArrepentimientos
+        vista={vista}
+        lista={paginaDePrueba(vista.estado, vista.pagina, p.vacia !== undefined)}
+      />
+    );
+  }
+  if (pantalla === "arrepentimiento")
+    return <ArrepentimientoDePrueba id={typeof p.id === "string" ? p.id : "arr-1"} />;
   if (pantalla === "orden") return <OrdenDePrueba productos={productosDePrueba} />;
   if (pantalla === "categorias") return <CategoriasDePrueba categorias={categoriasDePrueba} />;
   const detalle = detallesDePrueba[pantalla];
@@ -84,6 +99,11 @@ function Pantalla({ p }: { p: Parametros }) {
   return (
     <ResumenInicio
       resumen={p.vacio !== undefined ? resumenVacio : resumenDePrueba}
+      arrepentimientos={
+        p.vacio !== undefined
+          ? 0
+          : arrepentimientosDePrueba.filter((s) => s.estado === "pendiente").length
+      }
       nombre="Noah"
       fecha="Miércoles 9 de diciembre"
     />
@@ -99,6 +119,12 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
       contador={(className) => (
         <Contador cantidad={pendientesDe(resumenDePrueba)} className={className} />
       )}
+      contadorArrepentimientos={(className) => (
+        <Contador
+          cantidad={arrepentimientosDePrueba.filter((s) => s.estado === "pendiente").length}
+          className={className}
+        />
+      )}
       salir={<span className="font-extrabold text-texto-suave">Salir</span>}
       ruta={
         pantalla === "inicio"
@@ -109,11 +135,13 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
               ? "/panel/mail-club"
               : pantalla.startsWith("zona")
                 ? "/panel/zonas"
-                : pantalla === "configuracion"
-                  ? "/panel/configuracion"
-                  : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
-                    ? "/panel/productos"
-                    : "/panel/pedidos"
+                : pantalla.startsWith("arrepentimiento")
+                  ? "/panel/arrepentimientos"
+                  : pantalla === "configuracion"
+                    ? "/panel/configuracion"
+                    : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
+                      ? "/panel/productos"
+                      : "/panel/pedidos"
       }
     >
       <Pantalla p={p} />

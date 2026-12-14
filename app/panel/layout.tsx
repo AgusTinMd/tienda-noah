@@ -6,7 +6,7 @@ import { requerirAdmin } from "@/infra/sesion";
 import { BotonSalir } from "../(tienda)/_cuenta/BotonSalir";
 import { Contador, MarcoPanel } from "./_piezas/MarcoPanel";
 import { pendientesDe } from "./_piezas/ResumenInicio";
-import { leerResumen } from "./datos";
+import { leerArrepentimientosPendientes, leerResumen } from "./datos";
 import { hrefPanel } from "./navegacion";
 
 export const metadata: Metadata = {
@@ -26,6 +26,10 @@ async function Pendientes({ className }: { className: string }) {
   return resumen ? <Contador cantidad={pendientesDe(resumen)} className={className} /> : null;
 }
 
+async function Arrepentimientos({ className }: { className: string }) {
+  return <Contador cantidad={await leerArrepentimientosPendientes()} className={className} />;
+}
+
 function Cargando() {
   return <p className="px-4 pt-8 text-texto-suave md:px-10">Cargando…</p>;
 }
@@ -37,6 +41,11 @@ export default function LayoutPanel({ children }: LayoutProps<"/panel">) {
       contador={(className) => (
         <Suspense fallback={null}>
           <Pendientes className={className} />
+        </Suspense>
+      )}
+      contadorArrepentimientos={(className) => (
+        <Suspense fallback={null}>
+          <Arrepentimientos className={className} />
         </Suspense>
       )}
       salir={<BotonSalir estilo="enlace" />}

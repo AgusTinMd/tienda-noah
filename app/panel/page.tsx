@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { diaConFecha } from "@/componentes/tiempo";
 import { requerirAdmin } from "@/infra/sesion";
 import { ResumenInicio } from "./_piezas/ResumenInicio";
-import { leerResumen } from "./datos";
+import { leerArrepentimientosPendientes, leerResumen } from "./datos";
 import { hrefPanel } from "./navegacion";
 
 const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] || nombre;
@@ -11,7 +11,10 @@ const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] || nombre
 async function Inicio() {
   await connection();
   const admin = await requerirAdmin(hrefPanel);
-  const resumen = await leerResumen();
+  const [resumen, arrepentimientos] = await Promise.all([
+    leerResumen(),
+    leerArrepentimientosPendientes(),
+  ]);
   if (!resumen) {
     return (
       <p role="alert" className="px-4 pt-8 font-bold text-error md:px-10">
@@ -22,6 +25,7 @@ async function Inicio() {
   return (
     <ResumenInicio
       resumen={resumen}
+      arrepentimientos={arrepentimientos}
       nombre={primerNombre(admin.nombre)}
       fecha={diaConFecha(new Date())}
     />

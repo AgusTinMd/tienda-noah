@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   IconoAjustes,
   IconoCarpeta,
+  IconoDevolver,
   IconoEstrella,
   IconoInicio,
   IconoMapa,
@@ -28,6 +29,7 @@ const iconos: Record<ClaveSeccion, (p: { tamano?: number }) => ReactNode> = {
   "mail-club": IconoSobre,
   zonas: IconoMapa,
   resenas: IconoEstrella,
+  arrepentimientos: IconoDevolver,
   configuracion: IconoAjustes,
   mas: IconoMas,
 };
@@ -52,6 +54,11 @@ interface Props {
    * en dos lugares con distinta posición; quien usa el marco decide si lo carga con Suspense.
    */
   contador: (className: string) => ReactNode;
+  /**
+   * El número rojo junto a "Arrepentimientos" (solicitudes pendientes, con plazo legal). En el
+   * celular va en "Más", que es donde está la sección.
+   */
+  contadorArrepentimientos?: (className: string) => ReactNode;
   /** El botón de salir (necesita la sesión, así que lo arma quien usa el marco). */
   salir: ReactNode;
   /** Ruta fija, para la vista previa. */
@@ -63,9 +70,20 @@ interface Props {
  * Estructura del panel: menú lateral en la compu y barra de abajo en el celular.
  * Más sobrio que la tienda: sin gatos ni pie, con la misma letra y los mismos colores.
  */
-export function MarcoPanel({ nombreTienda, contador, salir, ruta, children }: Props) {
-  const contadorDe = (s: SeccionPanel, className: string) =>
-    s.clave === "pedidos" ? contador(className) : null;
+export function MarcoPanel({
+  nombreTienda,
+  contador,
+  contadorArrepentimientos,
+  salir,
+  ruta,
+  children,
+}: Props) {
+  const contadorDe = (s: SeccionPanel, className: string) => {
+    if (s.clave === "pedidos") return contador(className);
+    if (s.clave === "arrepentimientos" || s.clave === "mas")
+      return contadorArrepentimientos?.(className) ?? null;
+    return null;
+  };
 
   return (
     <div className="flex min-h-screen flex-1">

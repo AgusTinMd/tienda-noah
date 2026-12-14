@@ -163,6 +163,13 @@ export const IconoReloj = ({ tamano = 24 }: PropsIcono) => (
     <path d="M12 8v4l3 2" />
   </Icono>
 );
+/** Flecha que vuelve: devoluciones y arrepentimientos. */
+export const IconoDevolver = ({ tamano = 24 }: PropsIcono) => (
+  <Icono tamano={tamano}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Icono>
+);
 export const IconoSumar = ({ tamano = 22 }: PropsIcono) => (
   <Icono tamano={tamano}>
     <path d="M12 5v14M5 12h14" />
