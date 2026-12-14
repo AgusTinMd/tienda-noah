@@ -137,13 +137,13 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/toda
 
 El workflow `.github/workflows/base-diaria.yml` corre todos los días (y a mano desde la pestaña
 Actions). Hace una consulta mínima a la base para que el plan gratis de Supabase no la pause por
-inactividad, y guarda un backup lógico del esquema `public`, cifrado, en dos lugares:
+inactividad, y guarda un backup lógico del esquema `public`, cifrado, en la carpeta
+`tienda-backups` de Google Drive. Las copias de más de 90 días se borran solas, sin pasar por la
+papelera.
 
-- como artefacto del workflow, por 30 días;
-- en la carpeta `tienda-backups` de Google Drive, por 90 días (las copias más viejas se borran
-  solas, sin pasar por la papelera).
-
-Si la subida a Drive falla, el artefacto de GitHub ya quedó guardado y el job se marca fallido.
+Drive es el único destino: si la subida falla, o faltan sus secrets, el job falla y ese día no
+queda backup. El ping a la base corre igual, antes del backup. Al terminar, haya fallado o no, el
+archivo se borra del runner.
 
 ### Secrets
 
@@ -152,7 +152,7 @@ Van en Settings → Secrets and variables → Actions del repositorio:
 | Secret                | Qué es                                                                                                                                              |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SUPABASE_DB_URL`     | Cadena de conexión del Session pooler (puerto 5432), con la misma forma que `DIRECT_URL`. Los runners de GitHub no tienen IPv6, por eso el pooler. |
-| `BACKUP_PASSPHRASE`   | Clave para cifrar el backup. El repositorio es público y sus artefactos se pueden bajar: el backup nunca se sube sin cifrar.                       |
+| `BACKUP_PASSPHRASE`   | Clave para cifrar el backup. El backup nunca sale del runner sin cifrar.                                                                            |
 | `DRIVE_CLIENT_ID`     | Client ID del cliente OAuth de Google Cloud.                                                                                                        |
 | `DRIVE_CLIENT_SECRET` | Client secret de ese cliente.                                                                                                                       |
 | `DRIVE_TOKEN`         | Token de rclone (el JSON con `refresh_token`) de la cuenta de Google donde se guardan las copias.                                                   |
@@ -190,13 +190,13 @@ limitación es la que protege el resto del Drive.
 
 Los workflows programados corren solo desde la rama por defecto (`main`), y GitHub los pausa en un
 repositorio público después de 60 días sin actividad. Apenas el workflow llegue a `main`, conviene
-correrlo a mano (Actions → Base diaria → Run workflow) y confirmar dos cosas: que el artefacto
-`backup-base-AAAA-MM-DD` aparece en la corrida y que el archivo llega a `tienda-backups` en Drive.
-Si falta algún secret, el workflow falla y dice cuál.
+correrlo a mano (Actions → Base diaria → Run workflow) y confirmar que la corrida termina en verde
+y que el archivo `base-AAAA-MM-DD.dump.gpg` llega a `tienda-backups` en Drive. Si falta algún
+secret, el workflow falla y dice cuál.
 
 ### Restaurar
 
-Con el `.dump.gpg` (del artefacto o de Drive) y Postgres 17 instalado:
+Con el `.dump.gpg` bajado de Drive y Postgres 17 instalado:
 
 ```bash
 gpg --decrypt base-AAAA-MM-DD.dump.gpg > base.dump

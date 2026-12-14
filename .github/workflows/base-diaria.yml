@@ -1,19 +1,18 @@
 # Una vez por día: mantiene despierta la base de Supabase (el plan gratis la pausa tras unos días
-# sin actividad) y guarda un backup lógico del esquema public como artefacto del workflow.
+# sin actividad) y guarda un backup lógico cifrado del esquema public en Google Drive.
 #
 # Secrets del repositorio (Settings → Secrets and variables → Actions):
 # - SUPABASE_DB_URL: cadena de conexión de Postgres del Session pooler (puerto 5432), la misma
 #   forma que DIRECT_URL en .env.example. Los runners de GitHub no tienen IPv6, por eso el pooler.
-# - BACKUP_PASSPHRASE: clave para cifrar el backup. El repositorio es público y cualquiera puede
-#   bajar sus artefactos: el backup nunca se sube sin cifrar. Guardarla también fuera de GitHub:
-#   sin ella el backup no se puede abrir.
-#
+# - BACKUP_PASSPHRASE: clave para cifrar el backup. El backup nunca sale del runner sin cifrar.
+#   Guardarla también fuera de GitHub: sin ella el backup no se puede abrir.
 # - DRIVE_CLIENT_ID, DRIVE_CLIENT_SECRET y DRIVE_TOKEN: OAuth de usuario para subir la copia
 #   cifrada a Google Drive (ver docs/operacion.md). Una cuenta de servicio no sirve: no tiene cuota
 #   en el "Mi unidad" de una cuenta personal.
 #
-# El backup cifrado va a dos lugares: el artefacto del workflow (30 días) y una carpeta de Google
-# Drive (90 días). Si Drive falla, el artefacto ya quedó subido y el job se marca fallido.
+# El backup cifrado va a un solo lugar: una carpeta de Google Drive, con 90 días de retención. Es
+# la única copia: si la subida falla (o faltan sus secrets), el job falla. El ping a la base corre
+# igual antes, para que no se pause.
 #
 # Los workflows programados corren solo desde la rama por defecto (main).
 name: Base diaria
@@ -73,17 +72,8 @@ jobs:
             --passphrase-fd 0 --symmetric --cipher-algo AES256 \
             --output "backup/base-$fecha.dump.gpg" backup/base.dump
           shred -u backup/base.dump
-          echo "FECHA_BACKUP=$fecha" >> "$GITHUB_ENV"
 
-      - name: Guardar el backup cifrado
-        uses: actions/upload-artifact@v4
-        with:
-          name: backup-base-${{ env.FECHA_BACKUP }}
-          path: backup/base-*.dump.gpg
-          if-no-files-found: error
-          retention-days: 30
-
-      # Después del artefacto: si Drive falla, la copia de GitHub ya quedó y el job se marca fallido.
+      # Única copia del backup: si algo falla acá, el job falla en rojo.
       # El remote se arma con variables de entorno (nada en la línea de comandos) y rclone corre
       # con -q, sin --dump: ningún secret llega al log.
       - name: Copia en Google Drive
@@ -103,7 +93,7 @@ jobs:
           [ -n "$RCLONE_CONFIG_DRIVE_CLIENT_SECRET" ] || faltan="$faltan DRIVE_CLIENT_SECRET"
           [ -n "$RCLONE_CONFIG_DRIVE_TOKEN" ] || faltan="$faltan DRIVE_TOKEN"
           if [ -n "$faltan" ]; then
-            echo "::error::Faltan secrets para Google Drive:$faltan. El artefacto de GitHub sí se subió."
+            echo "::error::Faltan secrets para Google Drive:$faltan. El backup de hoy no se guardó."
             exit 1
           fi
           sudo apt-get install -y -qq rclone > /dev/null
@@ -113,3 +103,11 @@ jobs:
           rclone delete -q "drive:$CARPETA_DRIVE" --include "base-*.dump.gpg" --max-depth 1 \
             --min-age "$RETENCION_DRIVE" --drive-use-trash=false
           echo "Copia subida a Google Drive ($CARPETA_DRIVE)."
+
+      # Siempre, aunque falle algo antes: no queda ninguna copia del backup en el runner.
+      - name: Borrar el backup del runner
+        if: always()
+        run: |
+          [ -d backup ] || exit 0
+          find backup -type f -exec shred -u {} +
+          echo "Backup borrado del runner."

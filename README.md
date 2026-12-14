@@ -139,8 +139,8 @@ build no necesita la base. Los tests de integración necesitan una base y se cor
 - Los tokens de los links de email se guardan solo como hash, son de un solo uso y vencen. La
   excepción es el token de baja del newsletter: se guarda en texto plano porque hace falta para
   armar el link de baja de cada envío, y solo permite darse de baja.
-- Un workflow diario mantiene despierta la base y guarda un backup lógico cifrado en dos lugares:
-  como artefacto del workflow (30 días) y en una carpeta de Google Drive (90 días) (ver la
+- Un workflow diario mantiene despierta la base y guarda un backup lógico cifrado en una carpeta
+  de Google Drive, con 90 días de retención (ver la
   [guía de operación](docs/operacion.md#base-diaria-base-despierta-y-backup)).
 - Los secretos viven en variables de entorno, nunca en el repositorio (`.env.example` no tiene
   valores reales).
