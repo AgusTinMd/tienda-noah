@@ -13,6 +13,8 @@ export function Pie({
   eslogan,
   texto,
   enlaces,
+  legales = [],
+  arrepentimiento,
   instagram,
   newsletter,
   anio = 2026,
@@ -21,6 +23,10 @@ export function Pie({
   eslogan: string;
   texto?: string;
   enlaces: EnlaceNav[];
+  /** Páginas legales, en la línea de abajo. */
+  legales?: EnlaceNav[];
+  /** Botón de arrepentimiento (Res. 424/2020): va destacado, a la vista en toda la tienda. */
+  arrepentimiento?: EnlaceNav;
   /** Usuario sin arroba. Si es null no se muestra. */
   instagram?: string | null;
   newsletter?: ReactNode;
@@ -59,9 +65,37 @@ export function Pie({
         </nav>
         {newsletter ? <div>{newsletter}</div> : null}
       </div>
-      <p className="mx-auto max-w-6xl px-5 pb-6 text-xs text-banda md:px-8">
-        © {anio} {nombre}
-      </p>
+      <div className="mx-auto flex max-w-6xl flex-col gap-3 border-t border-banda/30 px-5 pt-4 pb-6 md:flex-row md:items-center md:justify-between md:px-8">
+        {legales.length > 0 || arrepentimiento ? (
+          <nav aria-label="Legales" className="flex flex-col gap-3 md:flex-row md:items-center">
+            {arrepentimiento ? (
+              <Link
+                href={arrepentimiento.href}
+                className="inline-flex min-h-11 items-center self-start rounded-full border-2 border-sobre-oscuro px-4 text-sm font-extrabold text-sobre-oscuro no-underline hover:bg-sobre-oscuro hover:text-oscuro"
+              >
+                {arrepentimiento.texto}
+              </Link>
+            ) : null}
+            {legales.length > 0 ? (
+              <ul className="flex flex-wrap gap-x-5 text-sm">
+                {legales.map((enlace) => (
+                  <li key={enlace.href}>
+                    <Link
+                      href={enlace.href}
+                      className="inline-flex min-h-10 items-center text-sobre-oscuro underline-offset-2 hover:underline"
+                    >
+                      {enlace.texto}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </nav>
+        ) : null}
+        <p className="text-xs text-banda">
+          © {anio} {nombre}
+        </p>
+      </div>
     </footer>
   );
 }

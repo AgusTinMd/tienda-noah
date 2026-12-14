@@ -12,8 +12,8 @@ módulos activos) vive en `cliente/`, y la lógica de negocio no depende del fra
 - **Catálogo:** productos con formato físico (con stock) y digital, categorías, búsqueda sin
   tildes y filtros por precio.
 - **Mail club:** una edición por mes, a la venta hasta el día de corte configurado.
-- **Checkout:** carrito, envíos por zonas (provincia o código postal) y reserva de stock con
-  vencimiento.
+- **Checkout:** carrito, envíos por zonas (provincia o código postal) con Andreani o Correo
+  Argentino a elección del cliente, y reserva de stock con vencimiento.
 - **Pagos:** Mercado Pago Checkout Pro (API de Orders, con webhook firmado) y transferencia
   bancaria con subida del comprobante.
 - **Productos digitales:** archivos privados y links de descarga firmados que vencen.
@@ -22,6 +22,8 @@ módulos activos) vive en `cliente/`, y la lógica de negocio no depende del fra
 - **Mi cuenta:** pedidos (incluidos los hechos como invitado con el mismo email), descargas,
   reseñas pendientes de cada pedido y cambio de nombre y contraseña.
 - **Reseñas:** solo de compradores, con moderación desde el panel.
+- **Botón de arrepentimiento:** solicitud sin sesión con código de trámite por email (Res.
+  424/2020).
 - **Newsletter:** alta con doble confirmación, registro del consentimiento y baja con un clic
   (`List-Unsubscribe`).
 - **Emails transaccionales:** al comprador y a la administración, con cola, reintentos e
@@ -137,6 +139,9 @@ build no necesita la base. Los tests de integración necesitan una base y se cor
 - Los tokens de los links de email se guardan solo como hash, son de un solo uso y vencen. La
   excepción es el token de baja del newsletter: se guarda en texto plano porque hace falta para
   armar el link de baja de cada envío, y solo permite darse de baja.
+- Un workflow diario mantiene despierta la base y guarda un backup lógico cifrado en dos lugares:
+  como artefacto del workflow (30 días) y en una carpeta de Google Drive (90 días) (ver la
+  [guía de operación](docs/operacion.md#base-diaria-base-despierta-y-backup)).
 - Los secretos viven en variables de entorno, nunca en el repositorio (`.env.example` no tiene
   valores reales).
 
