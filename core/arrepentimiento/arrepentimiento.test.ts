@@ -155,6 +155,8 @@ describe("solicitarArrepentimiento", () => {
       "numeroPedido",
     ]);
     expect(await error({ email: "no-es-email" })).toEqual(["datos_invalidos", "email"]);
+    // Parámetros de mailto: escondidos en el email (el panel lo muestra como link).
+    expect(await error({ email: "a?bcc=x@y.com" })).toEqual(["datos_invalidos", "email"]);
     expect(await error({ nombre: "" })).toEqual(["datos_invalidos", "nombre"]);
     expect(await error({ nombre: "x".repeat(121) })).toEqual(["datos_invalidos", "nombre"]);
     expect(await error({ motivo: "x".repeat(1001) })).toEqual(["datos_invalidos", "motivo"]);

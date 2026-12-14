@@ -1,6 +1,12 @@
 import type { Reloj } from "../puertos/reloj";
 import type { Hasheador, RegistroIntentos, RepositorioUsuarios } from "./puertos";
-import { contraseniaValida, emailValido, LIMITES_CUENTAS, normalizarEmail } from "./reglas";
+import {
+  contraseniaValida,
+  emailUtilizable,
+  emailValido,
+  LIMITES_CUENTAS,
+  normalizarEmail,
+} from "./reglas";
 import type { Rol, Usuario, UsuarioSesion } from "./tipos";
 
 /**
@@ -103,7 +109,11 @@ export async function ingresarConContrasenia(
   datos: { email: string; contrasenia: string },
   ip: string | null,
 ): Promise<ResultadoCuenta<"credenciales_invalidas" | "demasiados_intentos">> {
-  const email = normalizarEmail(datos.email);
+  // Largo acotado: también es la clave del límite de intentos.
+  const email = normalizarEmail(String(datos.email ?? "")).slice(
+    0,
+    LIMITES_CUENTAS.emailMaximo + 1,
+  );
   const { ventanaIngresoMs, fallidosPorEmail, fallidosPorIp } = LIMITES_CUENTAS;
   if (
     (await superaLimite(deps, clave.ingresoEmail(email), ventanaIngresoMs, fallidosPorEmail)) ||
@@ -112,7 +122,8 @@ export async function ingresarConContrasenia(
     return { ok: false, error: "demasiados_intentos" };
   }
 
-  const usuario = emailValido(email) ? await deps.usuarios.porEmail(email) : null;
+  // Solo el chequeo mínimo: el formato estricto es para los emails nuevos, no para buscar.
+  const usuario = emailUtilizable(email) ? await deps.usuarios.porEmail(email) : null;
   const hash = usuario?.passwordHash ?? HASH_SEÑUELO;
   const contrasenia = typeof datos.contrasenia === "string" ? datos.contrasenia : "";
   // Siempre se verifica un hash (el señuelo si no hay usuario), para tardar parecido.
@@ -155,7 +166,9 @@ export async function ingresarConGoogle(
 
   const email = normalizarEmail(perfil.email ?? "");
   if (!perfil.emailVerificado) return { ok: false, error: "email_no_verificado" };
-  if (!perfil.idGoogle || !emailValido(email)) return { ok: false, error: "datos_invalidos" };
+  // Google ya lo verificó: alcanza con que tenga forma de email (un Workspace puede tener
+  // d'angelo@ o a!b@, que el registro con contraseña no aceptaría).
+  if (!perfil.idGoogle || !emailUtilizable(email)) return { ok: false, error: "datos_invalidos" };
 
   const ahora = deps.reloj.ahora();
   let usuario = await deps.usuarios.porEmail(email);

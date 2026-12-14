@@ -109,6 +109,23 @@ describe("ingresarConContrasenia", () => {
     expect(r).toMatchObject({ ok: true, usuario: { email: "ana@example.com", rol: "cliente" } });
   });
 
+  it("encuentra una cuenta aunque su email no pase el formato estricto del registro", async () => {
+    await usuarios.crear({
+      email: "a!b@empresa.com",
+      nombre: "AB",
+      rol: "cliente",
+      passwordHash: "hash:una clave larga",
+      emailVerificado: null,
+      imagen: null,
+    });
+    const r = await ingresarConContrasenia(
+      deps,
+      { email: "A!B@empresa.com", contrasenia: "una clave larga" },
+      "1.1.1.1",
+    );
+    expect(r).toMatchObject({ ok: true, usuario: { email: "a!b@empresa.com" } });
+  });
+
   it("el mismo error si la contraseña está mal o si el email no existe", async () => {
     const mal = await ingresarConContrasenia(
       deps,
@@ -236,6 +253,22 @@ describe("ingresarConGoogle", () => {
     const a = await ingresarConGoogle(deps, google);
     const b = await ingresarConGoogle(deps, { ...google, email: "cambio-de-mail@example.com" });
     expect(a.ok && b.ok && a.usuario.id === b.usuario.id).toBe(true);
+  });
+
+  it("confía en el email que verificó Google aunque no sea común (d'angelo, a!b de Workspace)", async () => {
+    for (const [i, email] of ["D'Angelo@Empresa.com", "a!b@empresa.com"].entries()) {
+      const r = await ingresarConGoogle(deps, { ...google, idGoogle: `g-${i}`, email });
+      expect(r).toMatchObject({ ok: true, usuario: { email: email.toLowerCase() } });
+    }
+  });
+
+  it("pero rechaza un email de Google sin forma de email (sin @, con espacios)", async () => {
+    for (const email of ["sin-arroba", "a b@y.com", "a@b@y.com"]) {
+      expect(await ingresarConGoogle(deps, { ...google, email })).toEqual({
+        ok: false,
+        error: "datos_invalidos",
+      });
+    }
   });
 
   it("no acepta emails que Google no verificó", async () => {
