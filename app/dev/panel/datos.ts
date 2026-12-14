@@ -167,6 +167,7 @@ function detalle(base: FilaPedidoPanel, cambios: Partial<DetallePedidoPanel>): D
     acciones: SIN_ACCIONES,
     comprobantesRechazados: [],
     historial: [],
+    descargas: [],
     ...cambios,
   };
 }

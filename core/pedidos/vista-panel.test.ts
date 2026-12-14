@@ -93,6 +93,7 @@ describe("detalleDelPedidoPanel", () => {
         marcarPagoRevisado: false,
       },
       comprobantesRechazados: [],
+      descargas: [],
     });
     expect(d.historial.map((e) => [e.texto, e.autor])).toEqual([
       ["Pedido creado", "Comprador"],
@@ -196,5 +197,17 @@ describe("textoDelEvento", () => {
     });
     expect(ev("pagado", "despachado").texto).toBe("Despachado");
     expect(ev("despachado", "entregado", { tipo: "sistema" }).texto).toBe("Entregado");
+  });
+});
+
+describe("descargas en el detalle del panel", () => {
+  it("muestra cada archivo con cuántas veces se bajó y la primera vez", () => {
+    const descargas = [
+      { producto: "Sticker", archivo: "s.png", cantidad: 2, primeraDescargaEn: AHORA },
+    ];
+    expect(
+      detalleDelPedidoPanel(pedidoDePrueba(), [], "NS", AHORA, null, new Map(), descargas)
+        .descargas,
+    ).toEqual(descargas);
   });
 });

@@ -1,3 +1,4 @@
+import type { DescargaPanel } from "../descargas/tipos";
 import type { EmpresaEnvio } from "../envios/tipos";
 import { empresaParaMostrar } from "./seguimiento";
 import type { Formato } from "../catalogo/tipos";
@@ -121,6 +122,11 @@ export interface DetallePedidoPanel extends FilaPedidoPanel {
   comprobantesRechazados: ComprobanteRechazadoPanel[];
   /** Del más viejo al más nuevo. */
   historial: EventoPedidoPanel[];
+  /**
+   * Archivos digitales del pedido: cuántas veces se bajó cada uno y la primera vez. Un digital
+   * descargado no tiene derecho de arrepentimiento (art. 1116 CCyC). Vacío si no hay digitales.
+   */
+  descargas: DescargaPanel[];
 }
 
 const TEXTOS: Record<EstadoPedido, string> = {
@@ -206,6 +212,7 @@ export function detalleDelPedidoPanel(
   comprobante: { url: string; duracionSegundos: number } | null,
   /** Links firmados de los comprobantes rechazados, por id del evento. */
   linksRechazados: ReadonlyMap<string, string> = new Map(),
+  descargas: DescargaPanel[] = [],
 ): DetallePedidoPanel {
   return {
     ...filaDelPedidoPanel(pedido, prefijo, ahora),
@@ -249,5 +256,6 @@ export function detalleDelPedidoPanel(
       detalle: e.detalle,
       en: e.en,
     })),
+    descargas,
   };
 }

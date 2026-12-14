@@ -370,7 +370,10 @@ model Descarga {
   id                String         @id @default(cuid())
   pedidoId          String
   archivoDigitalId  String
+  /// Veces que se bajó (cada clic en el link de la tienda).
   cantidadDescargas Int            @default(0)
+  /// Primera vez que se bajó: un digital descargado no tiene arrepentimiento (art. 1116 CCyC).
+  primeraDescargaEn DateTime?
   pedido            Pedido         @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   archivoDigital    ArchivoDigital @relation(fields: [archivoDigitalId], references: [id], onDelete: Restrict)
 
