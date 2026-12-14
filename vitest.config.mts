@@ -9,6 +9,7 @@ export default defineConfig({
       "componentes/**/*.test.ts",
       "app/**/*.test.ts",
       "emails/**/*.test.ts",
+      "scripts/**/*.test.ts",
     ],
     // Los de integración necesitan la base: se corren aparte con `npm run test:integracion`.
     exclude: ["**/node_modules/**", "**/*.integracion.test.ts"],

@@ -137,71 +137,91 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/toda
 
 El workflow `.github/workflows/base-diaria.yml` corre todos los días (y a mano desde la pestaña
 Actions). Hace una consulta mínima a la base para que el plan gratis de Supabase no la pause por
-inactividad, y guarda un backup lógico del esquema `public`, cifrado, en dos lugares:
+inactividad, y guarda un backup lógico del esquema `public`, cifrado, en la carpeta
+`tienda-backups` de Google Drive.
 
-- como artefacto del workflow, por 30 días;
-- en la carpeta `tienda-backups` de Google Drive, por 90 días (las copias más viejas se borran
-  solas, sin pasar por la papelera).
+La subida a Drive la hace una app web de Google Apps Script (`scripts/backup-drive.gs`) que corre
+en la cuenta de Google donde van las copias: el workflow le manda el archivo cifrado con un POST.
+Así no hace falta un cliente OAuth publicado (Google pide un dominio propio para publicarlo, y en
+modo de prueba el acceso vence a los 7 días).
 
-Si la subida a Drive falla, el artefacto de GitHub ya quedó guardado y el job se marca fallido.
+- Las copias de más de 90 días (por la fecha del nombre) van a la papelera de Drive, que las
+  borra del todo a los 30 días. Solo se tocan los `base-AAAA-MM-DD.dump.gpg` de esa carpeta.
+- Una corrida repetida el mismo día reemplaza la copia de ese día: primero se guarda la nueva y
+  recién después la anterior va a la papelera.
+- Solo se acepta el backup de hoy, ayer o mañana (UTC, por la fecha del nombre): aunque el token se
+  filtrara, no se podrían subir copias con fechas que nunca vencen.
+- Drive es el único destino: si la subida falla, o faltan sus secrets, el job falla y ese día no
+  queda backup. El ping a la base corre igual, antes del backup.
+- Al terminar, haya fallado o no, todo lo del backup se borra del runner.
 
 ### Secrets
 
 Van en Settings → Secrets and variables → Actions del repositorio:
 
-| Secret                | Qué es                                                                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUPABASE_DB_URL`     | Cadena de conexión del Session pooler (puerto 5432), con la misma forma que `DIRECT_URL`. Los runners de GitHub no tienen IPv6, por eso el pooler. |
-| `BACKUP_PASSPHRASE`   | Clave para cifrar el backup. El repositorio es público y sus artefactos se pueden bajar: el backup nunca se sube sin cifrar.                       |
-| `DRIVE_CLIENT_ID`     | Client ID del cliente OAuth de Google Cloud.                                                                                                        |
-| `DRIVE_CLIENT_SECRET` | Client secret de ese cliente.                                                                                                                       |
-| `DRIVE_TOKEN`         | Token de rclone (el JSON con `refresh_token`) de la cuenta de Google donde se guardan las copias.                                                   |
+| Secret               | Qué es                                                                                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_DB_URL`    | Cadena de conexión del Session pooler (puerto 5432), con la misma forma que `DIRECT_URL`. Los runners de GitHub no tienen IPv6, por eso el pooler. |
+| `BACKUP_PASSPHRASE`  | Clave para cifrar el backup. El backup nunca sale del runner sin cifrar.                                                                            |
+| `DRIVE_SCRIPT_URL`   | URL de la app web de Apps Script, la que termina en `/exec`.                                                                                        |
+| `DRIVE_SCRIPT_TOKEN` | Token que autoriza la subida: el mismo valor que `BACKUP_TOKEN` en las propiedades del script.                                                     |
 
 **`BACKUP_PASSPHRASE`** tiene que ser aleatoria, de al menos 32 caracteres, por ejemplo la salida
 de `openssl rand -base64 32`. Se guarda también fuera de GitHub, en un gestor de contraseñas: un
 secret de GitHub no se puede volver a leer, y sin la clave ningún backup se puede abrir.
 
-### Google Drive
+**`DRIVE_SCRIPT_TOKEN`** también tiene que ser aleatorio y largo (el script rechaza uno de menos
+de 32 caracteres), por ejemplo `openssl rand -hex 32`. Es lo único que impide que otro suba
+archivos a la carpeta: la URL de la app web no es secreta.
 
-Hace falta OAuth de usuario: una cuenta de servicio no tiene cuota en el "Mi unidad" de una cuenta
-personal de Google (solo podría subir a una unidad compartida de Workspace).
+### Google Drive (Apps Script)
 
-1. En Google Cloud Console, en un proyecto propio: habilitar la **Google Drive API**, configurar la
-   pantalla de consentimiento OAuth (tipo externo) con el scope
-   `https://www.googleapis.com/auth/drive.file`, y crear un **cliente OAuth** de tipo "App de
-   escritorio". Su client ID y client secret son `DRIVE_CLIENT_ID` y `DRIVE_CLIENT_SECRET`.
-2. Pasar la app de "Testing" a **"In production"** en la pantalla de consentimiento. En "Testing",
-   Google vence el refresh token a los 7 días y el backup deja de subirse. `drive.file` no es un
-   scope sensible: no pide verificación de Google.
-3. En una computadora con navegador y [rclone](https://rclone.org/) instalado, crear un remote con
-   `rclone config`: tipo `drive`, el client ID y el client secret del paso 1, scope `drive.file`
-   (opción "Access to files created by rclone only") y sin `root_folder_id`. Al final abre el
-   navegador para autorizar con la cuenta de Google donde van las copias.
-   `rclone authorize "drive" "<client id>" "<client secret>"` sirve para hacer solo la
-   autorización.
-4. `rclone config show <remote>` muestra la línea `token = {...}`: ese JSON entero es `DRIVE_TOKEN`.
+Conviene usar una cuenta de Google dedicada a los backups, y no una personal o de trabajo: el
+script corre con los permisos de Drive de la cuenta que lo implementa, y así un problema con la
+app web no alcanza al resto de los archivos.
 
-La carpeta `tienda-backups` la crea el workflow en la primera subida, en la raíz del Drive de esa
-cuenta. No hace falta crearla ni tomar su id: con el scope `drive.file`, rclone solo ve los
-archivos y carpetas que creó él, y una carpeta hecha a mano le resulta invisible. Esa misma
-limitación es la que protege el resto del Drive.
+Con la cuenta de Google donde se quieren guardar las copias:
+
+1. En [script.google.com](https://script.google.com), **Nuevo proyecto**. Reemplazar el contenido
+   de `Código.gs` por el de `scripts/backup-drive.gs` y guardar.
+2. En **Configuración del proyecto** (el engranaje) → **Propiedades del script**, agregar
+   `BACKUP_TOKEN` con el token generado. No hay que crear la carpeta: el script crea
+   `tienda-backups` en la raíz del Drive la primera vez y guarda su id en la propiedad
+   `CARPETA_ID`.
+3. **Implementar** → **Nueva implementación** → tipo **App web**: ejecutar como **Yo**, quién
+   tiene acceso **Cualquier usuario**. La primera vez Google pide autorizar el acceso a Drive con
+   esa cuenta (puede mostrar "Google no verificó esta app": es el propio script; se sigue con
+   "Configuración avanzada" → "Ir a ...").
+4. Copiar la **URL de la app web** (la que termina en `/exec`, no la de `/dev`): es
+   `DRIVE_SCRIPT_URL`. El mismo token de `BACKUP_TOKEN` va en `DRIVE_SCRIPT_TOKEN`.
+
+"Cualquier usuario" deja llamar a la URL sin iniciar sesión, que es lo que necesita el workflow.
+La seguridad está en el token, y el archivo llega cifrado con gpg.
+
+**Al cambiar el código del script** hay que publicarlo de nuevo: **Implementar** → **Gestionar
+implementaciones** → editar la existente (el lápiz) → **Versión: nueva versión** → Implementar.
+Así se conserva la URL. Una **Nueva implementación** da otra URL, y habría que actualizar
+`DRIVE_SCRIPT_URL`.
 
 ### Primera corrida
 
 Los workflows programados corren solo desde la rama por defecto (`main`), y GitHub los pausa en un
 repositorio público después de 60 días sin actividad. Apenas el workflow llegue a `main`, conviene
-correrlo a mano (Actions → Base diaria → Run workflow) y confirmar dos cosas: que el artefacto
-`backup-base-AAAA-MM-DD` aparece en la corrida y que el archivo llega a `tienda-backups` en Drive.
-Si falta algún secret, el workflow falla y dice cuál.
+correrlo a mano (Actions → Base diaria → Run workflow) y confirmar que la corrida termina en verde
+y que el archivo `base-AAAA-MM-DD.dump.gpg` llega a `tienda-backups` en Drive. Si falla, el error
+del paso "Guardar en Google Drive" dice si faltan secrets o qué respondió el script
+(`no_autorizado`: el token no coincide; `datos_invalidos`; `error_interno`: falló Drive).
 
 ### Restaurar
 
-Con el `.dump.gpg` (del artefacto o de Drive) y Postgres 17 instalado:
+Bajar el `.dump.gpg` de la carpeta `tienda-backups` de Drive y, con Postgres 17 instalado:
 
 ```bash
 gpg --decrypt base-AAAA-MM-DD.dump.gpg > base.dump
 pg_restore --no-owner --no-privileges --dbname "<cadena de conexión>" base.dump
 ```
+
+gpg pide la clave del backup (`BACKUP_PASSPHRASE`).
 
 ## Emails con dominio propio
 
