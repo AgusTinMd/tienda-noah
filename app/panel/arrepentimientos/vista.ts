@@ -2,12 +2,6 @@ import type { EstadoArrepentimiento, FilaArrepentimientoPanel } from "@/app/acci
 import type { TonoInsignia } from "@/componentes/Insignia";
 import { secciones } from "../navegacion";
 
-/**
- * Provisorio: el Backend va a sumar un campo para las solicitudes que superaron el tope por email
- * (no se le mandan más emails a esa dirección). Se acepta cualquiera de los dos nombres.
- */
-export type FilaConLimite = FilaArrepentimientoPanel & { limitada?: boolean; sinEmails?: boolean };
-
 export const ESTADOS: { estado: EstadoArrepentimiento; texto: string; tono: TonoInsignia }[] = [
   { estado: "pendiente", texto: "Pendiente", tono: "acento" },
   { estado: "en_curso", texto: "En curso", tono: "banda" },
@@ -50,7 +44,7 @@ export interface Marca {
 }
 
 /** Lo que Noah tiene que ver de un vistazo: si coincide, si está en plazo, si se cortaron los emails. */
-export function marcasDe(fila: FilaConLimite): Marca[] {
+export function marcasDe(fila: FilaArrepentimientoPanel): Marca[] {
   const marcas: Marca[] = [];
   if (!fila.coincide || !fila.pedido) {
     marcas.push({
@@ -66,12 +60,12 @@ export function marcasDe(fila: FilaConLimite): Marca[] {
       detalle: `Llegó ${textoDias(fila.pedido)}: pasaron los 10 días corridos que da la ley.`,
     });
   }
-  if (fila.limitada || fila.sinEmails) {
+  if (fila.limitada) {
     marcas.push({
       texto: "Sin emails",
       tono: "apagado",
       detalle:
-        "Esta dirección superó el tope de solicitudes: no le mandamos el código por email. Escribile vos.",
+        "Llegó pasado el tope de 3 por día desde ese email. Es válida, pero no le mandamos el código por email: escribile vos.",
     });
   }
   return marcas;

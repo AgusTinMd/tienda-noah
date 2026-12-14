@@ -11,7 +11,6 @@ import {
   hrefArrepentimientos,
   marcasDe,
   textoDias,
-  type FilaConLimite,
   type VistaArrepentimientos,
 } from "./vista";
 
@@ -29,7 +28,7 @@ const VACIO: Record<VistaArrepentimientos["estado"], string> = {
   todas: "Todavía nadie usó el botón de arrepentimiento.",
 };
 
-function Fila({ s }: { s: FilaConLimite }) {
+function Fila({ s }: { s: PaginaArrepentimientos["solicitudes"][number] }) {
   const estado = estadoDe(s.estado);
   const marcas = marcasDe(s);
   return (

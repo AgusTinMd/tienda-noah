@@ -1,9 +1,8 @@
 import type { DetalleArrepentimientoPanel, PaginaArrepentimientos } from "@/app/acciones/tipos";
-import type { FilaConLimite } from "@/app/panel/arrepentimientos/vista";
 
 const dia = (d: number, h = 10) => new Date(Date.UTC(2026, 11, d, h + 3, 15));
 
-type Ejemplo = DetalleArrepentimientoPanel & Pick<FilaConLimite, "sinEmails">;
+type Ejemplo = DetalleArrepentimientoPanel;
 
 /** Solicitudes de prueba: en plazo, fuera de plazo, sin coincidencia, sin emails y resueltas. */
 export const arrepentimientosDePrueba: Ejemplo[] = [
@@ -18,6 +17,7 @@ export const arrepentimientosDePrueba: Ejemplo[] = [
     estado: "pendiente",
     nota: null,
     actualizadaEn: null,
+    limitada: false,
     coincide: true,
     pedido: {
       id: "pedido-12",
@@ -40,6 +40,7 @@ export const arrepentimientosDePrueba: Ejemplo[] = [
     estado: "pendiente",
     nota: null,
     actualizadaEn: null,
+    limitada: false,
     coincide: true,
     pedido: {
       id: "pedido-7",
@@ -62,9 +63,9 @@ export const arrepentimientosDePrueba: Ejemplo[] = [
     estado: "pendiente",
     nota: null,
     actualizadaEn: null,
+    limitada: true,
     coincide: false,
     pedido: null,
-    sinEmails: true,
     historial: [],
   },
   {
@@ -78,6 +79,7 @@ export const arrepentimientosDePrueba: Ejemplo[] = [
     estado: "resuelta",
     nota: "Devolvió el print. Reintegro hecho por transferencia el 6/12.",
     actualizadaEn: dia(6, 12),
+    limitada: false,
     coincide: true,
     pedido: {
       id: "pedido-3",

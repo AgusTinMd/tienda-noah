@@ -21,6 +21,7 @@ const fila: FilaArrepentimientoPanel = {
   estado: "pendiente",
   nota: null,
   actualizadaEn: null,
+  limitada: false,
   coincide: true,
   pedido,
 };
@@ -50,7 +51,7 @@ describe("lista de arrepentimientos", () => {
     const tarde = { ...fila, pedido: { ...pedido, diasDesdeEntrega: 14, dentroDelPlazo: false } };
     expect(marcasDe(tarde)[0]).toMatchObject({ texto: "Fuera de plazo" });
     expect(marcasDe(tarde)[0].detalle).toContain("a los 14 días de la entrega");
-    expect(marcasDe({ ...fila, sinEmails: true }).map((m) => m.texto)).toEqual(["Sin emails"]);
+
     expect(marcasDe({ ...fila, limitada: true }).map((m) => m.texto)).toEqual(["Sin emails"]);
   });
 

@@ -8,20 +8,13 @@ import type {
   ResultadoArrepentimientoPanel,
 } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
-import { CampoSelector } from "@/componentes/Campo";
+import { CampoSelector, CampoTexto } from "@/componentes/Campo";
 import { DatoCopiable } from "@/componentes/DatoCopiable";
 import { Insignia } from "@/componentes/Insignia";
 import { Tarjeta } from "@/componentes/Tarjeta";
 import { fechaConHora } from "@/componentes/tiempo";
 import { hrefPedido } from "../../pedidos/filtros";
-import {
-  ESTADOS,
-  estadoDe,
-  hrefArrepentimientos,
-  marcasDe,
-  textoDias,
-  type FilaConLimite,
-} from "../vista";
+import { ESTADOS, estadoDe, hrefArrepentimientos, marcasDe, textoDias } from "../vista";
 
 const NOTA_MAXIMA = 2000;
 const FALLA = "No pudimos guardar el cambio. Probá de nuevo.";
@@ -31,9 +24,6 @@ export type GuardarArrepentimiento = (
   estado: EstadoArrepentimiento,
   nota: string,
 ) => Promise<ResultadoArrepentimientoPanel>;
-
-type Solicitud = DetalleArrepentimientoPanel &
-  Omit<FilaConLimite, keyof DetalleArrepentimientoPanel>;
 
 const fecha = (d: Date | string) => {
   const f = new Date(d);
@@ -57,7 +47,7 @@ export function DetalleArrepentimiento({
   solicitud: inicial,
   guardar,
 }: {
-  solicitud: Solicitud;
+  solicitud: DetalleArrepentimientoPanel;
   guardar: GuardarArrepentimiento;
 }) {
   const id = useId();
@@ -194,28 +184,15 @@ export function DetalleArrepentimiento({
               onChange={(e) => setEstado(e.target.value as EstadoArrepentimiento)}
               opciones={ESTADOS.map((e) => ({ valor: e.estado, texto: e.texto }))}
             />
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={`${id}-nota`} className="font-extrabold">
-                Nota interna <span className="font-normal text-texto-suave">(opcional)</span>
-              </label>
-              <textarea
-                id={`${id}-nota`}
-                name="nota"
-                rows={4}
-                value={nota}
-                onChange={(e) => setNota(e.target.value)}
-                aria-invalid={notaLarga || undefined}
-                aria-describedby={`${id}-nota-ayuda`}
-                className="w-full rounded-campo border-2 border-contorno bg-fondo px-3.5 py-3 text-base text-texto aria-[invalid=true]:border-error aria-[invalid=true]:bg-error-claro"
-              />
-              <p
-                id={`${id}-nota-ayuda`}
-                className={`text-sm ${notaLarga ? "font-bold text-error" : "text-texto-suave"}`}
-              >
-                Solo la ves vos: el comprador no. {nota.length}/{NOTA_MAXIMA}
-                {notaLarga ? " · Es demasiado larga." : ""} Dejarla vacía la borra.
-              </p>
-            </div>
+            <CampoTexto
+              etiqueta="Nota interna (opcional)"
+              name="nota"
+              rows={4}
+              value={nota}
+              onChange={(e) => setNota(e.target.value)}
+              error={notaLarga ? `Es demasiado larga: hasta ${NOTA_MAXIMA} caracteres.` : undefined}
+              ayuda={`Solo la ves vos: el comprador no. Dejarla vacía la borra. ${nota.length}/${NOTA_MAXIMA}`}
+            />
           </fieldset>
           <p
             ref={mensaje}
