@@ -126,6 +126,37 @@ describe("listarArrepentimientos", () => {
     const mucho = await listarArrepentimientos(deps, { porPagina: 1000 });
     expect(mucho.porPagina).toBe(PANEL_ARREPENTIMIENTO.maxPorPagina);
   });
+
+  it("una página o un tamaño inválidos no rompen ni piden de más a la base", async () => {
+    const pedidos: { desde: number; cantidad: number }[] = [];
+    const listar = repo.listar.bind(repo);
+    repo.listar = async (f) => {
+      pedidos.push({ desde: f.desde, cantidad: f.cantidad });
+      return listar(f);
+    };
+    const P = PANEL_ARREPENTIMIENTO;
+    const casos: [number | undefined, number | undefined, number, number][] = [
+      // [pagina, porPagina] → [pagina, porPagina] que se usan
+      [0, 0, 1, P.porPagina],
+      [-3, -5, 1, P.porPagina],
+      [Number.NaN, Number.NaN, 1, P.porPagina],
+      [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, 1, P.porPagina],
+      [2.7, 1.9, 2, 1],
+      [1e15, 10, P.maxPagina, 10],
+      [P.maxPagina + 1, undefined, P.maxPagina, P.porPagina],
+    ];
+    for (const [pagina, porPagina, esperadaPagina, esperadoTamanio] of casos) {
+      const r = await listarArrepentimientos(deps, { pagina, porPagina });
+      expect(r).toMatchObject({ pagina: esperadaPagina, porPagina: esperadoTamanio });
+      expect(pedidos.at(-1)).toEqual({
+        desde: (esperadaPagina - 1) * esperadoTamanio,
+        cantidad: esperadoTamanio,
+      });
+    }
+    // Una página más allá del final viene vacía, sin error.
+    const lejos = await listarArrepentimientos(deps, { pagina: 5 });
+    expect(lejos).toMatchObject({ solicitudes: [], total: 2, pagina: 5, paginas: 1 });
+  });
 });
 
 describe("cambiarEstadoArrepentimiento", () => {

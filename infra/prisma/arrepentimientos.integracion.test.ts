@@ -39,6 +39,7 @@ const deps = (): DependenciasArrepentimiento => ({
   destinatarioNoah: async () => "noah@example.com",
   tienda: { nombre: "Tienda", prefijoPedido: "NS", url: "https://tienda.test" },
   linkPanel: (id) => `https://t/panel/${id}`,
+  linkPanelArrepentimientos: "https://t/panel/arrepentimientos",
   enSegundoPlano: (tarea) => void pendientes.push(tarea()),
 });
 

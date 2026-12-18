@@ -34,6 +34,11 @@ export const ARREPENTIMIENTO = {
    */
   ventanaEmailMs: DIA,
   solicitudesPorEmail: 3,
+  /**
+   * Solicitudes limitadas que el resumen a Noah muestra con sus datos; del resto dice solo
+   * cuántas son y lleva al panel. Así el email no crece sin fin.
+   */
+  resumenMaximo: 50,
   /** El cron reintenta los emails de las solicitudes de hasta una semana. */
   reintentoMs: 7 * DIA,
   /** Intentos para generar un código que no exista. */
@@ -122,8 +127,14 @@ export interface PlantillasArrepentimiento {
   comprador(d: DatosEmailArrepentimiento): Contenido;
   /** A Noah: la solicitud para evaluar. */
   noah(d: DatosEmailArrepentimiento): Contenido;
-  /** A Noah: las solicitudes limitadas (pasado el tope por email), juntas en un email. */
-  resumenNoah(solicitudes: DatosEmailArrepentimiento[]): Contenido;
+  /**
+   * A Noah: las solicitudes limitadas (pasado el tope por email), juntas en un email. `resto` son
+   * las que no entraron en el email (solo la cantidad) y el link al panel donde están todas.
+   */
+  resumenNoah(
+    solicitudes: DatosEmailArrepentimiento[],
+    resto: { cantidad: number; linkPanel: string },
+  ): Contenido;
 }
 
 export interface DependenciasArrepentimiento {
@@ -138,6 +149,8 @@ export interface DependenciasArrepentimiento {
   destinatarioNoah(): Promise<string>;
   tienda: { nombre: string; prefijoPedido: string; url: string };
   linkPanel(pedidoId: string): string;
+  /** Lista de arrepentimientos en el panel (link del resumen cuando no entran todas). */
+  linkPanelArrepentimientos: string;
   /** Corre una tarea después de responder (en el servidor, `after` de Next). */
   enSegundoPlano(tarea: () => Promise<unknown>): void;
 }
@@ -324,19 +337,24 @@ async function enviarResumen(
   if (!limitadas.length) return { enviados: 0, pendientes: 0 };
   const para = (await deps.destinatarioNoah()).trim();
   if (!para) return { enviados: 0, pendientes: 1 };
+  const mostradas = limitadas.slice(0, ARREPENTIMIENTO.resumenMaximo);
   const datos = await Promise.all(
-    limitadas.map(async (s) =>
+    mostradas.map(async (s) =>
       datosDelEmail(deps, s, await pedidoDe(deps, s.numeroPedido, s.email)),
     ),
   );
   const ultima = limitadas[limitadas.length - 1];
   const r = await deps.enviador.enviar({
     para,
-    ...deps.plantillas.resumenNoah(datos),
+    ...deps.plantillas.resumenNoah(datos, {
+      cantidad: limitadas.length - mostradas.length,
+      linkPanel: deps.linkPanelArrepentimientos,
+    }),
     // El mismo grupo no se manda dos veces aunque el cron corra de nuevo antes de marcarlas.
     claveIdempotencia: `arrepentimiento-resumen-${ultima.codigo}-${limitadas.length}`,
   });
   if (!r.ok) return { enviados: 0, pendientes: 1 };
+  // Se marcan todas, también las que no entraron: el email dice cuántas son y están en el panel.
   const en = deps.reloj.ahora();
   for (const s of limitadas) await deps.repositorio.marcarAvisoNoah(s.id, en);
   return { enviados: 1, pendientes: 0 };

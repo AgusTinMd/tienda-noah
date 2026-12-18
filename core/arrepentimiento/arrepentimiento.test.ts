@@ -57,15 +57,16 @@ beforeEach(() => {
     plantillas: {
       comprador: plantilla("comprador"),
       noah: plantilla("noah"),
-      resumenNoah: (lista) => ({
+      resumenNoah: (lista, resto) => ({
         asunto: `resumen ${lista.map((d) => d.codigo).join(",")}`,
         html: "<p></p>",
-        texto: JSON.stringify(lista),
+        texto: JSON.stringify({ lista, resto }),
       }),
     },
     destinatarioNoah: async () => emailNoah,
     tienda: { nombre: "Noah Store", prefijoPedido: "NS", url: "https://tienda.test" },
     linkPanel: (id) => `https://tienda.test/panel/pedidos/${id}`,
+    linkPanelArrepentimientos: "https://tienda.test/panel/arrepentimientos",
     enSegundoPlano: (t) => void tareas.push(t),
   };
 });
@@ -295,6 +296,39 @@ describe("emails de la solicitud", () => {
     // Al comprador no le llega nada de las limitadas.
     expect(limitadas.every((s) => s.emailCompradorEn === null)).toBe(true);
 
+    expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 0, pendientes: 0 });
+  });
+
+  it("el resumen muestra hasta el tope de filas; el resto va como cantidad, con el link al panel", async () => {
+    const extra = 2;
+    for (
+      let i = 0;
+      i < ARREPENTIMIENTO.solicitudesPorEmail + ARREPENTIMIENTO.resumenMaximo + extra;
+      i++
+    ) {
+      await solicitarArrepentimiento(deps, datos, null);
+    }
+    await correrTareas();
+    const limitadas = repositorio.filas.filter((s) => s.limitada);
+    expect(limitadas).toHaveLength(ARREPENTIMIENTO.resumenMaximo + extra);
+    const antes = enviador.enviados.length;
+
+    expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 1, pendientes: 0 });
+    const [resumen] = enviador.enviados.slice(antes);
+    const { lista, resto } = JSON.parse(resumen.texto) as {
+      lista: DatosEmailArrepentimiento[];
+      resto: { cantidad: number; linkPanel: string };
+    };
+    // Las más viejas primero, hasta el tope.
+    expect(lista.map((d) => d.codigo)).toEqual(
+      limitadas.slice(0, ARREPENTIMIENTO.resumenMaximo).map((s) => s.codigo),
+    );
+    expect(resto).toEqual({
+      cantidad: extra,
+      linkPanel: "https://tienda.test/panel/arrepentimientos",
+    });
+    // Todas quedan avisadas: las que no entraron se ven en el panel.
+    expect(limitadas.every((s) => s.avisoNoahEn?.getTime() === ahora.getTime())).toBe(true);
     expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 0, pendientes: 0 });
   });
 

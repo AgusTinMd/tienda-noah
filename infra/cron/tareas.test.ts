@@ -70,6 +70,7 @@ beforeEach(() => {
       destinatarioNoah: async () => "noah@example.com",
       tienda: { nombre: "Tienda", prefijoPedido: "NS", url: "https://t" },
       linkPanel: (id) => `/panel/${id}`,
+      linkPanelArrepentimientos: "/panel/arrepentimientos",
       enSegundoPlano: () => {},
     },
     emails: {

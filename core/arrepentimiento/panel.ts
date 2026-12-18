@@ -13,6 +13,8 @@ const DIA = 24 * 60 * 60 * 1000;
 export const PANEL_ARREPENTIMIENTO = {
   porPagina: 20,
   maxPorPagina: 50,
+  /** Una página más alta se trata como esta: el salto en la base queda acotado. */
+  maxPagina: 1000,
   notaMaxima: 2000,
   /** Días corridos que da la ley, desde la entrega o la compra (lo que pase último). */
   plazoDias: 10,
@@ -181,7 +183,7 @@ export async function listarArrepentimientos(
 ): Promise<PaginaArrepentimientos> {
   const P = PANEL_ARREPENTIMIENTO;
   const porPagina = Math.min(enteroPositivo(filtro.porPagina) ?? P.porPagina, P.maxPorPagina);
-  const pagina = enteroPositivo(filtro.pagina) ?? 1;
+  const pagina = Math.min(enteroPositivo(filtro.pagina) ?? 1, P.maxPagina);
   const { solicitudes, total } = await deps.repositorio.listar({
     estado: esEstadoArrepentimiento(filtro.estado) ? filtro.estado : null,
     desde: (pagina - 1) * porPagina,

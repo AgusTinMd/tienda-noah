@@ -133,10 +133,15 @@ function noah(d: DatosEmailArrepentimiento) {
  * Resumen de las solicitudes que llegaron pasado el tope por email (muchas desde el mismo email
  * en un día). No tuvieron email individual ni al comprador: hay que contestarle a mano.
  */
-function resumenNoah(lista: DatosEmailArrepentimiento[]) {
+function resumenNoah(
+  lista: DatosEmailArrepentimiento[],
+  resto: { cantidad: number; linkPanel: string },
+) {
   const tienda = lista[0]?.tienda ?? "";
   const linkTienda = lista[0]?.linkTienda ?? "";
-  const n = lista.length;
+  const n = lista.length + resto.cantidad;
+  // De las que no entraron va solo la cantidad: sus datos están en el panel.
+  const faltan = resto.cantidad > 0 ? `Y ${resto.cantidad} más, ver el panel.` : "";
   const titulo =
     n === 1 ? "1 pedido de arrepentimiento sin aviso" : `${n} pedidos de arrepentimiento sin aviso`;
   const intro =
@@ -152,7 +157,8 @@ function resumenNoah(lista: DatosEmailArrepentimiento[]) {
           parrafo(b.sobreElPedido) +
           (b.pedido ? boton("Ver el pedido", b.pedido.linkPanel) : ""),
       )
-      .join("");
+      .join("") +
+    (faltan ? parrafo(faltan) + boton("Ver el panel", resto.linkPanel) : "");
   return {
     asunto: `Arrepentimiento: ${n} ${n === 1 ? "pedido" : "pedidos"} para revisar (sin aviso individual)`,
     html: pagina({
@@ -176,9 +182,12 @@ function resumenNoah(lista: DatosEmailArrepentimiento[]) {
           .filter(Boolean)
           .join("\n"),
       ),
+      faltan ? `${faltan} ${resto.linkPanel}` : "",
       "--",
       `${tienda} · aviso del panel`,
-    ].join("\n\n"),
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
   };
 }
 
