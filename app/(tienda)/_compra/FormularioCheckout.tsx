@@ -8,6 +8,7 @@ import type { EmpresaEnvio, MedioPago, ResultadoEnvio } from "@/app/acciones/tip
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoSelector } from "@/componentes/Campo";
 import { unir } from "@/componentes/clases";
+import { errorDeEmail } from "@/componentes/email";
 import { ElegirEnvio } from "@/componentes/ElegirEnvio";
 import { masBarata } from "@/componentes/envio";
 import { formatearPrecio } from "@/componentes/formato";
@@ -75,6 +76,7 @@ export function FormularioCheckout({
   const [empresa, setEmpresa] = useState<EmpresaEnvio | null>(null);
   const [error, setError] = useState<{ mensaje: string; alCarrito: boolean } | null>(null);
   const [errorEnvio, setErrorEnvio] = useState("");
+  const [errorEmail, setErrorEmail] = useState<string | undefined>();
   const [enviando, iniciar] = useTransition();
   const [redirigiendo, setRedirigiendo] = useState(false);
   const ultimaConsulta = useRef("");
@@ -129,6 +131,14 @@ export function FormularioCheckout({
     const texto = (clave: string) => String(datos.get(clave) ?? "").trim();
     setError(null);
     setErrorEnvio("");
+    // El formato del email lo revisa la misma regla que el servidor (emailValido), no el navegador.
+    const problemaEmail = errorDeEmail(texto("email"));
+    setErrorEmail(problemaEmail);
+    if (problemaEmail) {
+      const campo = evento.currentTarget.elements.namedItem("email");
+      if (campo instanceof HTMLElement) campo.focus();
+      return;
+    }
     iniciar(async () => {
       try {
         const resultado = await crear({
@@ -213,12 +223,18 @@ export function FormularioCheckout({
       <div className="flex flex-col gap-8">
         <fieldset className="flex flex-col gap-4" disabled={ocupado}>
           <legend className={tituloPaso}>1. Tus datos</legend>
+          {/* type="text" con teclado de email: el formato lo revisa errorDeEmail, con la regla del
+              servidor y el mensaje en español, en vez de la validación del navegador. */}
           <Campo
             etiqueta="Email"
             name="email"
-            type="email"
+            type="text"
+            inputMode="email"
             autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
             required
+            error={errorEmail}
             ayuda="Te mandamos ahí el detalle del pedido y el link para seguirlo."
           />
           <Campo etiqueta="Nombre y apellido" name="nombre" autoComplete="name" required />

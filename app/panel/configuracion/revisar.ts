@@ -1,5 +1,6 @@
 import { CONFIGURACION } from "@/app/acciones/tipos";
 import { cbuValido } from "@/core/configuracion/reglas";
+import { errorDeEmail } from "@/componentes/email";
 import type { CampoConError, Configuracion } from "./tipos";
 
 export type ErroresConfiguracion = Partial<Record<CampoConError, string>>;
@@ -53,8 +54,8 @@ export function revisarConfiguracion(
     e.titular = `El titular puede tener hasta ${CONFIGURACION.maxTitular} letras.`;
   if (c.banco.length > CONFIGURACION.maxBanco)
     e.banco = `El banco puede tener hasta ${CONFIGURACION.maxBanco} letras.`;
-  if (c.emailAvisos && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.emailAvisos))
-    e.emailAvisos = "Revisá el email: tiene que ser como nombre@ejemplo.com.";
+  const emailAvisos = c.emailAvisos ? errorDeEmail(c.emailAvisos) : undefined;
+  if (emailAvisos) e.emailAvisos = emailAvisos;
   if (c.telefonoAvisos && !/^\+?\d{8,15}$/.test(c.telefonoAvisos))
     e.telefonoAvisos = "Escribí tu número con código de área, por ejemplo 381 555-0100.";
   else if (c.avisosWhatsapp && !c.telefonoAvisos)
