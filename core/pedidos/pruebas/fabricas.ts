@@ -42,6 +42,7 @@ export function pedidoDePrueba(cambios: Partial<Pedido> = {}): Pedido {
     comprobanteRuta: null,
     comprobanteSubidoEn: null,
     recordatorioEnviadoEn: null,
+    mercadoPagoPreferencia: null,
     mercadoPagoPago: null,
     numeroSeguimiento: null,
     empresaEnvio: null,

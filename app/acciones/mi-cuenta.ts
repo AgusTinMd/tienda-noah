@@ -67,7 +67,11 @@ export async function cambiarContraseniaCuenta(datos: {
   if (!u) return fallo("sin_sesion", "sin_sesion_cuenta");
   const d = (datos ?? {}) as Record<string, unknown>;
   const r = await miCuenta.cambiarContrasenia(u.id, texto(d.actual, 200), texto(d.nueva, 200));
-  if (r.ok) return { ok: true };
+  if (r.ok) {
+    // Cambiar la contraseña cierra las demás sesiones; la de quien la cambió se reemite.
+    await iniciarSesion(r.usuario);
+    return { ok: true };
+  }
   if (r.error === "no_existe") return fallo("sin_sesion", "sin_sesion_cuenta");
   // El campo del formulario que hay que marcar.
   if (r.error === "contrasenia_incorrecta") return { ...fallo(r.error), campo: "actual" };

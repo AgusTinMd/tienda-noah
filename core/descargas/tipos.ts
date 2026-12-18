@@ -12,6 +12,21 @@ export interface ArchivoDigital {
 export interface DescargaRegistrada {
   id: string;
   archivo: ArchivoDigital;
+  /** Veces que se bajó (cada clic en el link). */
+  cantidad: number;
+  /**
+   * Cuándo se bajó por primera vez; null si nunca. Un archivo digital descargado no tiene
+   * derecho de arrepentimiento (art. 1116 CCyC).
+   */
+  primeraDescargaEn: Date | null;
+}
+
+/** Una descarga en el detalle del pedido del panel. */
+export interface DescargaPanel {
+  producto: string;
+  archivo: string;
+  cantidad: number;
+  primeraDescargaEn: Date | null;
 }
 
 /** Link que ve el cliente en el pedido. */
@@ -20,7 +35,10 @@ export interface LinkDescarga {
   producto: string;
   /** Nombre del archivo. */
   archivo: string;
-  /** Link firmado: baja el archivo directo de Storage. */
+  /**
+   * Link de la tienda (/api/descargas/...): registra la descarga y redirige al archivo. Pasado
+   * `venceEn` lleva a la página del pedido, que da links nuevos.
+   */
   url: string;
   /** Cuándo deja de andar el link. */
   venceEn: Date;

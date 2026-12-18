@@ -6,6 +6,7 @@ import type { ResultadoPedirLink, ResultadoRestablecer, UsuarioActual } from "@/
 import { REGLAS_CONTRASENIA } from "@/app/acciones/tipos";
 import { Boton } from "@/componentes/Boton";
 import { Campo } from "@/componentes/Campo";
+import { errorDeEmail } from "@/componentes/email";
 import { hrefCuenta, hrefRecuperar } from "../navegacion";
 import { revisarContraseniaNueva, type ErroresContrasenia } from "./contrasenia";
 
@@ -20,11 +21,21 @@ export function FormPedirRecuperacion({
   const [enviando, iniciar] = useTransition();
   const [enviado, setEnviado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorEmail, setErrorEmail] = useState<string | undefined>();
 
   function alEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const email = String(new FormData(evento.currentTarget).get("email") ?? "").trim();
+    const formulario = evento.currentTarget;
+    const email = String(new FormData(formulario).get("email") ?? "").trim();
     setError(null);
+    // La misma regla que usa el servidor para buscar la cuenta (emailUtilizable).
+    const problema = errorDeEmail(email, { regla: "existente" });
+    setErrorEmail(problema);
+    if (problema) {
+      const campo = formulario.elements.namedItem("email");
+      if (campo instanceof HTMLElement) campo.focus();
+      return;
+    }
     iniciar(async () => {
       const r = await pedir({ email }).catch(() => null);
       if (!r) return setError(FALLA);
@@ -52,7 +63,7 @@ export function FormPedirRecuperacion({
   }
 
   return (
-    <form onSubmit={alEnviar} className="flex flex-col gap-4">
+    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-4">
       <Campo
         etiqueta="Email de tu cuenta"
         name="email"
@@ -60,6 +71,7 @@ export function FormPedirRecuperacion({
         autoComplete="email"
         placeholder="tu@email.com"
         required
+        error={errorEmail}
       />
       <div role="alert" className="empty:hidden">
         {error ? (

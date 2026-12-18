@@ -3,6 +3,7 @@ import {
   registrarPagoAprobado,
   type DependenciasPedidos,
 } from "../pedidos/casos-de-uso";
+import { estaPago } from "../pedidos/estados";
 import type { Pedido } from "../pedidos/tipos";
 import type { EstadoPagoInformado, ItemCobro, PasarelaMercadoPago } from "./puertos";
 
@@ -34,7 +35,8 @@ function itemsDeCobro(pedido: Pedido): ItemCobro[] {
 
 /**
  * Crea el cobro de Checkout Pro (una order) de un pedido de Mercado Pago que sigue reservado.
- * Devuelve la URL a la que se redirige al cliente.
+ * Devuelve la URL a la que se redirige al cliente. Mientras la reserva siga viva reusa la order
+ * ya creada: un doble clic en "Pagar" no abre dos cobros del mismo pedido.
  */
 export async function iniciarPagoMercadoPago(
   deps: DependenciasPagos,
@@ -49,6 +51,8 @@ export async function iniciarPagoMercadoPago(
     return { ok: false, error: "vencido" };
   }
 
+  if (pedido.mercadoPagoPreferencia) return { ok: true, urlPago: pedido.mercadoPagoPreferencia };
+
   const { urlPago } = await deps.pasarela.crearCobro({
     referenciaExterna: pedido.id,
     tokenSeguimiento: pedido.tokenSeguimiento,
@@ -57,7 +61,10 @@ export async function iniciarPagoMercadoPago(
     comprador: { email: pedido.comprador.email, nombre: pedido.comprador.nombre },
     venceEn: pedido.venceEn,
   });
-  return { ok: true, urlPago };
+  // Si otro clic guardó su link antes, se usa ese: la order de este llamado queda sin usar y vence.
+  const guardado = await deps.pedidos.repositorio.guardarLinkPago(pedido.id, urlPago);
+  if (guardado === null) return { ok: false, error: "transicion_invalida" };
+  return { ok: true, urlPago: guardado };
 }
 
 export type ResultadoNotificacion =
@@ -66,6 +73,11 @@ export type ResultadoNotificacion =
   | { resultado: "ignorado"; estado: Exclude<EstadoPagoInformado, "aprobado"> }
   /** Aprobado por otro monto o moneda: no se da por pagado y queda para que Noah lo revise. */
   | { resultado: "monto_distinto"; pedidoId: string }
+  /**
+   * Otro pago aprobado de un pedido que ya estaba pagado (cobro doble): queda registrado, el
+   * estado no cambia y se avisa a Noah para que lo devuelva.
+   */
+  | { resultado: "pago_duplicado"; pedidoId: string }
   | { resultado: "pago_inexistente" }
   | { resultado: "sin_pedido" }
   /** Otro proceso cambió el pedido al mismo tiempo: conviene que Mercado Pago reintente. */
@@ -89,7 +101,9 @@ export async function procesarNotificacionPago(
     : null;
   if (!pedido) return { resultado: "sin_pedido" };
 
-  if (pago.monto !== pedido.total || pago.moneda !== MONEDA) {
+  // Con el pedido ya pagado, cualquier otro pago es un cobro de más (sea cual sea el monto):
+  // lo resuelve `registrarPagoAprobado`.
+  if (!estaPago(pedido.estado) && (pago.monto !== pedido.total || pago.moneda !== MONEDA)) {
     // Se marca una sola vez por pago: si Noah ya lo revisó, el mismo pago repetido no lo remarca.
     if (pedido.mercadoPagoPago !== pago.id) {
       const r = await deps.pedidos.repositorio.actualizar(pedido.id, pedido.estado, {
@@ -103,6 +117,7 @@ export async function procesarNotificacionPago(
   }
 
   const r = await registrarPagoAprobado(deps.pedidos, pedido.id, pago.id);
+  if (r.ok && r.pagoDuplicado) return { resultado: "pago_duplicado", pedidoId: pedido.id };
   if (r.ok) return { resultado: "aprobado", pedidoId: pedido.id };
   if (r.error === "conflicto") return { resultado: "reintentar" };
   // Un pago de Mercado Pago apuntando a una transferencia: no corresponde, no se toca.

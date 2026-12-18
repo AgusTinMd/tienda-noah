@@ -8,6 +8,11 @@ import {
   EnviadorFalso,
   plantillasDePrueba,
 } from "@/core/emails/pruebas/en-memoria";
+import { RegistroIntentosEnMemoria } from "@/core/cuentas/pruebas/en-memoria";
+import {
+  ArrepentimientosEnMemoria,
+  PedidosParaArrepentimientoEnMemoria,
+} from "@/core/arrepentimiento/pruebas/en-memoria";
 import { autorizado, ejecutarTarea, esTareaCron, type DependenciasCron } from "./tareas";
 
 const HORA = 60 * 60 * 1000;
@@ -16,6 +21,8 @@ let repositorio: RepositorioPedidosEnMemoria;
 let deps: DependenciasCron;
 let cola: ColaEmailsEnMemoria;
 let recordatorios: string[];
+let intentos: RegistroIntentosEnMemoria;
+let arrepentimientos: ArrepentimientosEnMemoria;
 
 beforeEach(() => {
   ahora = new Date("2026-12-10T12:00:00-03:00");
@@ -23,13 +30,19 @@ beforeEach(() => {
   repositorio = new RepositorioPedidosEnMemoria({ pin: 3 });
   recordatorios = [];
   cola = new ColaEmailsEnMemoria();
+  intentos = new RegistroIntentosEnMemoria();
+  arrepentimientos = new ArrepentimientosEnMemoria();
   let token = 0;
   deps = {
     repositorio,
     reloj,
     tokens: { token: () => `t-${++token}` },
     cotizador: {
-      cotizar: async () => ({ zonaEnvioId: "z", costo: 100, nombreZona: "Z", plazoEstimado: "" }),
+      cotizar: async () => ({
+        zonaEnvioId: "z",
+        nombreZona: "Z",
+        opciones: [{ empresa: "andreani", costo: 100, plazoEstimado: "" }],
+      }),
     },
     catalogo: {
       repositorio: new RepositorioCatalogoEnMemoria([
@@ -40,6 +53,25 @@ beforeEach(() => {
     },
     avisar: async (pedido, tipo) => {
       if (tipo === "recordatorio_transferencia") recordatorios.push(pedido.id);
+    },
+    intentos,
+    arrepentimientos: {
+      repositorio: arrepentimientos,
+      pedidos: new PedidosParaArrepentimientoEnMemoria(),
+      intentos,
+      reloj,
+      generarCodigo: () => "ARR-X",
+      enviador: new EnviadorFalso(),
+      plantillas: {
+        comprador: () => ({ asunto: "c", html: "", texto: "" }),
+        noah: () => ({ asunto: "n", html: "", texto: "" }),
+        resumenNoah: () => ({ asunto: "r", html: "", texto: "" }),
+      },
+      destinatarioNoah: async () => "noah@example.com",
+      tienda: { nombre: "Tienda", prefijoPedido: "NS", url: "https://t" },
+      linkPanel: (id) => `/panel/${id}`,
+      linkPanelArrepentimientos: "/panel/arrepentimientos",
+      enSegundoPlano: () => {},
     },
     emails: {
       cola,
@@ -59,6 +91,7 @@ async function pedido(medioPago: "mercadopago" | "transferencia") {
     comprador: { email: "ana@example.com", nombre: "Ana", telefono: null },
     direccion: { calle: "x", ciudad: "x", provincia: "Tucumán", codigoPostal: "4000" },
     items: [{ productoId: "pin", formato: "fisico", cantidad: 1 }],
+    empresaEnvio: "andreani",
     medioPago,
   });
   if (!r.ok) throw new Error(r.error);
@@ -116,6 +149,8 @@ describe("ejecutarTarea", () => {
       recordatorios: { avisados: 1 },
       entregas: { entregados: 0 },
       emails: { enviados: 0, fallidos: 0, descartados: 0 },
+      intentos: { borrados: 0 },
+      arrepentimientos: { enviados: 0, pendientes: 0 },
     });
     expect(recordatorios).toEqual([nueva.id]);
     expect((await repositorio.obtenerPorId(vieja.id))?.estado).toBe("cancelado");
@@ -129,6 +164,27 @@ describe("ejecutarTarea", () => {
     const resultado = await ejecutarTarea("todas", deps);
     expect(resultado["vencer-reservas"]).toEqual({ error: "base caída" });
     expect(resultado.entregas).toEqual({ entregados: 0 });
+  });
+
+  it("'intentos' purga los intentos de ingreso de más de un día", async () => {
+    await intentos.registrar("ingreso:ip:1.1.1.1", new Date(ahora.getTime() - 25 * HORA));
+    await intentos.registrar("ingreso:ip:1.1.1.1", new Date(ahora.getTime() - HORA));
+    expect(await ejecutarTarea("intentos", deps)).toEqual({ intentos: { borrados: 1 } });
+  });
+
+  it("'arrepentimientos' manda los emails que faltan de las solicitudes", async () => {
+    await arrepentimientos.crear({
+      codigo: "ARR-1",
+      numeroPedido: "NS-1",
+      email: "a@b.co",
+      nombre: "A",
+      motivo: null,
+      pedidoId: null,
+      creadaEn: ahora,
+    });
+    expect(await ejecutarTarea("arrepentimientos", deps)).toEqual({
+      arrepentimientos: { enviados: 2, pendientes: 0 },
+    });
   });
 
   it("'emails' reintenta los emails pendientes", async () => {

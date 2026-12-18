@@ -44,22 +44,42 @@ describe("acciones de zonas de envío", () => {
       nombre: "Norte",
       provincias: ["Salta", 3 as never],
       codigosPostales: "4400" as never,
-      precio: 270000,
-      plazoEstimado: "3 a 6 días",
+      tarifas: [
+        { empresa: "andreani", precio: 270000, plazoEstimado: "3 a 6 días" },
+        { empresa: "correo_argentino", precio: "1" as never, plazoEstimado: 5 as never },
+        "basura" as never,
+      ],
     });
     expect(panel.crear).toHaveBeenCalledWith(
       {
         nombre: "Norte",
         provincias: ["Salta"],
         codigosPostales: [],
-        precio: 270000,
-        plazoEstimado: "3 a 6 días",
+        tarifas: [
+          { empresa: "andreani", precio: 270000, plazoEstimado: "3 a 6 días" },
+          { empresa: "correo_argentino", precio: NaN, plazoEstimado: "" },
+          { empresa: "", precio: NaN, plazoEstimado: "" },
+        ],
         activa: true,
       },
       ADMIN,
     );
-    await acciones.editarZona("z1", { precio: "1" as never, nombre: "Sur" });
-    expect(panel.editar).toHaveBeenCalledWith("z1", { precio: NaN, nombre: "Sur" }, ADMIN);
+    await acciones.editarZona("z1", { nombre: "Sur" });
+    expect(panel.editar).toHaveBeenCalledWith("z1", { nombre: "Sur" }, ADMIN);
+  });
+
+  it("el error de una tarifa trae la empresa para marcar la fila", async () => {
+    panel.editar.mockResolvedValue({
+      ok: false,
+      error: "precio_invalido",
+      empresa: "correo_argentino",
+    });
+    expect(await acciones.editarZona("z1", { tarifas: [] })).toEqual({
+      ok: false,
+      error: "precio_invalido",
+      empresa: "correo_argentino",
+      mensaje: expect.any(String),
+    });
   });
 
   it("activar y pausar", async () => {

@@ -43,6 +43,45 @@ export class RepositorioDescargasPrisma implements RepositorioDescargas {
       where: { pedidoId },
       include: { archivoDigital: { include: conProducto } },
     });
-    return filas.map((f) => ({ id: f.id, archivo: aArchivo(f.archivoDigital) }));
+    return filas.map((f) => ({
+      id: f.id,
+      archivo: aArchivo(f.archivoDigital),
+      cantidad: f.cantidadDescargas,
+      primeraDescargaEn: f.primeraDescargaEn,
+    }));
+  }
+
+  async paraBajar(descargaId: string) {
+    const f = await this.db.descarga.findUnique({
+      where: { id: descargaId },
+      include: {
+        archivoDigital: { include: conProducto },
+        pedido: { select: { tokenSeguimiento: true, estado: true } },
+      },
+    });
+    return f
+      ? {
+          archivo: aArchivo(f.archivoDigital),
+          tokenPedido: f.pedido.tokenSeguimiento,
+          estadoPedido: f.pedido.estado,
+        }
+      : null;
+  }
+
+  /**
+   * Dos escrituras atómicas: la suma no pierde clics simultáneos y la fecha solo se pone si no
+   * había una (si dos clics llegan a la vez, queda la de uno de ellos).
+   */
+  async registrarBajada(descargaId: string, en: Date) {
+    await this.db.$transaction([
+      this.db.descarga.update({
+        where: { id: descargaId },
+        data: { cantidadDescargas: { increment: 1 } },
+      }),
+      this.db.descarga.updateMany({
+        where: { id: descargaId, primeraDescargaEn: null },
+        data: { primeraDescargaEn: en },
+      }),
+    ]);
   }
 }

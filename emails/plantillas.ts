@@ -135,6 +135,12 @@ function armar(d: DatosEmailPedido, asunto: string, b: Bloques): ContenidoEmail 
 
 // ─────────────────────────── Plantillas ───────────────────────────
 
+/** Página donde se sigue el envío de cada empresa, para el texto del email de despacho. */
+const PAGINAS_SEGUIMIENTO: Readonly<Record<string, string>> = {
+  Andreani: "andreani.com",
+  "Correo Argentino": "correoargentino.com.ar",
+};
+
 export const plantillasPedido: PlantillasEmailPedido = {
   pedido_recibido(d) {
     if (d.medioPago === "transferencia") {
@@ -275,15 +281,16 @@ export const plantillasPedido: PlantillasEmailPedido = {
     const seguimiento = d.numeroSeguimiento ?? "";
     // Sin empresa cargada, el envío es por Andreani (la de siempre).
     const empresa = d.empresaEnvio?.trim() || "Andreani";
-    const andreani = empresa === "Andreani";
+    const pagina = PAGINAS_SEGUIMIENTO[empresa];
     return armar(d, `Tu pedido ${d.numero} está en camino`, {
       titulo: "¡Tu pedido está en camino!",
       resumen: `Número de seguimiento de ${empresa}: ${seguimiento}.`,
       gato: "naranja",
       parrafos: [
-        andreani
-          ? `Tu pedido ${d.numero} ya salió. Lo podés seguir en andreani.com con este número:`
+        pagina
+          ? `Tu pedido ${d.numero} ya salió por ${empresa}. Lo podés seguir en ${pagina} con este número:`
           : `Tu pedido ${d.numero} ya salió por ${empresa}. Lo podés seguir en su página con este número:`,
+        ...(d.urlSeguimiento ? [`Seguilo directo acá: ${d.urlSeguimiento}`] : []),
       ],
       extra: caja(
         subtitulo(`Seguimiento de ${empresa}`) +

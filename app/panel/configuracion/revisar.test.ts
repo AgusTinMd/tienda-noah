@@ -63,6 +63,12 @@ describe("revisarConfiguracion", () => {
     expect(
       revisarConfiguracion({ ...base, emailAvisos: "noah@" }, textos).emailAvisos,
     ).toBeDefined();
+    expect(
+      revisarConfiguracion({ ...base, emailAvisos: "noah?cc=x@ejemplo.com" }, textos).emailAvisos,
+    ).toBeDefined();
+    expect(revisarConfiguracion({ ...base, emailAvisos: "d'angelo@ejemplo.com" }, textos)).toEqual(
+      {},
+    );
   });
 
   it("pide números enteros en su rango", () => {

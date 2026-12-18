@@ -18,6 +18,9 @@ export const MENSAJES = {
   falta_direccion: "Completá la dirección de envío.",
   sin_envio:
     "Todavía no hacemos envíos a esa dirección. Escribinos y vemos cómo hacerte llegar el pedido.",
+  falta_empresa_envio: "Elegí con qué empresa querés recibir el pedido.",
+  empresa_envio_no_disponible:
+    "Esa empresa ya no envía a tu dirección. Volvé a calcular el envío y elegí otra opción.",
   sin_stock: "Se agotó un producto mientras confirmabas. Revisá tu carrito.",
   // Pedido y pagos
   pedido_no_existe: "No encontramos ese pedido. Revisá el link.",
@@ -35,6 +38,7 @@ export const MENSAJES = {
   falta_motivo: "Escribí el motivo: le llega al comprador por email.",
   sin_comprobante: "Este pedido no tiene comprobante.",
   falta_seguimiento: "Escribí el número de seguimiento: le llega al comprador por email.",
+  empresa_invalida: "Elegí la empresa de envío de la lista.",
   // Cuenta
   credenciales_invalidas: "El email o la contraseña no son correctos.",
   demasiados_intentos: "Hubo demasiados intentos. Esperá unos minutos y probá de nuevo.",
@@ -123,6 +127,15 @@ export const MENSAJES_CONFIGURACION = {
   falta_telefono_avisos: "Escribí tu número para activar los avisos por WhatsApp.",
 } as const;
 
+/** Textos de los datos legales del panel. */
+export const MENSAJES_DATOS_LEGALES = {
+  no_autorizado: MENSAJES.no_autorizado,
+  muy_largo: "Este texto es demasiado largo. Acortalo un poco.",
+  cuit_invalido: "Revisá el CUIT: va con guiones (20-12345678-6) y algún número no coincide.",
+  email_invalido: "Revisá el email de contacto.",
+  dato_invalido: "Revisá este dato: tiene caracteres que no se pueden guardar.",
+} as const;
+
 /** Textos de las zonas de envío. El de `codigo_en_otra_zona` lo arma la acción con el código. */
 export const MENSAJES_ZONAS = {
   no_autorizado: MENSAJES.no_autorizado,
@@ -131,12 +144,31 @@ export const MENSAJES_ZONAS = {
   nombre_largo: "El nombre es demasiado largo: hasta 60 caracteres.",
   precio_invalido: "El precio tiene que ser un número, de $0 para arriba.",
   plazo_largo: "El plazo es demasiado largo: hasta 60 caracteres.",
+  sin_tarifas: "Cargá el precio de al menos una empresa de envío.",
+  empresa_invalida: "Revisá las empresas: cada una puede tener un solo precio en la zona.",
   provincia_invalida: "Alguna provincia no es una de las 24. Elegilas de la lista.",
   codigo_invalido:
     "Revisá los códigos postales: van de 4 números (4000) o como rango (4000-4199), el primero menor.",
   sin_cobertura: "Elegí al menos una provincia o un código postal.",
   tiene_pedidos: "Esta zona ya se usó en pedidos, así que no se puede borrar. Podés pausarla.",
   lista_invalida: "La lista cambió mientras ordenabas. Recargá la página y probá de nuevo.",
+} as const;
+
+/** Textos del panel de solicitudes de arrepentimiento. */
+export const MENSAJES_PANEL_ARREPENTIMIENTO = {
+  no_autorizado: MENSAJES.no_autorizado,
+  no_existe: "No encontramos esa solicitud. Recargá la página.",
+  estado_invalido: "Elegí un estado: pendiente, en curso, resuelta o rechazada.",
+  nota_invalida: "La nota puede tener hasta 2000 caracteres.",
+} as const;
+
+/** Botón de arrepentimiento: qué revisar según el campo con problemas. */
+export const MENSAJES_ARREPENTIMIENTO = {
+  numeroPedido:
+    "Revisá el número de pedido: escribilo como aparece en el email, por ejemplo NS-0012.",
+  email: "Revisá el email: tiene que ser el que usaste en la compra, por ejemplo nombre@gmail.com.",
+  nombre: "Escribí tu nombre y apellido (hasta 120 letras).",
+  motivo: "El motivo es demasiado largo: hasta 1000 letras.",
 } as const;
 
 /** Textos de las ediciones del mail club. */

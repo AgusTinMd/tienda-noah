@@ -4,6 +4,7 @@ import {
   esAdmin,
   ingresarConContrasenia,
   ingresarConGoogle,
+  purgarIntentosViejos,
   registrarse,
   type DependenciasCuentas,
 } from "./casos-de-uso";
@@ -106,6 +107,23 @@ describe("ingresarConContrasenia", () => {
       "1.1.1.1",
     );
     expect(r).toMatchObject({ ok: true, usuario: { email: "ana@example.com", rol: "cliente" } });
+  });
+
+  it("encuentra una cuenta aunque su email no pase el formato estricto del registro", async () => {
+    await usuarios.crear({
+      email: "a!b@empresa.com",
+      nombre: "AB",
+      rol: "cliente",
+      passwordHash: "hash:una clave larga",
+      emailVerificado: null,
+      imagen: null,
+    });
+    const r = await ingresarConContrasenia(
+      deps,
+      { email: "A!B@empresa.com", contrasenia: "una clave larga" },
+      "1.1.1.1",
+    );
+    expect(r).toMatchObject({ ok: true, usuario: { email: "a!b@empresa.com" } });
   });
 
   it("el mismo error si la contraseña está mal o si el email no existe", async () => {
@@ -237,6 +255,22 @@ describe("ingresarConGoogle", () => {
     expect(a.ok && b.ok && a.usuario.id === b.usuario.id).toBe(true);
   });
 
+  it("confía en el email que verificó Google aunque no sea común (d'angelo, a!b de Workspace)", async () => {
+    for (const [i, email] of ["D'Angelo@Empresa.com", "a!b@empresa.com"].entries()) {
+      const r = await ingresarConGoogle(deps, { ...google, idGoogle: `g-${i}`, email });
+      expect(r).toMatchObject({ ok: true, usuario: { email: email.toLowerCase() } });
+    }
+  });
+
+  it("pero rechaza un email de Google sin forma de email (sin @, con espacios)", async () => {
+    for (const email of ["sin-arroba", "a b@y.com", "a@b@y.com"]) {
+      expect(await ingresarConGoogle(deps, { ...google, email })).toEqual({
+        ok: false,
+        error: "datos_invalidos",
+      });
+    }
+  });
+
   it("no acepta emails que Google no verificó", async () => {
     expect(await ingresarConGoogle(deps, { ...google, emailVerificado: false })).toEqual({
       ok: false,
@@ -266,6 +300,29 @@ describe("ingresarConGoogle", () => {
         "1.1.1.1",
       ),
     ).toEqual({ ok: false, error: "credenciales_invalidas" });
+  });
+
+  it("al vincular una cuenta con email sin verificar, cierra las sesiones abiertas de esa cuenta", async () => {
+    // Alguien registró el email de Ana con su propia contraseña y tiene una sesión abierta.
+    const r = await registrarse(deps, datos, "1.1.1.1");
+    if (!r.ok) throw new Error("no se registró");
+    const versionDelIntruso = (await usuarios.porId(r.usuario.id))!.versionSesion;
+
+    // Ana entra con Google: la cuenta pasa a ser suya.
+    const g = await ingresarConGoogle(deps, google);
+
+    const u = await usuarios.porEmail("ana@example.com");
+    expect(sesionVigente(versionDelIntruso, u)).toBe(false);
+    // La sesión nueva de Ana sale con la versión actual.
+    expect(g.ok && sesionVigente(u!.versionSesion, u)).toBe(true);
+  });
+
+  it("si la cuenta ya estaba verificada, entrar con Google no cierra las otras sesiones", async () => {
+    await registrarse(deps, datos, "1.1.1.1");
+    const antes = await usuarios.porEmail("ana@example.com");
+    await usuarios.actualizar(antes!.id, { emailVerificado: new Date("2026-12-01T00:00:00Z") });
+    await ingresarConGoogle(deps, google);
+    expect((await usuarios.porEmail("ana@example.com"))?.versionSesion).toBe(antes!.versionSesion);
   });
 
   it("si el email ya estaba verificado, la contraseña se mantiene", async () => {
@@ -371,5 +428,31 @@ describe("una cuenta nueva", () => {
     );
     if (!r.ok) throw new Error(r.error);
     expect((await usuarios.porId(r.usuario.id))?.versionSesion).toBe(0);
+  });
+});
+
+describe("purgarIntentosViejos", () => {
+  it("borra los intentos de más de un día, de todas las claves, y deja los recientes", async () => {
+    const hace = (ms: number) => new Date(ahora.getTime() - ms);
+    await intentos.registrar(
+      "ingreso:email:a@x.com",
+      hace(LIMITES_CUENTAS.retencionIntentosMs + MINUTO),
+    );
+    await intentos.registrar(
+      "registro:ip:1.1.1.1",
+      hace(LIMITES_CUENTAS.retencionIntentosMs + MINUTO),
+    );
+    await intentos.registrar("ingreso:email:a@x.com", hace(5 * MINUTO));
+
+    expect(await purgarIntentosViejos(deps)).toEqual({ borrados: 2 });
+    expect(await intentos.contarDesde("ingreso:email:a@x.com", new Date(0))).toBe(1);
+    expect(await intentos.contarDesde("registro:ip:1.1.1.1", new Date(0))).toBe(0);
+    expect(await purgarIntentosViejos(deps)).toEqual({ borrados: 0 });
+  });
+
+  it("la retención cubre las ventanas del límite de intentos", () => {
+    expect(LIMITES_CUENTAS.retencionIntentosMs).toBeGreaterThanOrEqual(
+      Math.max(LIMITES_CUENTAS.ventanaIngresoMs, LIMITES_CUENTAS.ventanaRegistroMs),
+    );
   });
 });

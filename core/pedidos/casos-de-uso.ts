@@ -1,3 +1,4 @@
+import { emailValido } from "../cuentas/reglas";
 import {
   verificarDisponibilidad,
   type DependenciasCatalogo,
@@ -5,7 +6,8 @@ import {
   type ProblemaDisponibilidad,
 } from "../catalogo/casos-de-uso";
 import { multiplicar, sumar } from "../compartido/dinero";
-import { MENSAJE_SIN_ENVIO } from "../envios/casos-de-uso";
+import { MENSAJE_SIN_ENVIO, opcionElegida } from "../envios/casos-de-uso";
+import { NOMBRES_EMPRESA_ENVIO, type EmpresaEnvio } from "../envios/tipos";
 import type { CotizadorEnvio } from "../envios/puertos";
 import type { TipoAviso, TipoEmailPedido } from "../emails/tipos";
 import type { Reloj } from "../puertos/reloj";
@@ -17,7 +19,7 @@ import type {
   Registro,
   RepositorioPedidos,
 } from "./puertos";
-import { EMPRESA_POR_DEFECTO } from "./seguimiento";
+import { empresaDelPedido } from "./seguimiento";
 import { COMPROBANTE, PLAZOS } from "./reglas";
 import {
   COMPRADOR,
@@ -68,7 +70,14 @@ export type ErrorPedido =
   | "falta_motivo";
 
 export type ResultadoPedido =
-  { ok: true; pedido: Pedido; sinCambios?: boolean } | { ok: false; error: ErrorPedido };
+  | {
+      ok: true;
+      pedido: Pedido;
+      sinCambios?: boolean;
+      /** Mercado Pago: otro pago aprobado de un pedido que ya estaba pagado (cobro doble). */
+      pagoDuplicado?: boolean;
+    }
+  | { ok: false; error: ErrorPedido };
 
 // ─────────────────────────────── Helpers ───────────────────────────────
 
@@ -183,17 +192,24 @@ export interface DatosPedido {
   /** Obligatoria si hay ítems físicos; se ignora si son todos digitales. */
   direccion: Direccion | null;
   items: ItemSolicitado[];
+  /** Empresa elegida entre las opciones de la cotización. Obligatoria si hay ítems físicos. */
+  empresaEnvio?: EmpresaEnvio | null;
   medioPago: MedioPago;
 }
 
 export type ResultadoCreacion =
   | { ok: true; pedido: Pedido }
-  | { ok: false; error: "comprador_invalido" | "falta_direccion" }
+  | {
+      ok: false;
+      error:
+        | "comprador_invalido"
+        | "falta_direccion"
+        | "falta_empresa_envio"
+        | "empresa_envio_no_disponible";
+    }
   | { ok: false; error: "sin_envio"; mensaje: string }
   | { ok: false; error: "items_no_disponibles"; problemas: ProblemaDisponibilidad[] }
   | { ok: false; error: "sin_stock"; productoIds: string[] };
-
-const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function direccionCompleta(d: Direccion | null): d is Direccion {
   return !!d && [d.calle, d.ciudad, d.provincia, d.codigoPostal].every((v) => v.trim() !== "");
@@ -212,7 +228,7 @@ export async function crearPedido(
     nombre: datos.comprador.nombre.trim(),
     telefono: datos.comprador.telefono?.trim() || null,
   };
-  if (!EMAIL_VALIDO.test(comprador.email) || !comprador.nombre) {
+  if (!emailValido(comprador.email) || !comprador.nombre) {
     return { ok: false, error: "comprador_invalido" };
   }
 
@@ -232,16 +248,22 @@ export async function crearPedido(
   let direccion: Direccion | null = null;
   let costoEnvio = 0;
   let zonaEnvioId: string | null = null;
+  let empresaEnvio: EmpresaEnvio | null = null;
   if (tieneFisicos(items)) {
     if (!direccionCompleta(datos.direccion)) return { ok: false, error: "falta_direccion" };
+    if (!datos.empresaEnvio) return { ok: false, error: "falta_empresa_envio" };
     direccion = datos.direccion;
     const cotizacion = await deps.cotizador.cotizar({
       provincia: direccion.provincia,
       codigoPostal: direccion.codigoPostal,
     });
     if (!cotizacion) return { ok: false, error: "sin_envio", mensaje: MENSAJE_SIN_ENVIO };
-    costoEnvio = cotizacion.costo;
+    // El precio sale de la cotización del servidor, nunca de lo que mande el navegador.
+    const opcion = opcionElegida(cotizacion, datos.empresaEnvio);
+    if (!opcion) return { ok: false, error: "empresa_envio_no_disponible" };
+    costoEnvio = opcion.costo;
     zonaEnvioId = cotizacion.zonaEnvioId;
+    empresaEnvio = opcion.empresa;
   }
 
   const ahora = deps.reloj.ahora();
@@ -258,6 +280,7 @@ export async function crearPedido(
     costoEnvio,
     total: subtotal + costoEnvio,
     zonaEnvioId,
+    empresaEnvio,
     medioPago: datos.medioPago,
     estado: "pendiente_pago",
     venceEn: new Date(ahora.getTime() + plazo),
@@ -291,7 +314,7 @@ export async function registrarPagoAprobado(
 ): Promise<ResultadoPedido> {
   const r = await conPedido(deps, pedidoId, async (pedido) => {
     if (pedido.medioPago !== "mercadopago") return { ok: false, error: "transicion_invalida" };
-    if (estaPago(pedido.estado)) return { ok: true, pedido, sinCambios: true };
+    if (estaPago(pedido.estado)) return otroPagoConElPedidoPago(deps, pedido, pagoId);
     // Pago tardío sin stock: ya se marcó (o Noah ya lo revisó). El mismo pago repetido no cambia nada.
     if (
       pedido.estado === "cancelado" &&
@@ -322,7 +345,48 @@ export async function registrarPagoAprobado(
     });
     return marcado.ok ? { ok: true, pedido: marcado.pedido } : { ok: false, error: "conflicto" };
   });
+  if (r.ok && r.pagoDuplicado) {
+    await avisarNoah(deps, r.pedido, "aviso_pago_revisar");
+    return r;
+  }
   return despuesDePagar(deps, r);
+}
+
+/** El id del pago aparece como palabra suelta en el detalle de algún evento del historial. */
+async function pagoEnHistorial(deps: DependenciasPedidos, pedidoId: string, pagoId: string) {
+  const eventos = await deps.repositorio.historial(pedidoId);
+  return eventos.some((e) => e.detalle?.split(/[^\w-]+/).includes(pagoId));
+}
+
+/**
+ * Un pago aprobado de un pedido que ya estaba pagado. Si es el mismo pago (o uno que ya se
+ * registró), no cambia nada. Si es otro, es un cobro de más: se guarda su id sin cambiar el
+ * estado, con un evento que nombra los dos pagos, y queda para que Noah lo devuelva. El aviso
+ * sale una vez por pago (su ronda sale del id).
+ */
+async function otroPagoConElPedidoPago(
+  deps: DependenciasPedidos,
+  pedido: Pedido,
+  pagoId: string,
+): Promise<ResultadoPedido> {
+  const anterior = pedido.mercadoPagoPago;
+  if (!anterior || anterior === pagoId || (await pagoEnHistorial(deps, pedido.id, pagoId))) {
+    return { ok: true, pedido, sinCambios: true };
+  }
+  const r = await deps.repositorio.actualizar(
+    pedido.id,
+    pedido.estado,
+    { requiereRevision: true, mercadoPagoPago: pagoId },
+    {},
+    registro(
+      deps,
+      MERCADO_PAGO,
+      `Otro pago aprobado (${pagoId}) con el pedido ya pagado (pago ${anterior}): revisá si hay que devolverlo.`,
+    ),
+  );
+  return r.ok
+    ? { ok: true, pedido: r.pedido, pagoDuplicado: true }
+    : { ok: false, error: "conflicto" };
 }
 
 export interface Comprobante {
@@ -462,8 +526,9 @@ export async function cancelarPedido(
 }
 
 /**
- * Pedido pagado con productos físicos → despachado, con el número de seguimiento (y la empresa,
- * Andreani si no se indica). Manda el email "en camino". Las descargas de un pedido mixto ya se
+ * Pedido pagado con productos físicos → despachado, con el número de seguimiento. Sin `empresa`
+ * queda la que eligió el cliente (Andreani en pedidos viejos); con otra, la cambia. Manda el
+ * email "en camino". Las descargas de un pedido mixto ya se
  * registraron al pagarse: no cambian. El entregado automático cuenta desde acá (`despachadoEn`).
  */
 export async function despacharPedido(
@@ -471,13 +536,13 @@ export async function despacharPedido(
   pedidoId: string,
   numeroSeguimiento: string,
   actor: Actor,
-  empresa = "",
+  empresa: EmpresaEnvio | null = null,
 ): Promise<ResultadoPedido> {
   const seguimiento = numeroSeguimiento.trim();
   if (!seguimiento) return { ok: false, error: "falta_seguimiento" };
-  const empresaEnvio = empresa.trim() || EMPRESA_POR_DEFECTO;
   const r = await conPedido(deps, pedidoId, async (pedido) => {
-    if (!tieneFisicos(pedido.items)) return { ok: false, error: "transicion_invalida" };
+    const empresaEnvio = empresa ?? empresaDelPedido(pedido);
+    if (!empresaEnvio) return { ok: false, error: "transicion_invalida" };
     return transicionar(
       deps,
       pedido,
@@ -488,7 +553,7 @@ export async function despacharPedido(
         empresaEnvio,
         despachadoEn: deps.reloj.ahora(),
       },
-      registro(deps, actor, `${empresaEnvio}: ${seguimiento}`),
+      registro(deps, actor, `${NOMBRES_EMPRESA_ENVIO[empresaEnvio]}: ${seguimiento}`),
     );
   });
   return avisarSiCambio(deps, r, "pedido_despachado");

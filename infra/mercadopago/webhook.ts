@@ -48,6 +48,11 @@ export async function atenderWebhook(
     if (r.resultado === "monto_distinto") {
       console.warn(`[webhook mercadopago] Order ${dataId} con monto distinto al del pedido.`);
     }
+    if (r.resultado === "pago_duplicado") {
+      console.warn(
+        `[webhook mercadopago] Order ${dataId} pagada con el pedido ya pagado: cobro doble.`,
+      );
+    }
     return { status: 200, cuerpo: { ...r } };
   } catch (error) {
     console.error(`[webhook mercadopago] Falló la order ${dataId}:`, error);

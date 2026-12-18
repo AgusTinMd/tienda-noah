@@ -1,4 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import {
+  enviarArrepentimientosPendientes,
+  type DependenciasArrepentimiento,
+} from "@/core/arrepentimiento/arrepentimiento";
+import { purgarIntentosViejos } from "@/core/cuentas/casos-de-uso";
+import type { RegistroIntentos } from "@/core/cuentas/puertos";
 import { reintentarEmails, type DependenciasEmails } from "@/core/emails/casos-de-uso";
 import {
   entregarDespachadosAntiguos,
@@ -7,7 +13,11 @@ import {
   type DependenciasPedidos,
 } from "@/core/pedidos/casos-de-uso";
 
-export type DependenciasCron = DependenciasPedidos & { emails: DependenciasEmails };
+export type DependenciasCron = DependenciasPedidos & {
+  emails: DependenciasEmails;
+  intentos: RegistroIntentos;
+  arrepentimientos: DependenciasArrepentimiento;
+};
 
 /**
  * Tareas programadas. Todas se pueden correr las veces que haga falta sin efectos dobles:
@@ -21,6 +31,9 @@ const TAREAS = {
   recordatorios: (d: DependenciasCron) => enviarRecordatoriosTransferencia(d),
   entregas: (d: DependenciasCron) => entregarDespachadosAntiguos(d),
   emails: (d: DependenciasCron) => reintentarEmails(d.emails),
+  intentos: (d: DependenciasCron) => purgarIntentosViejos(d),
+  // Emails del botón de arrepentimiento que no salieron (la norma pide mandarlos dentro de 24 h).
+  arrepentimientos: (d: DependenciasCron) => enviarArrepentimientosPendientes(d.arrepentimientos),
 } as const;
 
 type TareaSimple = keyof typeof TAREAS;

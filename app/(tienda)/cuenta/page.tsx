@@ -9,7 +9,7 @@ import { MarcoCuenta, MisDescargas, MisPedidos } from "../_cuenta/MiCuenta";
 import { ResenasDePedido } from "../_resenas/ResenasDePedido";
 import { AvisoConfirmarEmail } from "../_cuenta/Recuperar";
 import { leerSesion } from "../datos";
-import { hrefIngresar } from "../navegacion";
+import { hrefIngresar, enlacePanel } from "../navegacion";
 
 export const metadata: Metadata = {
   title: "Mi cuenta",
@@ -38,7 +38,12 @@ async function Contenido() {
   ) : null;
 
   return (
-    <MarcoCuenta nombre={usuario.nombre} activa="pedidos" salir={<BotonSalir />}>
+    <MarcoCuenta
+      nombre={usuario.nombre}
+      activa="pedidos"
+      salir={<BotonSalir />}
+      panel={usuario.esAdmin ? enlacePanel : undefined}
+    >
       {r?.ok ? (
         <MisPedidos
           pedidos={pedidos}

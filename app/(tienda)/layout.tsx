@@ -9,15 +9,19 @@ import { Pie } from "@/componentes/Pie";
 import { BotonSalir } from "./_cuenta/BotonSalir";
 import { leerCarrito, leerSesion } from "./datos";
 import {
+  enlacesLegales,
   enlacesPie,
+  hrefArrepentimiento,
+  hrefPrivacidad,
   enlacesPrincipales,
   hrefCarrito,
   hrefCuenta,
   hrefIngresar,
+  enlacePanel,
 } from "./navegacion";
 
 /** Mientras no se sabe si hay sesión, el encabezado va sin enlace de cuenta. */
-const encabezado = (cantidadCarrito = 0, sesion?: { iniciada: boolean }) => (
+const encabezado = (cantidadCarrito = 0, sesion?: { iniciada: boolean; admin: boolean }) => (
   <Encabezado
     nombre={cliente.nombre}
     enlaces={enlacesPrincipales}
@@ -30,6 +34,7 @@ const encabezado = (cantidadCarrito = 0, sesion?: { iniciada: boolean }) => (
           : { texto: "Ingresar", href: hrefIngresar }
         : undefined
     }
+    panel={sesion?.admin ? enlacePanel : undefined}
     salir={sesion?.iniciada ? <BotonSalir estilo="enlace" /> : undefined}
   />
 );
@@ -37,7 +42,10 @@ const encabezado = (cantidadCarrito = 0, sesion?: { iniciada: boolean }) => (
 /** El encabezado con el carrito y la sesión del visitante, que se leen en cada visita. */
 async function EncabezadoConDatos() {
   const [carrito, usuario] = await Promise.all([leerCarrito(), leerSesion()]);
-  return encabezado(carrito?.unidades ?? 0, { iniciada: usuario !== null });
+  return encabezado(carrito?.unidades ?? 0, {
+    iniciada: usuario !== null,
+    admin: usuario?.esAdmin === true,
+  });
 }
 
 async function anioActual() {
@@ -68,6 +76,8 @@ export default async function LayoutTienda({ children }: LayoutProps<"/">) {
         texto={cliente.marca.textoPie}
         instagram={cliente.marca.instagram}
         enlaces={enlacesPie}
+        legales={enlacesLegales}
+        arrepentimiento={{ texto: "Botón de arrepentimiento", href: hrefArrepentimiento }}
         anio={anio}
         newsletter={
           cliente.modulos.newsletter ? (
@@ -78,7 +88,7 @@ export default async function LayoutTienda({ children }: LayoutProps<"/">) {
           ) : null
         }
       />
-      <AvisoCookies />
+      <AvisoCookies hrefInfo={`${hrefPrivacidad}#cookies`} />
     </>
   );
 }

@@ -8,7 +8,7 @@ import { FormMisDatos } from "../../_cuenta/FormMisDatos";
 import { MarcoCuenta } from "../../_cuenta/MiCuenta";
 import { AvisoConfirmarEmail } from "../../_cuenta/Recuperar";
 import { leerSesion } from "../../datos";
-import { hrefIngresar } from "../../navegacion";
+import { enlacePanel, hrefIngresar } from "../../navegacion";
 
 export const metadata: Metadata = {
   title: "Mis datos",
@@ -22,6 +22,7 @@ async function Contenido() {
     <MarcoCuenta
       nombre={usuario.nombre}
       activa="datos"
+      panel={usuario.esAdmin ? enlacePanel : undefined}
       salir={<BotonSalir />}
       aviso={
         !usuario.emailVerificado ? (

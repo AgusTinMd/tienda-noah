@@ -26,4 +26,6 @@ export interface RegistroIntentos {
   contarDesde(clave: string, desde: Date): Promise<number>;
   registrar(clave: string, momento: Date): Promise<void>;
   limpiar(clave: string): Promise<void>;
+  /** Borra los intentos anteriores a `momento`, de cualquier clave. Devuelve cuántos borró. */
+  purgarAnterioresA(momento: Date): Promise<number>;
 }

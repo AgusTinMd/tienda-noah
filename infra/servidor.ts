@@ -1,4 +1,5 @@
 import "server-only";
+import type { DependenciasDescargas } from "@/core/descargas/casos-de-uso";
 import { cliente } from "@/cliente";
 import { vencerReservas } from "@/core/pedidos/casos-de-uso";
 import { ejecutarTarea, type TareaCron } from "./cron/tareas";
@@ -7,6 +8,8 @@ import { crearDependencias } from "./dependencias";
 import { crearPasarelaMercadoPago } from "./mercadopago/pasarela";
 import { ConfiguracionTransferenciaPrisma } from "./prisma/configuracion-transferencia";
 import { obtenerPrisma } from "./prisma/cliente";
+import { RegistroIntentosPrisma } from "./prisma/repositorio-usuarios";
+import { crearDependenciasArrepentimiento } from "./arrepentimiento";
 import { randomBytes } from "node:crypto";
 import type { DependenciasPanelCatalogo } from "@/core/catalogo/panel-tipos";
 import { RepositorioPanelCatalogoPrisma } from "./prisma/repositorio-panel-catalogo";
@@ -16,7 +19,7 @@ import {
   crearClienteStorage,
   firmadorDescargas,
 } from "./storage/supabase";
-import { urlPublica } from "./rutas";
+import { RUTAS, urlPublica } from "./rutas";
 import { relojDelSistema } from "./sistema";
 
 /** Dependencias de core armadas con la base de la app. */
@@ -31,7 +34,11 @@ export const vencerReservasAlDia = crearVencimientoPerezoso({
 /** Corre una tarea programada con la base de la app. */
 export function ejecutarCron(tarea: TareaCron) {
   const { pedidos, emails } = dependencias();
-  return ejecutarTarea(tarea, { ...pedidos, emails });
+  const db = obtenerPrisma();
+  const intentos = new RegistroIntentosPrisma(db);
+  // En el cron no hay "después de responder": los emails se mandan en la misma corrida.
+  const arrepentimientos = crearDependenciasArrepentimiento(db, (tarea) => void tarea());
+  return ejecutarTarea(tarea, { ...pedidos, emails, intentos, arrepentimientos });
 }
 
 /** Pasarela de Mercado Pago con las credenciales del entorno. Se crea al usarla. */
@@ -72,11 +79,12 @@ export const dependenciasTransferencia = () => ({
   almacen: almacenComprobantes(clienteStorage()),
 });
 
-/** Dependencias de las descargas digitales (links firmados del bucket privado). */
-export const dependenciasDescargas = () => ({
+/** Dependencias de las descargas digitales (links de la tienda y firmados del bucket privado). */
+export const dependenciasDescargas = (): DependenciasDescargas => ({
   repositorio: dependencias().descargas,
   firmador: firmadorDescargas(clienteStorage()),
   reloj: relojDelSistema,
+  linkDescarga: (id, token, venceEn) => `${urlPublica()}${RUTAS.descarga(id, token, venceEn)}`,
 });
 
 /** Dependencias del panel de catálogo (productos, fotos, archivos digitales y categorías). */

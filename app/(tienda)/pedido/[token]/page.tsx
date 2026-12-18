@@ -26,6 +26,8 @@ import { pasosDe } from "./pasos";
 export const metadata: Metadata = {
   title: "Tu pedido",
   robots: { index: false, follow: false },
+  // El token del pedido va en la URL: que no se filtre a otros sitios.
+  referrer: "no-referrer",
 };
 
 type VueltaPago = "aprobado" | "pendiente" | "rechazado" | null;
@@ -343,7 +345,7 @@ async function Contenido({
         {pedido.estado === "despachado" && pedido.numeroSeguimiento ? (
           <Seguimiento
             numero={pedido.numeroSeguimiento}
-            empresa={pedido.empresaEnvio}
+            empresa={pedido.nombreEmpresaEnvio}
             url={pedido.urlSeguimiento}
           />
         ) : null}
@@ -404,7 +406,10 @@ async function Contenido({
             })),
             { etiqueta: "Subtotal", valor: formatearPrecio(pedido.subtotal) },
             {
-              etiqueta: "Envío",
+              etiqueta:
+                pedido.direccion && pedido.nombreEmpresaEnvio
+                  ? `Envío por ${pedido.nombreEmpresaEnvio}`
+                  : "Envío",
               valor: pedido.direccion ? formatearPrecio(pedido.costoEnvio) : "Sin envío",
             },
           ]}

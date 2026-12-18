@@ -8,6 +8,7 @@ import { REGLAS_CONTRASENIA, type CampoCuenta, type ResultadoCuenta } from "@/ap
 import { Boton } from "@/componentes/Boton";
 import { Campo } from "@/componentes/Campo";
 import { hrefRecuperar } from "../navegacion";
+import { revisarIngreso, revisarRegistro, type ErrorDeCampo } from "./revisar";
 
 type ErrorForm = { mensaje: string; campo?: CampoCuenta } | null;
 
@@ -42,7 +43,14 @@ function useEnvio(destino: string) {
     });
   }
 
-  return { enviando, error, enviar };
+  /** Marca el error que encontró la revisión del navegador y lleva el foco a su campo. */
+  function marcar(formulario: HTMLFormElement, e: NonNullable<ErrorDeCampo>) {
+    setError(e);
+    const campo = formulario.elements.namedItem(e.campo);
+    if (campo instanceof HTMLElement) campo.focus();
+  }
+
+  return { enviando, error, enviar, marcar };
 }
 
 const deCampo = (error: ErrorForm, campo: CampoCuenta) =>
@@ -62,18 +70,19 @@ function AvisoError({ error }: { error: ErrorForm }) {
 
 /** Ingreso con email y contraseña. */
 export function FormIngresar({ destino }: { destino: string }) {
-  const { enviando, error, enviar } = useEnvio(destino);
+  const { enviando, error, enviar, marcar } = useEnvio(destino);
 
   function alEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const datos = new FormData(evento.currentTarget);
-    enviar(() =>
-      ingresar({ email: texto(datos, "email"), contrasenia: texto(datos, "contrasenia") }),
-    );
+    const ingreso = { email: texto(datos, "email"), contrasenia: texto(datos, "contrasenia") };
+    const problema = revisarIngreso(ingreso);
+    if (problema) return marcar(evento.currentTarget, problema);
+    enviar(() => ingresar(ingreso));
   }
 
   return (
-    <form onSubmit={alEnviar} className="flex flex-col gap-4">
+    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-4">
       <Campo
         etiqueta="Email"
         name="email"
@@ -104,22 +113,23 @@ export function FormIngresar({ destino }: { destino: string }) {
 
 /** Registro con nombre, email y contraseña. Si sale bien, ya queda con la sesión iniciada. */
 export function FormCrearCuenta({ destino }: { destino: string }) {
-  const { enviando, error, enviar } = useEnvio(destino);
+  const { enviando, error, enviar, marcar } = useEnvio(destino);
 
   function alEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const datos = new FormData(evento.currentTarget);
-    enviar(() =>
-      registrarse({
-        nombre: texto(datos, "nombre"),
-        email: texto(datos, "email"),
-        contrasenia: texto(datos, "contrasenia"),
-      }),
-    );
+    const registro = {
+      nombre: texto(datos, "nombre"),
+      email: texto(datos, "email"),
+      contrasenia: texto(datos, "contrasenia"),
+    };
+    const problema = revisarRegistro(registro);
+    if (problema) return marcar(evento.currentTarget, problema);
+    enviar(() => registrarse(registro));
   }
 
   return (
-    <form onSubmit={alEnviar} className="flex flex-col gap-4">
+    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-4">
       <Campo
         etiqueta="Nombre"
         name="nombre"

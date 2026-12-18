@@ -118,4 +118,11 @@ export class RegistroIntentosPrisma implements RegistroIntentos {
   async limpiar(clave: string) {
     await this.db.intentoIngreso.deleteMany({ where: { clave } });
   }
+
+  async purgarAnterioresA(momento: Date) {
+    const { count } = await this.db.intentoIngreso.deleteMany({
+      where: { creadoEn: { lt: momento } },
+    });
+    return count;
+  }
 }
