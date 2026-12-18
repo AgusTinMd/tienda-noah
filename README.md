@@ -89,23 +89,24 @@ el ingreso con Google: el resto funciona igual.
 
 ## Scripts
 
-| Comando                    | Qué hace                                              |
-| -------------------------- | ----------------------------------------------------- |
-| `npm run dev`              | Servidor de desarrollo                                |
-| `npm run build`            | Build de producción                                   |
-| `npm test`                 | Tests unitarios (sin base)                            |
-| `npm run test:integracion` | Tests de `infra/` contra un esquema aparte de la base |
-| `npm run lint`             | ESLint, con las reglas de dependencias de `core/`     |
-| `npm run typecheck`        | Tipos de rutas y TypeScript                           |
-| `npm run format`           | Prettier                                              |
-| `npm run db:migrate`       | Crea y aplica migraciones en desarrollo               |
-| `npm run db:deploy`        | Aplica las migraciones pendientes                     |
-| `npm run db:seed`          | Carga datos de ejemplo                                |
-| `npm run db:studio`        | Explorador de datos                                   |
-| `npm run storage:preparar` | Crea o actualiza los buckets de Storage               |
-| `npm run admin:asignar`    | Asigna el rol de administración                       |
-| `npm run digital:archivos` | Sube, lista o quita archivos de productos digitales   |
-| `npm run cron:programar`   | Programa Supabase Cron contra una URL                 |
+| Comando                         | Qué hace                                              |
+| ------------------------------- | ----------------------------------------------------- |
+| `npm run dev`                   | Servidor de desarrollo                                |
+| `npm run build`                 | Build de producción                                   |
+| `npm test`                      | Tests unitarios (sin base)                            |
+| `npm run test:integracion`      | Tests de `infra/` contra un esquema aparte de la base |
+| `npm run lint`                  | ESLint, con las reglas de dependencias de `core/`     |
+| `npm run typecheck`             | Tipos de rutas y TypeScript                           |
+| `npm run format`                | Prettier                                              |
+| `npm run db:migrate`            | Crea y aplica migraciones en desarrollo               |
+| `npm run db:deploy`             | Aplica las migraciones pendientes                     |
+| `npm run db:seed`               | Carga datos de ejemplo                                |
+| `npm run db:studio`             | Explorador de datos                                   |
+| `npm run storage:preparar`      | Crea o actualiza los buckets de Storage               |
+| `npm run admin:asignar`         | Asigna el rol de administración                       |
+| `npm run digital:archivos`      | Sube, lista o quita archivos de productos digitales   |
+| `npm run envios:tarifas-correo` | Agrega las tarifas provisorias de Correo Argentino    |
+| `npm run cron:programar`        | Programa Supabase Cron contra una URL                 |
 
 ## Tests
 

@@ -241,3 +241,11 @@ npm run digital:archivos -- quitar <id del archivo>
 
 El tipo se toma del contenido (PNG, JPG, WebP, PDF o ZIP, hasta 50 MB). Un archivo que ya está en
 algún pedido no se puede quitar.
+
+## Tarifas provisorias de Correo Argentino
+
+`npm run envios:tarifas-correo` (usa `DIRECT_URL`) agrega la tarifa de Correo Argentino a las zonas
+Tucumán, NOA y Resto del país: $ 2.700 (3 a 6 días hábiles), $ 4.500 (5 a 8) y $ 5.900 (6 a 10).
+Son valores provisorios, editables en Panel > Zonas. El script solo agrega las tarifas que faltan:
+una que ya existe, aunque se haya editado, queda como está, así que correrlo de nuevo no cambia
+nada. Si una zona no aparece por nombre, lo informa y termina con error, sin tocar esa zona.
