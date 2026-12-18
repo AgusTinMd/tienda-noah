@@ -48,6 +48,7 @@ export function crearDependenciasArrepentimiento(
         ?.emailAvisos ?? "",
     tienda: { nombre: cliente.nombre, prefijoPedido: cliente.prefijoPedido, url: urlPublica() },
     linkPanel: (id) => `${urlPublica()}${RUTAS.panelPedido(id)}`,
+    linkPanelArrepentimientos: `${urlPublica()}${RUTAS.panelArrepentimientos}`,
     enSegundoPlano,
   };
 }

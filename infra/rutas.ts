@@ -11,6 +11,8 @@ export const RUTAS = {
     `/api/descargas/${encodeURIComponent(descargaId)}?t=${encodeURIComponent(tokenPedido)}&v=${venceEn.getTime()}`,
   /** Detalle del pedido en el panel (links de los avisos a Noah). */
   panelPedido: (id: string) => `/panel/pedidos/${encodeURIComponent(id)}`,
+  /** Lista de arrepentimientos en el panel (link del resumen diario a Noah). */
+  panelArrepentimientos: "/panel/arrepentimientos",
   /** Elegir una contraseña nueva, con el token del email. */
   recuperarContrasenia: (token: string) => `/recuperar/${encodeURIComponent(token)}`,
   /** Confirmar el email, con el token del email. */
