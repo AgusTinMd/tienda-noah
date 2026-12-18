@@ -16,6 +16,7 @@ import { ListaEdiciones } from "@/app/panel/mail-club/ListaEdiciones";
 import { edicionesDePrueba } from "./mail-club";
 import { EdicionDePrueba } from "./PantallasMailClub";
 import { ConfiguracionDePrueba } from "./PantallaConfiguracion";
+import { DatosLegalesDePrueba } from "./PantallaDatosLegales";
 import { ZonaDePrueba, ZonasDePrueba } from "./PantallasZonas";
 import { CategoriasDePrueba, FormularioDePrueba, OrdenDePrueba } from "./PantallasProductos";
 import { categoriasDePrueba, productoDePrueba, productosDePrueba } from "./productos";
@@ -81,6 +82,7 @@ function Pantalla({ p }: { p: Parametros }) {
   if (pantalla === "zona" || pantalla === "zona-nueva")
     return <ZonaDePrueba nueva={pantalla === "zona-nueva"} />;
   if (pantalla === "configuracion") return <ConfiguracionDePrueba />;
+  if (pantalla === "datos-legales") return <DatosLegalesDePrueba nuevo={p.nuevo !== undefined} />;
   if (pantalla === "arrepentimientos") {
     const vista = leerVistaArrepentimientos(p);
     return (
@@ -137,8 +139,8 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
                 ? "/panel/zonas"
                 : pantalla.startsWith("arrepentimiento")
                   ? "/panel/arrepentimientos"
-                  : pantalla === "configuracion"
-                    ? "/panel/configuracion"
+                  : pantalla === "configuracion" || pantalla === "datos-legales"
+                    ? `/panel/${pantalla}`
                     : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
                       ? "/panel/productos"
                       : "/panel/pedidos"
@@ -152,7 +154,8 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
 /**
  * ?pantalla=inicio (con ?vacio), pedidos (con ?vacia, ?ver=, ?q=), revision, camino o
  * mercado-pago; productos (con ?vacia, ?q=, ?categoria=), producto,
- * producto-nuevo, orden o categorias (con ?falla, las acciones de prueba fallan). Las acciones de pedidos llaman al servidor de verdad: sin sesión de admin muestran el error.
+ * producto-nuevo, orden o categorias (con ?falla, las acciones de prueba fallan); configuracion;
+ * datos-legales (con ?nuevo, sin guardar nunca; con ?falla, el guardado marca el CUIT). Las acciones de pedidos llaman al servidor de verdad: sin sesión de admin muestran el error.
  */
 export default function VistaPanel({ searchParams }: PageProps<"/dev/panel">) {
   return (

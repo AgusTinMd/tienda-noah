@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   IconoAjustes,
+  IconoArchivo,
   IconoCarpeta,
   IconoDevolver,
   IconoEstrella,
@@ -31,6 +32,7 @@ const iconos: Record<ClaveSeccion, (p: { tamano?: number }) => ReactNode> = {
   resenas: IconoEstrella,
   arrepentimientos: IconoDevolver,
   configuracion: IconoAjustes,
+  "datos-legales": IconoArchivo,
   mas: IconoMas,
 };
 
