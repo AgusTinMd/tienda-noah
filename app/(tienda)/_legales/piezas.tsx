@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { hrefMailto } from "@/componentes/mailto";
 import type { ReactNode } from "react";
-import {
-  datosLegales,
-  datosPendientes,
-  MARCADORES,
-  preliminar as esPreliminar,
-  type DatoLegal,
-  type DatosLegales,
-} from "@/cliente/legales";
+import { datosPendientes, MARCADORES, type DatoLegal, type DatosLegales } from "@/cliente/legales";
+import { datosLegalesPublicos } from "@/infra/legales";
+
+/*
+ * Los datos salen de lo que Noah guarda en el panel (cacheado hasta el próximo guardado), o de
+ * los valores por defecto si no guardó nada. Se pueden pasar a mano (por ejemplo, en /dev).
+ */
+const datosActuales = async (datos?: DatosLegales) => datos ?? (await datosLegalesPublicos()).datos;
 
 /** Un dato de Noah: el valor si está, o su marcador bien visible si falta. */
-export function Dato({ clave, datos = datosLegales }: { clave: DatoLegal; datos?: DatosLegales }) {
-  const valor = datos[clave]?.trim();
+export async function Dato({ clave, datos }: { clave: DatoLegal; datos?: DatosLegales }) {
+  const valor = (await datosActuales(datos))[clave]?.trim();
   if (valor) return <>{valor}</>;
   return (
     <mark className="rounded-sm bg-acento-claro box-decoration-clone px-1 font-extrabold text-texto outline-2 outline-contorno outline-dashed">
@@ -22,8 +22,8 @@ export function Dato({ clave, datos = datosLegales }: { clave: DatoLegal; datos?
 }
 
 /** El email de contacto como link, o su marcador. */
-export function EmailContacto({ datos = datosLegales }: { datos?: DatosLegales }) {
-  const email = datos.emailContacto?.trim();
+export async function EmailContacto({ datos }: { datos?: DatosLegales }) {
+  const email = (await datosActuales(datos)).emailContacto?.trim();
   return email ? (
     <a href={hrefMailto(email)}>{email}</a>
   ) : (
@@ -35,23 +35,26 @@ export function EmailContacto({ datos = datosLegales }: { datos?: DatosLegales }
  * Avisos arriba de la página: si es una versión preliminar (políticas sin confirmar) y si falta
  * algún dato. Así no llega a producción a medias.
  */
-export function AvisoPendiente({
+export async function AvisoPendiente({
   claves,
-  datos = datosLegales,
-  preliminar = esPreliminar,
+  datos,
+  preliminar,
 }: {
   claves: readonly DatoLegal[];
   datos?: DatosLegales;
   preliminar?: boolean;
 }) {
-  const faltan = datosPendientes(datos, claves);
-  if (faltan.length === 0 && !preliminar) return null;
+  const publicos =
+    datos && preliminar !== undefined ? { datos, preliminar } : await datosLegalesPublicos();
+  const faltan = datosPendientes(datos ?? publicos.datos, claves);
+  const esPreliminar = preliminar ?? publicos.preliminar;
+  if (faltan.length === 0 && !esPreliminar) return null;
   return (
     <div
       role="note"
       className="flex flex-col gap-2 rounded-tarjeta bg-error-claro px-4 py-3 text-error contorno"
     >
-      {preliminar ? (
+      {esPreliminar ? (
         <div>
           <p className="font-extrabold">Versión preliminar, pendiente de confirmación</p>
           <p className="text-sm text-texto">
@@ -84,7 +87,7 @@ export function PaginaLegal({
   bajada,
   claves,
   secciones,
-  datos = datosLegales,
+  datos,
 }: {
   titulo: string;
   bajada: ReactNode;

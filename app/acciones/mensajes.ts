@@ -127,6 +127,15 @@ export const MENSAJES_CONFIGURACION = {
   falta_telefono_avisos: "Escribí tu número para activar los avisos por WhatsApp.",
 } as const;
 
+/** Textos de los datos legales del panel. */
+export const MENSAJES_DATOS_LEGALES = {
+  no_autorizado: MENSAJES.no_autorizado,
+  muy_largo: "Este texto es demasiado largo. Acortalo un poco.",
+  cuit_invalido: "Revisá el CUIT: va con guiones (20-12345678-6) y algún número no coincide.",
+  email_invalido: "Revisá el email de contacto.",
+  dato_invalido: "Revisá este dato: tiene caracteres que no se pueden guardar.",
+} as const;
+
 /** Textos de las zonas de envío. El de `codigo_en_otra_zona` lo arma la acción con el código. */
 export const MENSAJES_ZONAS = {
   no_autorizado: MENSAJES.no_autorizado,
