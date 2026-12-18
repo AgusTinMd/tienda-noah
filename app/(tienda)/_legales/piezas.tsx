@@ -17,7 +17,7 @@ function Cargando({ largo = false }: { largo?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-block h-[1em] max-w-full animate-pulse rounded-sm bg-banda align-[-0.125em] ${largo ? "w-64" : "w-28"}`}
+      className={`inline-block h-[1em] max-w-full animate-pulse rounded-sm motion-reduce:animate-none bg-banda align-[-0.125em] ${largo ? "w-64" : "w-28"}`}
     />
   );
 }
