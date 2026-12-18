@@ -1,23 +1,39 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { hrefMailto } from "@/componentes/mailto";
-import {
-  datosLegalesPorDefecto,
-  datosPendientes,
-  MARCADORES,
-  preliminarPorDefecto,
-  type DatoLegal,
-  type DatosLegales,
-} from "@/cliente/legales";
+import { datosPendientes, MARCADORES, type DatoLegal, type DatosLegales } from "@/cliente/legales";
 import { datosLegalesPublicos } from "@/infra/legales";
 
 /*
  * Los datos salen de lo que Noah guarda en el panel, leídos en cada visita (cacheados hasta el
- * próximo guardado). Cada pieza va en su propio <Suspense>: la página estática sale con los
- * valores por defecto y el dato guardado llega enseguida. Así el build no necesita la base. Se
- * pueden pasar los datos a mano (por ejemplo, en /dev) y entonces no se lee nada.
+ * próximo guardado). Cada pieza va en su propio <Suspense>, así el build no necesita la base.
+ * Mientras llega el dato se ve un espacio neutro, nunca un texto provisorio ni el aviso de
+ * preliminar: lo que se muestra es siempre lo guardado. Se pueden pasar los datos a mano (por
+ * ejemplo, en /dev) y entonces no se lee nada.
  */
-const POR_DEFECTO: DatosLegales = { ...datosLegalesPorDefecto, actualizadas: null };
+
+/** Lugar del dato mientras llega: sin texto, para no mostrar uno que no es el guardado. */
+function Cargando({ largo = false }: { largo?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-block h-[1em] max-w-full animate-pulse rounded-sm bg-banda align-[-0.125em] ${largo ? "w-64" : "w-28"}`}
+    />
+  );
+}
+
+/** Datos que son párrafos: su lugar mientras llegan es más ancho. */
+const LARGOS: ReadonlySet<DatoLegal> = new Set([
+  "condicionesCambio",
+  "devolucionDigitales",
+  "devolucionArrepentimiento",
+  "reintegro",
+  "productoFallado",
+  "licenciaDigitales",
+  "conservacionDatos",
+  "plazoArrepentimientos",
+  "analitica",
+]);
 
 function ValorDato({ clave, valor }: { clave: DatoLegal; valor: string | null }) {
   const texto = valor?.trim();
@@ -49,11 +65,8 @@ async function EmailGuardado() {
 /** Un dato de Noah: el valor si está, o su marcador bien visible si falta. */
 export function Dato({ clave, datos }: { clave: DatoLegal; datos?: DatosLegales }) {
   if (datos) return <ValorDato clave={clave} valor={datos[clave]} />;
-  // Mientras llega: el valor por defecto; la fecha, vacía (no hay una por defecto).
-  const mientras =
-    clave === "actualizadas" ? null : <ValorDato clave={clave} valor={POR_DEFECTO[clave]} />;
   return (
-    <Suspense fallback={mientras}>
+    <Suspense fallback={<Cargando largo={LARGOS.has(clave)} />}>
       <DatoGuardado clave={clave} />
     </Suspense>
   );
@@ -63,7 +76,7 @@ export function Dato({ clave, datos }: { clave: DatoLegal; datos?: DatosLegales 
 export function EmailContacto({ datos }: { datos?: DatosLegales }) {
   if (datos) return <ValorEmail email={datos.emailContacto} />;
   return (
-    <Suspense fallback={<ValorEmail email={POR_DEFECTO.emailContacto} />}>
+    <Suspense fallback={<Cargando />}>
       <EmailGuardado />
     </Suspense>
   );
@@ -141,16 +154,9 @@ export function AvisoPendiente({
   if (datos && preliminar !== undefined) {
     return <Avisos claves={claves} datos={datos} preliminar={preliminar} />;
   }
-  // Mientras llega: sin la fecha en la cuenta, para no avisar de más por un instante.
-  const mientras = (
-    <Avisos
-      claves={claves.filter((c) => c !== "actualizadas")}
-      datos={datos ?? POR_DEFECTO}
-      preliminar={preliminar ?? preliminarPorDefecto}
-    />
-  );
+  // Mientras llega no se muestra nada: el aviso sale solo si corresponde a lo guardado.
   return (
-    <Suspense fallback={mientras}>
+    <Suspense fallback={null}>
       <AvisosGuardados claves={claves} datos={datos} preliminar={preliminar} />
     </Suspense>
   );
