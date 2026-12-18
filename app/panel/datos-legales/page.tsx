@@ -5,13 +5,15 @@ import { guardarDatosLegalesPanel, verDatosLegalesPanel } from "@/app/acciones/p
 import { requerirAdmin } from "@/infra/sesion";
 import { secciones } from "../navegacion";
 import { FormularioDatosLegales } from "./FormularioDatosLegales";
+import { leerParaPanel } from "./leer";
 
 export const metadata: Metadata = { title: "Datos legales" };
 
 async function DatosLegales() {
   await connection();
   await requerirAdmin(secciones.datosLegales.href);
-  const r = await verDatosLegalesPanel();
+  // Si la base falla (o falta la migración de datos_legales), se avisa acá y el menú sigue.
+  const r = await leerParaPanel(verDatosLegalesPanel);
   if (!r.ok) {
     return (
       <p role="alert" className="px-4 pt-8 font-bold text-error md:px-10">
@@ -19,7 +21,7 @@ async function DatosLegales() {
       </p>
     );
   }
-  return <FormularioDatosLegales vista={r} guardar={guardarDatosLegalesPanel} />;
+  return <FormularioDatosLegales vista={r.vista} guardar={guardarDatosLegalesPanel} />;
 }
 
 export default function PaginaDatosLegales() {

@@ -207,7 +207,8 @@ export function FormularioDatosLegales({
                     {...(campo === "emailContacto"
                       ? { type: "email", inputMode: "email" as const, spellCheck: false }
                       : campo === "cuit"
-                        ? { inputMode: "numeric" as const, placeholder: "20-12345678-6" }
+                        ? // Texto común: el teclado numérico del celular no tiene guion.
+                          { placeholder: "20-12345678-6" }
                         : {})}
                   />
                 );
