@@ -5,3 +5,6 @@
 
 /** Ediciones del mail club y día de corte (banner de la portada). */
 export const ETIQUETA_MAIL_CLUB = "mail-club";
+
+/** Datos de las páginas legales (términos, privacidad, cambios y devoluciones, arrepentimiento). */
+export const ETIQUETA_DATOS_LEGALES = "datos-legales";

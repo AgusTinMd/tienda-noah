@@ -19,6 +19,7 @@ import type { PedidoDeCuenta } from "@/core/cuentas/mi-cuenta";
 import type { OrigenSuscripcion } from "@/core/newsletter/suscripciones";
 import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
 import type { Configuracion } from "@/core/configuracion/tipos";
+import type { CampoLegal, VistaDatosLegales } from "@/core/legales/datos-legales";
 import type { EmpresaEnvio, TarifaEnvio, ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
 import type { CampoEdicion, EdicionPanel } from "@/core/catalogo/panel-mail-club";
 import type { ResumenPanel } from "@/core/pedidos/panel";
@@ -1099,3 +1100,49 @@ export type ErrorArrepentimientoPanel =
 
 export type ResultadoArrepentimientoPanel =
   { ok: true; solicitud: DetalleArrepentimientoPanel } | Fallo<ErrorArrepentimientoPanel>;
+
+// ─────────────────────────────── Panel: datos legales (app/acciones/panel/datos-legales.ts) ───────────────────────────────
+//
+//   verDatosLegalesPanel(): Promise<ResultadoVerDatosLegales>
+//     (los 14 datos editables, `preliminar`, `actualizadaEn` y `editadoPor` (email). Sin nada
+//     guardado devuelve los valores por defecto. `datos.actualizadas` es la fecha del último
+//     guardado en palabras ("17 de diciembre de 2026"), o null; no se edita)
+//   guardarDatosLegalesPanel(entrada: EntradaDatosLegales): Promise<ResultadoGuardarDatosLegales>
+//     (entrada: { datos: { campo: texto | null, ... }, preliminar: boolean }. Un campo que no
+//     se manda queda como estaba; vacío o solo espacios pasa a null, y la página muestra su
+//     marcador. Largo máximo por campo en DATOS_LEGALES.largoMaximo. CUIT con guiones y dígito
+//     verificador; email de contacto con formato común. Los campos de una línea (razón social,
+//     CUIT, localidad, email, plazo de cambio) no admiten saltos de línea. Si algo no es válido
+//     no guarda nada y devuelve `campo`. Al guardar, las páginas legales se actualizan solas y la
+//     fecha de "Última actualización" pasa a ser la de hoy. Sin cambios, `sinCambios: true` y
+//     no mueve la fecha)
+//
+// Solo para admin: sin sesión de admin devuelven Fallo<"no_autorizado">. Cada guardado queda en
+// la auditoría de la configuración con el email del admin y qué campos cambiaron (sin valores).
+// Los textos se muestran siempre como texto (React los escapa); el email va como link mailto
+// armado con hrefMailto.
+
+export type {
+  CampoLegal,
+  DatosLegales,
+  DatosLegalesEditables,
+  EntradaDatosLegales,
+  VistaDatosLegales,
+} from "@/core/legales/datos-legales";
+export {
+  CAMPOS_LEGALES,
+  DATOS_LEGALES,
+  NOMBRES_CAMPOS_LEGALES,
+} from "@/core/legales/datos-legales";
+
+export type ErrorDatosLegalesPanel =
+  "no_autorizado" | "muy_largo" | "cuit_invalido" | "email_invalido" | "dato_invalido";
+
+export type ResultadoVerDatosLegales = ({ ok: true } & VistaDatosLegales) | NoAutorizado;
+
+export type FalloDatosLegales = Fallo<ErrorDatosLegalesPanel> & {
+  campo?: CampoLegal | "preliminar";
+};
+
+export type ResultadoGuardarDatosLegales =
+  ({ ok: true; sinCambios?: boolean } & VistaDatosLegales) | FalloDatosLegales;

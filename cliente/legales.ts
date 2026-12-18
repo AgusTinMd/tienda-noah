@@ -1,48 +1,24 @@
-/**
- * Datos que Noah tiene que dar para las páginas legales (términos, privacidad, cambios y
- * devoluciones). Mientras uno valga null, la página muestra su marcador ([CUIT], etc.) y el aviso
- * "Contenido pendiente de revisión". No se inventan: se completan con lo que confirme Noah.
- */
-export interface DatosLegales {
-  /** Nombre o razón social de quien vende, como figura en AFIP/ARCA. */
-  razonSocial: string | null;
-  /** "20-12345678-9". */
-  cuit: string | null;
-  /** Localidad y provincia, p. ej. "San Miguel de Tucumán, Tucumán". */
-  localidad: string | null;
-  /** Email para consultas, cambios, devoluciones y datos personales. */
-  emailContacto: string | null;
-  /** Plazo para pedir un cambio, p. ej. "30 días corridos desde que recibís el pedido". */
-  plazoCambio: string | null;
-  /** Condiciones y costo del cambio, p. ej. "sin uso, en su empaque; el envío lo paga…". */
-  condicionesCambio: string | null;
-  /** Qué pasa con los archivos digitales (PNG) si alguien se arrepiente o tiene un problema. */
-  devolucionDigitales: string | null;
-  /** Cómo se manda de vuelta un producto al arrepentirse y quién paga ese envío. */
-  devolucionArrepentimiento: string | null;
-  /** Cómo y en cuánto tiempo se devuelve el dinero. */
-  reintegro: string | null;
-  /** Qué hace la tienda si un producto llega roto, fallado o equivocado, y quién paga el envío. */
-  productoFallado: string | null;
-  /** Qué se puede hacer con los archivos digitales comprados (uso personal, comercial…). */
-  licenciaDigitales: string | null;
-  /** Cuánto tiempo se guardan los datos personales. */
-  conservacionDatos: string | null;
-  /** Cuánto tiempo se guardan las solicitudes de arrepentimiento (con nombre y email). */
-  plazoArrepentimientos: string | null;
-  /** Herramientas de analítica o publicidad que se activan si se aceptan las cookies. */
-  analitica: string | null;
-  /** Fecha en que se publicaron por última vez, p. ej. "1 de febrero de 2027". */
-  actualizadas: string | null;
-}
+import type { DatoLegal, DatosLegalesEditables } from "@/core/legales/datos-legales";
 
-export type DatoLegal = keyof DatosLegales;
+export {
+  datosPendientes,
+  type DatoLegal,
+  type DatosLegales,
+  type DatosLegalesEditables,
+} from "@/core/legales/datos-legales";
+
+/*
+ * Valores por defecto de los datos legales de la tienda. Los que valen las páginas son los que
+ * Noah guarda en el panel (tabla datos_legales); estos se usan solo si esa fila no existe. Son
+ * los mismos que carga la migración 20261226120000_datos_legales. Mientras uno valga null, la
+ * página muestra su marcador ([CUIT], etc.) y el aviso "Contenido pendiente de revisión".
+ */
 
 /**
  * True mientras las políticas sean una propuesta que Noah todavía no confirmó: las páginas
  * muestran "Versión preliminar, pendiente de confirmación". Pasarlo a false solo con el OK de Noah.
  */
-export const preliminar: boolean = true;
+export const preliminarPorDefecto: boolean = true;
 
 /** El marcador que se ve mientras el dato falta. */
 export const MARCADORES: Record<DatoLegal, string> = {
@@ -63,10 +39,13 @@ export const MARCADORES: Record<DatoLegal, string> = {
   actualizadas: "[FECHA DE ÚLTIMA ACTUALIZACIÓN]",
 };
 
-export const datosLegales: DatosLegales = {
-  razonSocial: null,
+export const datosLegalesPorDefecto: DatosLegalesEditables = {
+  // Provisorios hasta que Noah los confirme en el panel.
+  razonSocial: "Noah",
+  // Dato fiscal: no se completa con un valor inventado. Se ve el marcador hasta cargarlo.
   cuit: null,
-  localidad: null,
+  localidad: "San Miguel de Tucumán, Tucumán",
+  // La tienda todavía no tiene un email de contacto público.
   emailContacto: null,
   // Preliminar: valores estándar para una tienda chica, pendientes de que los confirme Noah.
   plazoCambio: "30 días corridos desde que recibís el pedido",
@@ -84,14 +63,7 @@ export const datosLegales: DatosLegales = {
     "Los archivos son para uso personal y no comercial: no se pueden revender, compartir ni usar en productos para vender.",
   conservacionDatos:
     "Los guardamos mientras tengas la cuenta activa o hagan falta para tu pedido, y después el tiempo que exijan las leyes (por ejemplo, las impositivas).",
-  // Lo define Noah: no hay valor preliminar.
-  plazoArrepentimientos: null,
+  plazoArrepentimientos: "3 años desde la solicitud, por si hace falta responder un reclamo",
   // Coincide con el código: la tienda no carga ninguna herramienta de analítica ni de publicidad.
   analitica: "Hoy no usamos ninguna herramienta de analítica ni de publicidad.",
-  actualizadas: null,
 };
-
-/** Los datos que faltan, en el orden de MARCADORES. */
-export function datosPendientes(datos: DatosLegales, claves?: readonly DatoLegal[]): DatoLegal[] {
-  return (claves ?? (Object.keys(MARCADORES) as DatoLegal[])).filter((c) => !datos[c]?.trim());
-}

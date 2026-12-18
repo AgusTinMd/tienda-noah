@@ -558,6 +558,35 @@ model ConfigTienda {
   @@map("config_tienda")
 }
 
+/// Datos de las páginas legales que Noah edita en el panel. Una sola fila (id = 1); si no existe,
+/// las páginas usan los valores por defecto de cliente/legales.ts. Cada guardado deja además una
+/// línea en cambios_configuracion.
+model DatosLegales {
+  id                        Int       @id @default(1)
+  razonSocial               String?
+  cuit                      String?
+  localidad                 String?
+  emailContacto             String?
+  plazoCambio               String?
+  condicionesCambio         String?
+  devolucionDigitales       String?
+  devolucionArrepentimiento String?
+  reintegro                 String?
+  productoFallado           String?
+  licenciaDigitales         String?
+  conservacionDatos         String?
+  plazoArrepentimientos     String?
+  analitica                 String?
+  /// True mientras las políticas sean una propuesta sin confirmar.
+  preliminar                Boolean   @default(true)
+  /// Último guardado desde el panel: es la "Última actualización" de las páginas.
+  actualizadaEn             DateTime?
+  /// Email de quien guardó por última vez.
+  editadoPor                String?
+
+  @@map("datos_legales")
+}
+
 /// Auditoría de la configuración: quién cambió qué y cuándo. Los datos bancarios van enmascarados.
 model CambioConfiguracion {
   id        String   @id @default(cuid())
