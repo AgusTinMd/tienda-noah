@@ -31,4 +31,11 @@ describe("revisarArrepentimiento", () => {
     });
     expect(Object.keys(e)).toEqual(["numeroPedido", "email", "motivo"]);
   });
+
+  it("revisa el email con la regla del servidor (emailValido)", () => {
+    expect(revisarArrepentimiento({ ...bien, email: "d'angelo@gmail.com" })).toEqual({});
+    expect(revisarArrepentimiento({ ...bien, email: "ana?cc=x@gmail.com" }).email).toMatch(
+      /solo letras, números/,
+    );
+  });
 });
