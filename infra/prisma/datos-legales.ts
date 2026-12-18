@@ -12,12 +12,7 @@ export class RepositorioDatosLegalesPrisma implements RepositorioDatosLegales {
   constructor(private readonly db: PrismaClient) {}
 
   async leer(): Promise<RegistroDatosLegales | null> {
-    const fila = await this.db.datosLegales.findUnique({ where: { id: 1 } }).catch((error) => {
-      // P2021: la tabla todavía no existe (código desplegado antes que la migración). Las
-      // páginas salen con los valores por defecto en vez de romperse.
-      if ((error as { code?: string }).code === "P2021") return null;
-      throw error;
-    });
+    const fila = await this.db.datosLegales.findUnique({ where: { id: 1 } });
     if (!fila) return null;
     const datos = Object.fromEntries(CAMPOS_LEGALES.map((c) => [c, fila[c]]));
     return {

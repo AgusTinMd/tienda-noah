@@ -260,8 +260,9 @@ Acciones en `app/acciones/panel/datos-legales.ts`; el contrato está en `app/acc
 - **Qué se edita:** los 14 datos que usan las páginas de términos, privacidad, cambios y devoluciones y arrepentimiento (razón social, CUIT, localidad, email de contacto, plazos y políticas), y si la versión es preliminar.
 - **Validación:** largo máximo por campo, CUIT con guiones y dígito verificador, email con formato común, sin caracteres de control. Los campos de una línea no admiten saltos de línea. Un campo vacío pasa a null y la página muestra su marcador.
 - **Fecha de actualización:** no se edita. Es la del último guardado, en palabras y con el día de Argentina.
-- **Sin fila:** las páginas y el panel usan los valores por defecto de `cliente/legales.ts`, los mismos que carga la migración. También si la tabla todavía no existe.
-- **Caché:** las páginas leen los datos con `"use cache"` y la etiqueta `datos-legales`; guardar desde el panel llama a `updateTag` y la próxima visita ya muestra lo nuevo.
+- **Sin fila:** las páginas y el panel usan los valores por defecto de `cliente/legales.ts`, los mismos que carga la migración.
+- **Caché:** las páginas leen los datos en la visita (cada dato en su `<Suspense>`, con el valor por defecto mientras llega), así que `next build` no necesita la base. La lectura usa `"use cache"` con la etiqueta `datos-legales`; guardar desde el panel llama a `updateTag` y la próxima visita ya muestra lo nuevo.
+- **Si la lectura falla** (la base no responde o la tabla todavía no existe), las páginas salen con los valores por defecto y ese respaldo no se cachea.
 - **Auditoría:** cada guardado queda en `cambios_configuracion` con el email del admin y qué campos cambiaron, sin los valores. La fila guarda además quién editó por última vez.
 - **Lógica:** `core/legales`.
 

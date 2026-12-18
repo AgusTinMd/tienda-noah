@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 import {
   guardarDatosLegales,
   leerDatosLegales,
@@ -25,17 +26,35 @@ const deps = (): DependenciasDatosLegales => ({
 /** Lo que muestran las páginas legales. */
 export type DatosLegalesPublicos = Pick<VistaDatosLegales, "datos" | "preliminar">;
 
-/**
- * Los datos de las páginas legales: lo guardado en el panel o, si no hay fila, los valores por
- * defecto. Cacheado hasta que el panel guarde (updateTag con ETIQUETA_DATOS_LEGALES). Devuelve solo
- * lo que muestran las páginas: ni quién editó ni la hora exacta.
- */
-export async function datosLegalesPublicos(): Promise<DatosLegalesPublicos> {
+/** Cacheado hasta que el panel guarde (updateTag con ETIQUETA_DATOS_LEGALES). */
+async function datosCacheados(): Promise<DatosLegalesPublicos> {
   "use cache";
   cacheTag(ETIQUETA_DATOS_LEGALES);
   cacheLife("days");
   const { datos, preliminar } = await leerDatosLegales(deps());
   return { datos, preliminar };
+}
+
+/**
+ * Los datos de las páginas legales: lo guardado en el panel o, si no hay fila, los valores por
+ * defecto. Devuelve solo lo que muestran las páginas: ni quién editó ni la hora exacta.
+ *
+ * Se lee en la visita, no en el build (va dentro de <Suspense>): así `next build` no necesita la
+ * base. Si la lectura falla (la base no responde, o la tabla todavía no existe porque el código
+ * llegó antes que la migración), salen los valores por defecto sin fecha. Ese respaldo queda
+ * afuera del caché: la próxima visita vuelve a probar.
+ */
+export async function datosLegalesPublicos(): Promise<DatosLegalesPublicos> {
+  await connection();
+  try {
+    return await datosCacheados();
+  } catch (error) {
+    console.error("No se pudieron leer los datos legales; se usan los valores por defecto.", error);
+    return {
+      datos: { ...datosLegalesPorDefecto, actualizadas: null },
+      preliminar: preliminarPorDefecto,
+    };
+  }
 }
 
 /**
