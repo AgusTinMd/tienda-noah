@@ -14,6 +14,8 @@ function Icono({ tamano = 24, children }: { tamano?: number; children: ReactNode
       strokeWidth="2.4"
       strokeLinecap="round"
       strokeLinejoin="round"
+      // Junto a un texto largo (p. ej. "Arrepentimientos" en el menú) no se achica.
+      className="shrink-0"
     >
       {children}
     </svg>

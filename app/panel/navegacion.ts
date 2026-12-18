@@ -12,6 +12,7 @@ export type ClaveSeccion =
   | "resenas"
   | "arrepentimientos"
   | "configuracion"
+  | "datos-legales"
   | "mas";
 
 export interface SeccionPanel {
@@ -54,6 +55,12 @@ export const secciones = {
     "configuracion",
     "Datos para transferencias y avisos",
   ),
+  datosLegales: seccion(
+    "datos-legales",
+    "Datos legales",
+    "datos-legales",
+    "Términos, privacidad y devoluciones",
+  ),
   mas: seccion("mas", "Más", "mas"),
 } satisfies Record<string, SeccionPanel>;
 
@@ -68,6 +75,7 @@ export const seccionesLaterales: SeccionPanel[] = [
   secciones.resenas,
   secciones.arrepentimientos,
   secciones.configuracion,
+  secciones.datosLegales,
 ];
 
 /** Barra de abajo del celular: lo de todos los días, y el resto en "Más". */
@@ -86,6 +94,7 @@ export const seccionesDeMas: SeccionPanel[] = [
   secciones.resenas,
   secciones.arrepentimientos,
   secciones.configuracion,
+  secciones.datosLegales,
 ];
 
 /**
