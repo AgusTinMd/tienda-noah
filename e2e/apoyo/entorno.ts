@@ -1,0 +1,83 @@
+import { join } from "node:path";
+import "dotenv/config";
+
+/*
+ * Entorno de las pruebas de punta a punta. Todo lo que recibe el servidor (`next start`) sale
+ * de acá: valores de prueba, nunca secretos reales. Sin RESEND_API_KEY, MP_ACCESS_TOKEN ni la
+ * clave de Storage: con E2E=1 el servidor usa la pasarela falsa y guarda los emails en archivos
+ * (ver infra/e2e/).
+ */
+
+export const PUERTO = Number(process.env.E2E_PUERTO ?? 3100);
+export const URL_BASE = `http://localhost:${PUERTO}`;
+
+/** Carpeta donde el servidor deja los emails (uno por archivo JSON). */
+export const CARPETA_EMAILS = join(process.cwd(), "e2e", ".salida", "emails");
+/** Estado de sesión guardado por el proyecto "sesiones" (e2e/sesiones.setup.ts). */
+export const CARPETA_SESIONES = join(process.cwd(), "e2e", ".salida", "sesiones");
+
+/** Secreto del webhook de Mercado Pago de las pruebas: el servidor y la prueba usan este. */
+export const SECRETO_WEBHOOK_MP = "secreto-webhook-e2e";
+export const SECRETO_CRON = "secreto-cron-e2e-0123456789";
+
+const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+/**
+ * La base de las pruebas. En CI, DATABASE_URL del job (un Postgres descartable en localhost).
+ * En local, DIRECT_URL del .env con el esquema `pruebas`, aparte de `public`. Cualquier otra
+ * combinación se rechaza: las pruebas vacían la base antes de empezar.
+ */
+export function baseE2E(env: Record<string, string | undefined> = process.env): {
+  url: string;
+  esquema: string | undefined;
+} {
+  const url = env.E2E_DATABASE_URL ?? (env.CI ? env.DATABASE_URL : env.DIRECT_URL);
+  if (!url)
+    throw new Error("Falta la base de las pruebas: DATABASE_URL en CI o DIRECT_URL en local.");
+  const conexion = new URL(url);
+  // pg deja que ?host= o ?hostaddr= pisen el host de la URL: con eso, "localhost" no garantiza
+  // nada. Se rechazan, sin importar mayúsculas.
+  for (const clave of conexion.searchParams.keys()) {
+    if (["host", "hostaddr"].includes(clave.toLowerCase())) {
+      throw new Error(
+        `La base de las pruebas no puede llevar el parámetro "${clave}": pisa el host de la URL.`,
+      );
+    }
+  }
+  const host = conexion.hostname;
+  const local = HOSTS_LOCALES.has(host);
+  const esquema = env.E2E_ESQUEMA ?? (local ? undefined : "pruebas");
+  if (!local && esquema !== "pruebas") {
+    throw new Error(
+      "Las pruebas de punta a punta vacían la base: fuera de localhost solo corren en el esquema `pruebas`.",
+    );
+  }
+  return { url, esquema };
+}
+
+/** Variables del servidor de las pruebas. */
+export function entornoServidor(): Record<string, string> {
+  const { url, esquema } = baseE2E();
+  return {
+    E2E: "1",
+    E2E_EMAILS_DIR: CARPETA_EMAILS,
+    DATABASE_URL: url,
+    DIRECT_URL: url,
+    DB_SCHEMA: esquema ?? "",
+    PORT: String(PUERTO),
+    URL_PUBLICA: URL_BASE,
+    NEXTAUTH_URL: URL_BASE,
+    AUTH_SECRET: "secreto-de-sesion-e2e-solo-para-pruebas",
+    CRON_SECRET: SECRETO_CRON,
+    MP_WEBHOOK_SECRET: SECRETO_WEBHOOK_MP,
+    // Vacías a propósito: que no se use ninguna real aunque esté en el .env local.
+    MP_ACCESS_TOKEN: "",
+    RESEND_API_KEY: "",
+    SUPABASE_SERVICE_ROLE_KEY: "",
+    AUTH_GOOGLE_ID: "",
+    AUTH_GOOGLE_SECRET: "",
+    ADMIN_EMAILS: "",
+    SUPABASE_URL: process.env.SUPABASE_URL ?? "https://e2e.supabase.invalid",
+    NEXT_TELEMETRY_DISABLED: "1",
+  };
+}

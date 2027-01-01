@@ -95,6 +95,8 @@ el ingreso con Google: el resto funciona igual.
 | `npm run build`                 | Build de producción                                   |
 | `npm test`                      | Tests unitarios (sin base)                            |
 | `npm run test:integracion`      | Tests de `infra/` contra un esquema aparte de la base |
+| `npm run test:e2e`              | Build y pruebas de punta a punta con Playwright       |
+| `npm run test:e2e:ui`           | Pruebas de punta a punta en modo interactivo          |
 | `npm run lint`                  | ESLint, con las reglas de dependencias de `core/`     |
 | `npm run typecheck`             | Tipos de rutas y TypeScript                           |
 | `npm run format`                | Prettier                                              |
@@ -115,12 +117,16 @@ el ingreso con Google: el resto funciona igual.
 - **Integración** (`npm run test:integracion`): aplica las migraciones a un esquema `pruebas`
   separado y prueba los adaptadores de Prisma contra Postgres. Vacía ese esquema antes de cada
   test y nunca toca los datos reales.
+- **Punta a punta** (`npm run test:e2e`): Playwright contra `next start` con una base descartable
+  sembrada de cero, sin llamadas reales a Mercado Pago ni a Resend. Ver [e2e/README.md](e2e/README.md).
 
 ## Integración continua
 
 GitHub Actions (`.github/workflows/ci.yml`) corre en cada PR a `DEV` o `main` y en cada push a
 `DEV`: instalación, lint, typecheck, formato, tests unitarios y `next build`. No usa secretos: el
-build no necesita la base. Los tests de integración necesitan una base y se corren aparte.
+build no necesita la base. Los tests de integración y las pruebas de punta a punta (Chromium)
+corren en sus propios jobs, contra un Postgres descartable; si las de punta a punta fallan, el
+reporte, las trazas y las capturas quedan como artefacto `e2e-reporte`.
 
 ## Despliegue
 
