@@ -78,8 +78,10 @@ test.describe("con sesión de un comprador", () => {
   test.use({ storageState: SESION.comprador });
 
   test("no puede entrar al panel", async ({ page }) => {
-    const respuesta = await page.goto("/panel");
-    expect(respuesta?.status()).toBe(404);
+    // El panel responde "no existe" (notFound): con el streaming, el status puede llegar como 200,
+    // así que se mira la página.
+    await page.goto("/panel");
+    await expect(page.getByText(/could not be found|no encontramos/i).first()).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toHaveCount(0);
 
     await page.goto("/panel/datos-legales");

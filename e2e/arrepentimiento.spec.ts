@@ -2,6 +2,7 @@ import { PRODUCTOS } from "./apoyo/datos";
 import { esperarEmail } from "./apoyo/emails";
 import {
   agregarDesdeCatalogo,
+  CAMPO_EMAIL,
   completarDatos,
   completarDireccion,
   irAlCheckout,
@@ -44,7 +45,7 @@ test("la compradora se arrepiente y el admin lo pasa a en curso desde el panel",
     page.getByRole("heading", { level: 1, name: "Botón de arrepentimiento" }),
   ).toBeVisible();
   await page.getByLabel("Número de pedido").fill(numero);
-  await page.getByLabel("Email", { exact: true }).fill(COMPRADORA.email);
+  await page.getByLabel(CAMPO_EMAIL).fill(COMPRADORA.email);
   await page.getByLabel("Nombre y apellido").fill(COMPRADORA.nombre);
   await page.getByLabel("Motivo (opcional)").fill("Me equivoqué de dibujo.");
   await page.getByRole("button", { name: "Arrepentirme de la compra" }).click();

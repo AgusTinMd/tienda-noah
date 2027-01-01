@@ -9,6 +9,12 @@ import { consultarBase } from "./base-e2e";
 
 export type NombreEmpresa = "Andreani" | "Correo Argentino";
 
+/**
+ * El campo "Email" de un formulario ("Email (obligatorio)"), sin confundirlo con el "Tu email"
+ * del newsletter del pie.
+ */
+export const CAMPO_EMAIL = /^Email\b/;
+
 /** Abre la ficha del producto desde el catálogo y lo agrega al carrito. */
 export async function agregarDesdeCatalogo(
   page: Page,
@@ -19,7 +25,13 @@ export async function agregarDesdeCatalogo(
   await page.getByRole("link", { name: producto.nombre }).first().click();
   await expect(page).toHaveURL(new RegExp(`/tienda/${producto.slug}$`));
   await expect(page.getByRole("heading", { level: 1, name: producto.nombre })).toBeVisible();
-  if (formato) await page.getByRole("radio", { name: new RegExp(`^${formato}`) }).check();
+  if (formato) {
+    // El radio va oculto a la vista (sr-only) y se elige tocando su tarjeta: se le manda el
+    // clic directo, como el de la etiqueta.
+    const radio = page.getByRole("radio", { name: new RegExp(`^${formato}`) });
+    if (!(await radio.isChecked())) await radio.dispatchEvent("click");
+    await expect(radio).toBeChecked();
+  }
   await page.getByRole("button", { name: "Agregar al carrito" }).click();
   await expect(
     page.getByRole("status").getByText("¡Listo! Lo agregaste al carrito."),
@@ -34,8 +46,7 @@ export async function irAlCheckout(page: Page): Promise<void> {
 }
 
 export async function completarDatos(page: Page, d: { email: string; nombre: string }) {
-  // exact: en el pie está "Tu email" del newsletter.
-  await page.getByLabel("Email", { exact: true }).fill(d.email);
+  await page.getByLabel(CAMPO_EMAIL).fill(d.email);
   await page.getByLabel("Nombre y apellido").fill(d.nombre);
 }
 

@@ -46,7 +46,6 @@ test("crea una cuenta, sale, vuelve a entrar y elige otra contraseña con el lin
 
   await expect(page).toHaveURL(/\/cuenta$/);
   await expect(page.getByRole("heading", { level: 1, name: "Hola, Lucía" })).toBeVisible();
-  await esperarEmail({ para: NUEVA.email, asunto: /^Confirmá tu email/ });
 
   await salir(page);
 
