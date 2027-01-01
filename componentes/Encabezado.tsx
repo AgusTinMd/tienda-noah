@@ -26,6 +26,7 @@ export function Encabezado({
   enlaces,
   hrefInicio = "/",
   cuenta,
+  panel,
   salir,
   hrefCarrito,
   cantidadCarrito = 0,
@@ -35,6 +36,8 @@ export function Encabezado({
   hrefInicio?: string;
   /** Sin este dato no se muestra nada de cuenta. */
   cuenta?: EnlaceCuenta;
+  /** Enlace al panel: solo para una cuenta de administración. */
+  panel?: EnlaceCuenta;
   /** Botón para cerrar la sesión, si hay una. */
   salir?: ReactNode;
   hrefCarrito: string;
@@ -46,7 +49,7 @@ export function Encabezado({
   return (
     <header className="border-b-[2.5px] border-contorno bg-fondo">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 md:px-8 md:py-5">
-        <MenuMovil nombre={nombre} enlaces={enlaces} cuenta={cuenta} salir={salir} />
+        <MenuMovil nombre={nombre} enlaces={enlaces} cuenta={cuenta} panel={panel} salir={salir} />
         <Link
           href={hrefInicio}
           className="font-titulos text-2xl font-bold text-texto no-underline md:text-3xl"
@@ -71,6 +74,14 @@ export function Encabezado({
         <div className="flex items-center gap-4">
           {cuenta ? (
             <div className="hidden items-center gap-4 md:flex">
+              {panel ? (
+                <Link
+                  href={panel.href}
+                  className="inline-flex min-h-11 items-center rounded-full px-4 font-extrabold text-texto no-underline contorno-interno hover:bg-banda"
+                >
+                  {panel.texto}
+                </Link>
+              ) : null}
               <EnlaceNavegacion
                 href={cuenta.href}
                 className="py-2 font-extrabold text-texto no-underline hover:text-comprar aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-acento)]"

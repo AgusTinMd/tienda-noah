@@ -19,9 +19,15 @@ import type { PedidoDeCuenta } from "@/core/cuentas/mi-cuenta";
 import type { OrigenSuscripcion } from "@/core/newsletter/suscripciones";
 import type { VistaConfiguracion } from "@/core/configuracion/casos-de-uso";
 import type { Configuracion } from "@/core/configuracion/tipos";
-import type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
+import type { CampoLegal, VistaDatosLegales } from "@/core/legales/datos-legales";
+import type { EmpresaEnvio, TarifaEnvio, ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
 import type { CampoEdicion, EdicionPanel } from "@/core/catalogo/panel-mail-club";
 import type { ResumenPanel } from "@/core/pedidos/panel";
+import type {
+  DetalleArrepentimientoPanel,
+  EstadoArrepentimiento,
+  PaginaArrepentimientos,
+} from "@/core/arrepentimiento/panel";
 import type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
 import type { DetallePedidoPanel, FilaPedidoPanel } from "@/core/pedidos/vista-panel";
 import type { CategoriaAdmin as CategoriaPanel } from "@/core/catalogo/panel-tipos";
@@ -30,6 +36,9 @@ import type { FilaProductoPanel, ProductoPanel } from "@/core/catalogo/panel-vis
 export type { Formato } from "@/core/catalogo/tipos";
 export type { Centavos } from "@/core/compartido/dinero";
 export type { EstadoPedido, MedioPago } from "@/core/pedidos/tipos";
+export type { EmpresaEnvio, TarifaEnvio } from "@/core/envios/tipos";
+/** Empresas de envío en orden, y su nombre para mostrar ("Andreani", "Correo Argentino"). */
+export { EMPRESAS_ENVIO, NOMBRES_EMPRESA_ENVIO } from "@/core/envios/tipos";
 /** Las 24 jurisdicciones, para el selector de provincia del checkout. */
 export { PROVINCIAS } from "@/core/envios/zonas";
 
@@ -135,15 +144,28 @@ export interface DestinoEntrada {
   codigoPostal: string;
 }
 
+/** Una forma de recibir el pedido en la dirección: empresa, precio y plazo para esa zona. */
+export interface OpcionEnvio {
+  empresa: EmpresaEnvio;
+  /** Para mostrar: "Andreani", "Correo Argentino". */
+  nombreEmpresa: string;
+  costo: Centavos;
+  /** Texto libre, p. ej. "2 a 4 días hábiles". Puede venir vacío. */
+  plazoEstimado: string;
+}
+
 export type ResultadoEnvio =
   | { ok: true; requiereEnvio: false; costo: 0 }
   | {
       ok: true;
       requiereEnvio: true;
-      costo: Centavos;
       nombreZona: string;
-      /** Texto libre de la zona, p. ej. "2 a 4 días hábiles". Puede venir vacío. */
-      plazoEstimado: string;
+      /**
+       * Las empresas que envían a esa dirección, de la más barata a la más cara (al menos una).
+       * El cliente elige una y la manda en `DatosCheckout.empresaEnvio`. Si hay una sola, se
+       * puede mostrar ya elegida.
+       */
+      opciones: OpcionEnvio[];
     }
   | Fallo<"carrito_vacio" | "falta_direccion" | "sin_envio">;
 
@@ -151,6 +173,11 @@ export interface DatosCheckout {
   comprador: { email: string; nombre: string; telefono?: string | null };
   /** Obligatoria si el carrito tiene físicos; se ignora si es todo digital. */
   direccion: { calle: string; ciudad: string; provincia: string; codigoPostal: string } | null;
+  /**
+   * Empresa elegida entre las `opciones` de cotizarEnvio. Obligatoria si el carrito tiene
+   * físicos; se ignora si es todo digital. El precio lo vuelve a calcular el servidor.
+   */
+  empresaEnvio?: EmpresaEnvio | null;
   medioPago: MedioPago;
 }
 
@@ -161,6 +188,10 @@ export type ErrorCheckout =
   | "comprador_invalido"
   | "falta_direccion"
   | "sin_envio"
+  /** Hay físicos y no se eligió empresa de envío. */
+  | "falta_empresa_envio"
+  /** La empresa elegida no envía a esa dirección (o dejó de hacerlo): volver a cotizar. */
+  | "empresa_envio_no_disponible"
   /** Se agotó algo justo al confirmar. */
   | "sin_stock";
 
@@ -249,9 +280,14 @@ export interface VistaPedido {
   direccion: { calle: string; ciudad: string; provincia: string; codigoPostal: string } | null;
   /** Número de seguimiento del envío, cuando se despacha. */
   numeroSeguimiento: string | null;
-  /** Empresa del envío (null en pedidos despachados antes de guardarla: Andreani). */
-  empresaEnvio: string | null;
-  /** Link para seguir el envío, o null si la empresa no tiene uno conocido (por ahora, siempre). */
+  /**
+   * Empresa del envío: la que eligió el cliente, o la que puso Noah al despachar. Null solo si el
+   * pedido no tiene envío (todo digital). Los pedidos viejos sin empresa son de Andreani.
+   */
+  empresaEnvio: EmpresaEnvio | null;
+  /** Para mostrar: "Andreani", "Correo Argentino"; null si no hay envío. */
+  nombreEmpresaEnvio: string | null;
+  /** Link para seguir el envío en la página de la empresa, o null si no hay número o link. */
   urlSeguimiento: string | null;
   /** Mostrar el botón "Pagar con Mercado Pago" (pendiente, de Mercado Pago y sin vencer). */
   puedePagarConMercadoPago: boolean;
@@ -475,9 +511,10 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //     historial. Si no paga a tiempo, la reserva vence y se cancela sola)
 //   cancelarPedido(id: string, motivo: string): Promise<ResultadoAccionPanel>
 //     (solo antes del pago: devuelve el stock y avisa al comprador con el motivo)
-//   despacharPedido(id: string, numeroSeguimiento: string, empresa?: string): Promise<ResultadoAccionPanel>
+//   despacharPedido(id: string, numeroSeguimiento: string, empresa?: EmpresaEnvio): Promise<ResultadoAccionPanel>
 //     (pedido pagado con productos físicos → despachado, "En camino" para el comprador. Número
-//     obligatorio, hasta 60 caracteres. `empresa` vacía guarda "Andreani"; hasta 40. El comprador
+//     obligatorio, hasta 60 caracteres. Sin `empresa` queda la que eligió el cliente (el
+//     detalle la trae en `empresaEnvio` para preseleccionarla); con otra, la cambia. El comprador
 //     recibe el email de pedido despachado con el número; el número y la empresa se ven en
 //     /pedido/<token>. Botón según `acciones.despachar`. Se marca entregado solo a los 15 días
 //     del despacho, o antes con marcarEntregado. Las descargas de un pedido mixto siguen igual)
@@ -549,7 +586,9 @@ export type ErrorAccionPanel =
   | "conflicto"
   | "falta_motivo"
   /** Despachar sin número de seguimiento. */
-  | "falta_seguimiento";
+  | "falta_seguimiento"
+  /** Despachar con una empresa que no es de EMPRESAS_ENVIO. */
+  | "empresa_invalida";
 
 export type ResultadoAccionPanel =
   { ok: true; pedido: DetallePedidoPanel } | Fallo<ErrorAccionPanel>;
@@ -766,7 +805,11 @@ export type ResultadoGuardarConfiguracion =
 // - Códigos postales: sueltos ("4000", o el CPA "T4000ABC") o rangos ("4000-4199"). Vuelven
 //   normalizados. El código gana sobre la provincia. Un mismo código (o rangos que se
 //   pisan) no puede estar en dos zonas activas: "codigo_en_otra_zona" trae `conflicto`.
-// - Al menos una provincia o un código. Precio en centavos, de 0 para arriba (0 = gratis).
+// - Al menos una provincia o un código.
+// - Tarifas: una por empresa que envía a la zona (al menos una, sin repetir empresa). Precio en
+//   centavos, de 0 para arriba (0 = gratis), y plazo de texto libre (hasta 60). Una empresa sin
+//   tarifa no se ofrece en esa zona. Al editar, `tarifas` reemplaza la lista entera. Los
+//   errores de una tarifa traen `empresa` para marcar la fila.
 // Solo para admin. Cada cambio queda registrado con el email del admin.
 
 export type { ZonaEnvio as ZonaPanel } from "@/core/envios/tipos";
@@ -775,8 +818,8 @@ export interface DatosZonaEntrada {
   nombre: string;
   provincias: string[];
   codigosPostales: string[];
-  precio: Centavos;
-  plazoEstimado: string;
+  /** Al menos una; vuelven en el orden de EMPRESAS_ENVIO. */
+  tarifas: TarifaEnvio[];
   /** Por defecto true al crear. */
   activa?: boolean;
 }
@@ -788,6 +831,10 @@ export type ErrorZonaPanel =
   | "nombre_largo"
   | "precio_invalido"
   | "plazo_largo"
+  /** Ninguna tarifa: la zona tiene que tener al menos una empresa. */
+  | "sin_tarifas"
+  /** Una empresa desconocida o repetida en `tarifas`. */
+  | "empresa_invalida"
   | "provincia_invalida"
   | "codigo_invalido"
   /** Ni provincias ni códigos postales. */
@@ -801,6 +848,8 @@ export type ErrorZonaPanel =
 export type FalloZona = Fallo<ErrorZonaPanel> & {
   /** Solo en "codigo_en_otra_zona": el código o rango de esta zona y la zona con la que choca. */
   conflicto?: { codigo: string; zona: string };
+  /** En "precio_invalido", "plazo_largo" y "empresa_invalida": la tarifa con el problema. */
+  empresa?: EmpresaEnvio;
 };
 
 export type ResultadoListaZonas =
@@ -974,3 +1023,126 @@ export type ResultadoVerBajaNewsletter =
   | Fallo<"token_invalido">;
 
 export type ResultadoBajaNewsletter = { ok: true } | Fallo<"token_invalido">;
+
+// ─────────────────────────────── Arrepentimiento (app/acciones/arrepentimiento.ts) ───────────────────────────────
+//
+// Botón de arrepentimiento (Res. 424/2020). No pide sesión.
+//   solicitarArrepentimiento(datos: DatosArrepentimiento): Promise<ResultadoArrepentimiento>
+//     (guarda la solicitud y devuelve el código del trámite, p. ej. "ARR-7K3M9QX2", para
+//     mostrarlo en pantalla. No la rechaza aunque el pedido no coincida o hayan pasado los 10
+//     días: eso lo evalúa Noah. Después de responder le manda el código por email al comprador y
+//     un aviso a Noah; si alguno falla, lo reintenta el cron. Límite: 5 por hora por IP. Por
+//     email, pasadas 3 en el día la solicitud se guarda igual y responde igual, con su código,
+//     pero sin emails individuales: Noah la recibe en el resumen diario)
+// Máximos: número de pedido 20, email 254, nombre 120, motivo 1000 (opcional).
+
+export interface DatosArrepentimiento {
+  /** Como figura en el email del pedido: "NS-0012" (también "ns12" o "12"). */
+  numeroPedido: string;
+  /** El email con que se hizo la compra. */
+  email: string;
+  nombre: string;
+  /** Opcional. */
+  motivo?: string | null;
+}
+
+export type CampoArrepentimiento = "numeroPedido" | "email" | "nombre" | "motivo";
+
+export type ResultadoArrepentimiento =
+  | {
+      ok: true;
+      /** Código del trámite, el mismo que le llega por email. */
+      codigo: string;
+    }
+  | (Fallo<"datos_invalidos"> & {
+      /** El campo del formulario que hay que marcar con el mensaje. */
+      campo: CampoArrepentimiento;
+    })
+  | Fallo<"demasiados_intentos">;
+
+// ─────────────────────────────── Panel: arrepentimientos (app/acciones/panel/arrepentimientos.ts) ───────────────────────────────
+//
+// Las solicitudes del botón de arrepentimiento (solo admin).
+//   listarArrepentimientos(filtro?: FiltroArrepentimientosPanel): Promise<ResultadoListaArrepentimientos>
+//     (más nuevas primero, 20 por página (hasta 50). Cada fila trae si coincide con un pedido y,
+//     si coincide, los días desde la compra y la entrega hasta la solicitud, y `dentroDelPlazo`:
+//     si llegó dentro de los 10 días corridos desde la entrega, o desde la compra si no figura
+//     entregado. Coincidir o no, y el plazo, son datos para Noah: ninguna solicitud se rechaza sola.
+//     `limitada: true` = llegó pasado el tope de 3 por día desde ese email: es válida, pero el
+//     comprador no recibió el código por email (hay que responderle a mano); Noah la recibió en
+//     el resumen diario y no en un aviso individual)
+//   verArrepentimiento(id): Promise<ResultadoArrepentimientoPanel>
+//     (lo mismo que la fila, más `historial`: cada cambio con quién y cuándo)
+//   cambiarEstadoArrepentimiento(id, estado, nota): Promise<ResultadoArrepentimientoPanel>
+//     (estado: "pendiente" | "en_curso" | "resuelta" | "rechazada". La nota es interna, hasta
+//     2000 caracteres; vacía la borra. Se puede guardar solo la nota con el mismo estado. Cada
+//     llamada deja un evento en el historial y devuelve la solicitud actualizada)
+
+export type {
+  DetalleArrepentimientoPanel,
+  EstadoArrepentimiento,
+  EventoArrepentimiento,
+  FilaArrepentimientoPanel,
+  PaginaArrepentimientos,
+} from "@/core/arrepentimiento/panel";
+
+export interface FiltroArrepentimientosPanel {
+  estado?: EstadoArrepentimiento | null;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export type ResultadoListaArrepentimientos =
+  { ok: true; lista: PaginaArrepentimientos } | Fallo<"no_autorizado">;
+
+export type ErrorArrepentimientoPanel =
+  "no_autorizado" | "no_existe" | "estado_invalido" | "nota_invalida";
+
+export type ResultadoArrepentimientoPanel =
+  { ok: true; solicitud: DetalleArrepentimientoPanel } | Fallo<ErrorArrepentimientoPanel>;
+
+// ─────────────────────────────── Panel: datos legales (app/acciones/panel/datos-legales.ts) ───────────────────────────────
+//
+//   verDatosLegalesPanel(): Promise<ResultadoVerDatosLegales>
+//     (los 14 datos editables, `preliminar`, `actualizadaEn` y `editadoPor` (email). Sin nada
+//     guardado devuelve los valores por defecto. `datos.actualizadas` es la fecha del último
+//     guardado en palabras ("17 de diciembre de 2026"), o null; no se edita)
+//   guardarDatosLegalesPanel(entrada: EntradaDatosLegales): Promise<ResultadoGuardarDatosLegales>
+//     (entrada: { datos: { campo: texto | null, ... }, preliminar: boolean }. Un campo que no
+//     se manda queda como estaba; vacío o solo espacios pasa a null, y la página muestra su
+//     marcador. Largo máximo por campo en DATOS_LEGALES.largoMaximo. CUIT con guiones y dígito
+//     verificador; email de contacto con formato común. Los campos de una línea (razón social,
+//     CUIT, localidad, email, plazo de cambio) no admiten saltos de línea. Si algo no es válido
+//     no guarda nada y devuelve `campo`. Al guardar, las páginas legales se actualizan solas y la
+//     fecha de "Última actualización" pasa a ser la de hoy. Sin cambios, `sinCambios: true` y
+//     no mueve la fecha)
+//
+// Solo para admin: sin sesión de admin devuelven Fallo<"no_autorizado">. Cada guardado queda en
+// la auditoría de la configuración con el email del admin y qué campos cambiaron (sin valores).
+// Los textos se muestran siempre como texto (React los escapa); el email va como link mailto
+// armado con hrefMailto.
+
+export type {
+  CampoLegal,
+  DatosLegales,
+  DatosLegalesEditables,
+  EntradaDatosLegales,
+  VistaDatosLegales,
+} from "@/core/legales/datos-legales";
+export {
+  CAMPOS_LEGALES,
+  DATOS_LEGALES,
+  NOMBRES_CAMPOS_LEGALES,
+} from "@/core/legales/datos-legales";
+
+export type ErrorDatosLegalesPanel =
+  "no_autorizado" | "muy_largo" | "cuit_invalido" | "email_invalido" | "dato_invalido";
+
+export type ResultadoVerDatosLegales = ({ ok: true } & VistaDatosLegales) | NoAutorizado;
+
+export type FalloDatosLegales = Fallo<ErrorDatosLegalesPanel> & {
+  campo?: CampoLegal | "preliminar";
+};
+
+export type ResultadoGuardarDatosLegales =
+  ({ ok: true; sinCambios?: boolean } & VistaDatosLegales) | FalloDatosLegales;

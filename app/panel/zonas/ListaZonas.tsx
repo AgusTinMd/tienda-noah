@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Boton } from "@/componentes/Boton";
+import { NOMBRES_EMPRESA_ENVIO } from "@/app/acciones/tipos";
 import { formatearPrecio } from "@/componentes/formato";
 import { IconoAlerta, IconoSumar } from "@/componentes/iconos";
 import { Insignia } from "@/componentes/Insignia";
@@ -60,8 +61,8 @@ export function ListaZonas({
         </Boton>
       </div>
       <p className="mt-2 mb-4 leading-relaxed">
-        Un precio por pedido, sin importar cuántas cosas lleve. Cargalo con el cotizador de
-        Andreani.
+        Un precio por pedido y por empresa (Andreani o Correo Argentino), sin importar cuántas cosas
+        lleve. Cargalo con el cotizador de cada una.
         {zonas.length > 1
           ? " Arrastrá para elegir cuál gana si dos zonas comparten provincia."
           : null}
@@ -100,7 +101,7 @@ export function ListaZonas({
         <Tarjeta tono="banda" className="px-5 py-6 text-center">
           <h2 className="text-xl">Todavía no hay zonas</h2>
           <p className="mt-2 mb-4 leading-relaxed">
-            Armá la primera con las provincias, el precio y el plazo de Andreani.
+            Armá la primera con las provincias y el precio y el plazo de cada empresa.
           </p>
           <Boton href={hrefNuevaZona} icono={<IconoSumar />}>
             Cargar la primera zona
@@ -136,12 +137,17 @@ export function ListaZonas({
                     ? ` · ${z.codigosPostales.length === 1 ? "1 código postal" : `${z.codigosPostales.length} códigos postales`}`
                     : ""}
                 </p>
-                <p className="mt-1">
-                  <strong>{z.precio === 0 ? "Gratis" : formatearPrecio(z.precio)}</strong>
-                  {z.plazoEstimado ? (
-                    <span className="text-sm text-texto-suave"> · {z.plazoEstimado}</span>
-                  ) : null}
-                </p>
+                <ul className="mt-1">
+                  {z.tarifas.map((o) => (
+                    <li key={o.empresa}>
+                      <span className="text-sm">{NOMBRES_EMPRESA_ENVIO[o.empresa]}: </span>
+                      <strong>{o.precio === 0 ? "Gratis" : formatearPrecio(o.precio)}</strong>
+                      {o.plazoEstimado ? (
+                        <span className="text-sm text-texto-suave"> · {o.plazoEstimado}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
               </div>
               <Interruptor
                 etiqueta={`Zona ${z.nombre} activa`}

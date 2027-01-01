@@ -24,6 +24,13 @@ import {
   type TipoAviso,
   type TipoEmailPedido,
 } from "./tipos";
+import { NOMBRES_EMPRESA_ENVIO } from "../envios/tipos";
+import { empresaDelPedido, urlSeguimiento } from "../pedidos/seguimiento";
+
+function nombreEmpresa(pedido: Pedido): string | null {
+  const empresa = empresaDelPedido(pedido);
+  return empresa ? NOMBRES_EMPRESA_ENVIO[empresa] : null;
+}
 
 /** Lo que hace falta para los avisos a Noah por email. Sin esto, los avisos no se mandan. */
 export interface DependenciasAvisosEmail {
@@ -83,7 +90,8 @@ async function datosDelEmail(
     tieneDigitales: pedido.items.some((i) => i.formato === "digital"),
     tieneFisicos: pedido.items.some((i) => i.formato === "fisico"),
     numeroSeguimiento: pedido.numeroSeguimiento,
-    empresaEnvio: pedido.empresaEnvio,
+    empresaEnvio: nombreEmpresa(pedido),
+    urlSeguimiento: urlSeguimiento(empresaDelPedido(pedido), pedido.numeroSeguimiento),
     cancelacion:
       pedido.estado === "cancelado" && pedido.causaCancelacion
         ? {

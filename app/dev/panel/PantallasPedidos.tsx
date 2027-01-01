@@ -1,5 +1,6 @@
 "use client";
 
+import { NOMBRES_EMPRESA_ENVIO } from "@/app/acciones/tipos";
 import type { DetallePedidoPanel } from "@/app/acciones/tipos";
 import { DetallePedido } from "@/app/panel/pedidos/[id]/DetallePedido";
 
@@ -20,7 +21,10 @@ export function DetalleDePrueba({ pedido }: { pedido: DetallePedidoPanel }) {
             estado: "despachado",
             estadoTexto: "Despachado",
             numeroSeguimiento,
-            empresaEnvio: empresa || null,
+            empresaEnvio: empresa ?? pedido.empresaEnvio,
+            nombreEmpresaEnvio: empresa
+              ? NOMBRES_EMPRESA_ENVIO[empresa]
+              : pedido.nombreEmpresaEnvio,
             despachadoEn: new Date(),
             acciones: { ...pedido.acciones, despachar: false, marcarEntregado: true },
           },

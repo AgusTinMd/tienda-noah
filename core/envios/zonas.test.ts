@@ -16,8 +16,7 @@ function zona(datos: Partial<ZonaEnvio>): ZonaEnvio {
     nombre: `Zona ${id}`,
     provincias: [],
     codigosPostales: [],
-    precio: 1000,
-    plazoEstimado: "",
+    tarifas: [{ empresa: "andreani", precio: 1000, plazoEstimado: "" }],
     activa: true,
     orden: 0,
     ...datos,
@@ -58,8 +57,8 @@ describe("normalizarCodigoPostal", () => {
 });
 
 describe("zonaPara", () => {
-  const tucuman = zona({ nombre: "Tucumán", provincias: ["Tucumán"], precio: 2500 });
-  const noa = zona({ nombre: "NOA", provincias: ["Salta", "Jujuy"], precio: 4000 });
+  const tucuman = zona({ nombre: "Tucumán", provincias: ["Tucumán"] });
+  const noa = zona({ nombre: "NOA", provincias: ["Salta", "Jujuy"] });
 
   it("elige la zona por provincia", () => {
     expect(zonaPara([tucuman, noa], { provincia: "salta", codigoPostal: "4400" })?.nombre).toBe(

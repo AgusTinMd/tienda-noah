@@ -64,6 +64,12 @@ export interface RepositorioPedidos {
    * veces). Con `null` lo desmarca, para reintentar si el envío falló.
    */
   reclamarRecordatorio(id: string, enviadoEn: Date | null): Promise<boolean>;
+  /**
+   * Guarda el link de pago de Mercado Pago solo si el pedido sigue en pendiente_pago y todavía
+   * no tenía uno. Devuelve el link que quedó guardado (el de este llamado o el de otro que llegó
+   * antes), o null si el pedido ya no está pendiente de pago.
+   */
+  guardarLinkPago(id: string, url: string): Promise<string | null>;
   /** Pedidos despachados antes de `despachadosAntesDe`. */
   listarDespachadosAntesDe(despachadosAntesDe: Date): Promise<Pedido[]>;
 }

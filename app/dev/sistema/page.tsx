@@ -132,6 +132,7 @@ export default function SistemaDeDiseno() {
         nombre={cliente.nombre}
         enlaces={enlaces}
         cuenta={{ texto: "Mi cuenta", href: "/cuenta" }}
+        panel={{ texto: "Panel", href: "/panel" }}
         hrefCarrito="/carrito"
         cantidadCarrito={2}
       />

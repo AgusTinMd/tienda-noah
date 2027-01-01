@@ -10,7 +10,9 @@ export type ClaveSeccion =
   | "mail-club"
   | "zonas"
   | "resenas"
+  | "arrepentimientos"
   | "configuracion"
+  | "datos-legales"
   | "mas";
 
 export interface SeccionPanel {
@@ -41,11 +43,23 @@ export const secciones = {
   mailClub: seccion("mail-club", "Mail club", "mail-club", "Las cartas de cada mes"),
   zonas: seccion("zonas", "Zonas de envío", "zonas", "Precios de Andreani por provincia"),
   resenas: seccion("resenas", "Reseñas", "resenas", "Aprobar o rechazar las nuevas"),
+  arrepentimientos: seccion(
+    "arrepentimientos",
+    "Arrepentimientos",
+    "arrepentimientos",
+    "Pedidos de devolución, con plazo legal",
+  ),
   configuracion: seccion(
     "configuracion",
     "Configuración",
     "configuracion",
     "Datos para transferencias y avisos",
+  ),
+  datosLegales: seccion(
+    "datos-legales",
+    "Datos legales",
+    "datos-legales",
+    "Términos, privacidad y devoluciones",
   ),
   mas: seccion("mas", "Más", "mas"),
 } satisfies Record<string, SeccionPanel>;
@@ -59,7 +73,9 @@ export const seccionesLaterales: SeccionPanel[] = [
   secciones.mailClub,
   secciones.zonas,
   secciones.resenas,
+  secciones.arrepentimientos,
   secciones.configuracion,
+  secciones.datosLegales,
 ];
 
 /** Barra de abajo del celular: lo de todos los días, y el resto en "Más". */
@@ -76,7 +92,9 @@ export const seccionesDeMas: SeccionPanel[] = [
   secciones.mailClub,
   secciones.zonas,
   secciones.resenas,
+  secciones.arrepentimientos,
   secciones.configuracion,
+  secciones.datosLegales,
 ];
 
 /**

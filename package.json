@@ -21,7 +21,8 @@
     "storage:preparar": "tsx infra/storage/preparar-buckets.ts",
     "cron:programar": "tsx infra/cron/programar-supabase.ts",
     "admin:asignar": "tsx infra/cuentas/asignar-admin.ts",
-    "digital:archivos": "tsx infra/digitales/archivos-digitales.ts"
+    "digital:archivos": "tsx infra/digitales/archivos-digitales.ts",
+    "envios:tarifas-correo": "tsx infra/envios/cargar-tarifas-correo.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

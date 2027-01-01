@@ -25,6 +25,7 @@ function nuevo(datos: Partial<NuevoPedido> = {}): NuevoPedido {
     costoEnvio: 0,
     total: 1000,
     zonaEnvioId: null,
+    empresaEnvio: null,
     medioPago: "transferencia",
     estado: "pendiente_pago",
     venceEn: en(48),

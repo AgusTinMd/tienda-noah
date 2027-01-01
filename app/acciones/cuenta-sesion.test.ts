@@ -56,3 +56,15 @@ describe("emailVerificado en el usuario de la sesión", () => {
     });
   });
 });
+
+describe("rol del usuario de la sesión", () => {
+  it("se lee de la base: recibir o perder el rol se ve sin volver a ingresar", async () => {
+    sesion.sesionActual.mockResolvedValue(ANA);
+    usuarios.porId.mockResolvedValue({ ...enBase(null), rol: "admin" });
+    expect(await sesionActual()).toMatchObject({ rol: "admin", esAdmin: true });
+
+    sesion.sesionActual.mockResolvedValue({ ...ANA, rol: "admin" });
+    usuarios.porId.mockResolvedValue(enBase(null));
+    expect(await sesionActual()).toMatchObject({ rol: "cliente", esAdmin: false });
+  });
+});

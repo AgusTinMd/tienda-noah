@@ -1,4 +1,6 @@
-import { urlSeguimiento } from "./seguimiento";
+import type { DescargaPanel } from "../descargas/tipos";
+import type { EmpresaEnvio } from "../envios/tipos";
+import { empresaParaMostrar } from "./seguimiento";
 import type { Formato } from "../catalogo/tipos";
 import { multiplicar, type Centavos } from "../compartido/dinero";
 import { DURACION_LINK_COMPROBANTE_S } from "../pagos/transferencia";
@@ -93,8 +95,13 @@ export interface DetallePedidoPanel extends FilaPedidoPanel {
   /** Token del link público de seguimiento: /pedido/<token>. */
   token: string;
   numeroSeguimiento: string | null;
-  /** Empresa del envío (null en pedidos despachados antes de guardarla: Andreani). */
-  empresaEnvio: string | null;
+  /**
+   * Empresa del envío: la que eligió el cliente (o la que puso Noah al despachar). Null solo si
+   * no tiene envío. Sirve para preseleccionarla al despachar.
+   */
+  empresaEnvio: EmpresaEnvio | null;
+  /** Para mostrar: "Andreani", "Correo Argentino"; null si no hay envío. */
+  nombreEmpresaEnvio: string | null;
   /** Link para seguir el envío, o null si la empresa no tiene uno conocido. */
   urlSeguimiento: string | null;
   /** Id del pago de Mercado Pago, para buscarlo en su panel. */
@@ -115,6 +122,11 @@ export interface DetallePedidoPanel extends FilaPedidoPanel {
   comprobantesRechazados: ComprobanteRechazadoPanel[];
   /** Del más viejo al más nuevo. */
   historial: EventoPedidoPanel[];
+  /**
+   * Archivos digitales del pedido: cuántas veces se bajó cada uno y la primera vez. Un digital
+   * descargado no tiene derecho de arrepentimiento (art. 1116 CCyC). Vacío si no hay digitales.
+   */
+  descargas: DescargaPanel[];
 }
 
 const TEXTOS: Record<EstadoPedido, string> = {
@@ -200,6 +212,7 @@ export function detalleDelPedidoPanel(
   comprobante: { url: string; duracionSegundos: number } | null,
   /** Links firmados de los comprobantes rechazados, por id del evento. */
   linksRechazados: ReadonlyMap<string, string> = new Map(),
+  descargas: DescargaPanel[] = [],
 ): DetallePedidoPanel {
   return {
     ...filaDelPedidoPanel(pedido, prefijo, ahora),
@@ -216,8 +229,7 @@ export function detalleDelPedidoPanel(
     costoEnvio: pedido.costoEnvio,
     token: pedido.tokenSeguimiento,
     numeroSeguimiento: pedido.numeroSeguimiento,
-    empresaEnvio: pedido.empresaEnvio,
-    urlSeguimiento: urlSeguimiento(pedido.empresaEnvio, pedido.numeroSeguimiento),
+    ...empresaParaMostrar(pedido),
     mercadoPagoPago: pedido.mercadoPagoPago,
     causaCancelacion: pedido.causaCancelacion,
     motivoCancelacion: pedido.motivoCancelacion,
@@ -244,5 +256,6 @@ export function detalleDelPedidoPanel(
       detalle: e.detalle,
       en: e.en,
     })),
+    descargas,
   };
 }

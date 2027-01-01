@@ -1,3 +1,4 @@
+import { emailValido } from "../cuentas/reglas";
 import type { Configuracion } from "./tipos";
 
 export const CONFIGURACION = {
@@ -46,9 +47,8 @@ export function aliasValido(alias: string): boolean {
   return /^[A-Za-z0-9.-]{6,20}$/.test(alias);
 }
 
-export function emailValido(email: string): boolean {
-  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
+/** El mismo criterio que en las cuentas (ver core/cuentas/reglas.ts). */
+export { emailValido };
 
 /** Teléfono de 8 a 15 dígitos; se aceptan espacios, guiones, paréntesis y un + adelante. */
 export function telefonoValido(telefono: string): boolean {

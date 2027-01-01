@@ -1,6 +1,13 @@
 import type { Centavos } from "../compartido/dinero";
 import type { Reloj } from "../puertos/reloj";
-import type { ZonaEnvio } from "./tipos";
+import {
+  EMPRESAS_ENVIO,
+  esEmpresaEnvio,
+  NOMBRES_EMPRESA_ENVIO,
+  type EmpresaEnvio,
+  type TarifaEnvio,
+  type ZonaEnvio,
+} from "./tipos";
 import { claveProvincia, normalizarEntradaCodigo, PROVINCIAS, rangoDe } from "./zonas";
 
 /*
@@ -15,9 +22,8 @@ export interface DatosZona {
   provincias: string[];
   /** Códigos sueltos ("4000" o el CPA "T4000ABC") o rangos ("4000-4199"). */
   codigosPostales: string[];
-  /** Precio único por pedido; 0 es envío gratis. */
-  precio: Centavos;
-  plazoEstimado: string;
+  /** Una por empresa que envía a la zona (al menos una). Precio por pedido; 0 es gratis. */
+  tarifas: TarifaEnvio[];
   activa: boolean;
 }
 
@@ -49,6 +55,8 @@ export type ErrorZona =
   | "nombre_largo"
   | "precio_invalido"
   | "plazo_largo"
+  | "sin_tarifas"
+  | "empresa_invalida"
   | "provincia_invalida"
   | "codigo_invalido"
   | "sin_cobertura"
@@ -62,13 +70,40 @@ export interface ConflictoZona {
   zona: string;
 }
 
+type ErrorTarifa = "precio_invalido" | "plazo_largo" | "empresa_invalida";
+
 type Fallo =
-  | { ok: false; error: Exclude<ErrorZona, "codigo_en_otra_zona"> }
+  | { ok: false; error: Exclude<ErrorZona, "codigo_en_otra_zona" | ErrorTarifa> }
+  /** `empresa`: la tarifa con el problema (sin ella, una empresa que no existe). */
+  | { ok: false; error: ErrorTarifa; empresa?: EmpresaEnvio }
   | { ok: false; error: "codigo_en_otra_zona"; conflicto: ConflictoZona };
 export type ResultadoZona = { ok: true; zona: ZonaEnvio } | Fallo;
 export type ResultadoSimpleZona = { ok: true } | Fallo;
 
-const fallo = (error: Exclude<ErrorZona, "codigo_en_otra_zona">): Fallo => ({ ok: false, error });
+const fallo = (error: Exclude<ErrorZona, "codigo_en_otra_zona" | ErrorTarifa>): Fallo => ({
+  ok: false,
+  error,
+});
+
+/** Tarifas válidas, sin repetir empresa, con el plazo recortado y en el orden de las empresas. */
+function validarTarifas(
+  tarifas: readonly TarifaEnvio[],
+): { ok: true; tarifas: TarifaEnvio[] } | Fallo {
+  if (tarifas.length === 0) return fallo("sin_tarifas");
+  const porEmpresa = new Map<EmpresaEnvio, TarifaEnvio>();
+  for (const t of tarifas) {
+    if (!esEmpresaEnvio(t.empresa)) return { ok: false, error: "empresa_invalida" };
+    const { empresa } = t;
+    if (porEmpresa.has(empresa)) return { ok: false, error: "empresa_invalida", empresa };
+    if (!Number.isInteger(t.precio) || t.precio < 0) {
+      return { ok: false, error: "precio_invalido", empresa };
+    }
+    const plazoEstimado = (t.plazoEstimado ?? "").trim();
+    if (plazoEstimado.length > ZONAS.maxPlazo) return { ok: false, error: "plazo_largo", empresa };
+    porEmpresa.set(empresa, { empresa, precio: t.precio, plazoEstimado });
+  }
+  return { ok: true, tarifas: EMPRESAS_ENVIO.flatMap((e) => porEmpresa.get(e) ?? []) };
+}
 
 /** Nombre oficial de la provincia, o null si no es una de las 24. */
 function provinciaOficial(nombre: string): string | null {
@@ -81,9 +116,8 @@ function validar(d: DatosZona): { ok: true; datos: DatosZona } | Fallo {
   const nombre = d.nombre.trim();
   if (!nombre) return fallo("falta_nombre");
   if (nombre.length > ZONAS.maxNombre) return fallo("nombre_largo");
-  if (!Number.isInteger(d.precio) || d.precio < 0) return fallo("precio_invalido");
-  const plazoEstimado = d.plazoEstimado.trim();
-  if (plazoEstimado.length > ZONAS.maxPlazo) return fallo("plazo_largo");
+  const t = validarTarifas(d.tarifas ?? []);
+  if (!t.ok) return t;
 
   const provincias = new Set<string>();
   for (const p of d.provincias) {
@@ -104,7 +138,7 @@ function validar(d: DatosZona): { ok: true; datos: DatosZona } | Fallo {
     datos: {
       ...d,
       nombre,
-      plazoEstimado,
+      tarifas: t.tarifas,
       provincias: PROVINCIAS.filter((p) => provincias.has(p)),
       codigosPostales: [...codigos].sort(),
     },
@@ -180,10 +214,17 @@ export async function crearZona(
 function describir(antes: ZonaEnvio, despues: DatosZona): string[] {
   const partes: string[] = [];
   if (antes.nombre !== despues.nombre) partes.push(`nombre "${despues.nombre}"`);
-  if (antes.precio !== despues.precio) {
-    partes.push(`precio ${pesos(antes.precio)} → ${pesos(despues.precio)}`);
+  for (const empresa of EMPRESAS_ENVIO) {
+    const nombre = NOMBRES_EMPRESA_ENVIO[empresa];
+    const a = antes.tarifas.find((t) => t.empresa === empresa);
+    const d = despues.tarifas.find((t) => t.empresa === empresa);
+    if (a && !d) partes.push(`sacó ${nombre}`);
+    else if (!a && d) partes.push(`sumó ${nombre} (${pesos(d.precio)})`);
+    else if (a && d) {
+      if (a.precio !== d.precio) partes.push(`${nombre} ${pesos(a.precio)} → ${pesos(d.precio)}`);
+      if (a.plazoEstimado !== d.plazoEstimado) partes.push(`plazo de ${nombre}`);
+    }
   }
-  if (antes.plazoEstimado !== despues.plazoEstimado) partes.push("plazo");
   if (antes.provincias.join() !== despues.provincias.join()) partes.push("provincias");
   if (antes.codigosPostales.join() !== despues.codigosPostales.join()) {
     partes.push("códigos postales");

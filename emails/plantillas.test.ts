@@ -22,6 +22,7 @@ function datos(cambios: Partial<DatosEmailPedido> = {}): DatosEmailPedido {
     tieneFisicos: true,
     numeroSeguimiento: null,
     empresaEnvio: null,
+    urlSeguimiento: null,
     cancelacion: null,
     motivoRechazo: null,
     ...cambios,
@@ -91,6 +92,22 @@ describe("plantillas de emails", () => {
     expect(otra.texto).not.toContain("Andreani");
     expect(otra.html).toContain("Correo &lt;Argentino&gt;");
     expect(otra.html).not.toContain("<Argentino>");
+  });
+
+  it("el despacho por Correo Argentino nombra su página, y suma el link si se conoce", () => {
+    const correo = plantillasPedido.pedido_despachado(
+      datos({ numeroSeguimiento: "CP1", empresaEnvio: "Correo Argentino" }),
+    );
+    expect(correo.texto).toContain("ya salió por Correo Argentino");
+    expect(correo.texto).toContain("correoargentino.com.ar");
+    const conLink = plantillasPedido.pedido_despachado(
+      datos({
+        numeroSeguimiento: "CP1",
+        empresaEnvio: "Correo Argentino",
+        urlSeguimiento: "https://seguimiento.test/CP1",
+      }),
+    );
+    expect(conLink.texto).toContain("https://seguimiento.test/CP1");
   });
 
   it("la cancelación explica la causa y muestra el motivo que escribió Noah", () => {

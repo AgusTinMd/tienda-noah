@@ -6,6 +6,7 @@ import type {
   ResultadoSimpleZona,
   ResultadoZona,
 } from "@/core/envios/panel-zonas";
+import type { TarifaEnvio } from "@/core/envios/tipos";
 import { panelZonas } from "@/infra/panel-zonas";
 import { usuarioAdmin } from "@/infra/sesion";
 import { MENSAJES_ZONAS } from "../mensajes";
@@ -38,6 +39,7 @@ function fallo(
     ok: false,
     error: r.error as ErrorZonaPanel,
     mensaje: MENSAJES_ZONAS[r.error as Exclude<ErrorZonaPanel, "codigo_en_otra_zona">],
+    ...("empresa" in r && r.empresa ? { empresa: r.empresa } : {}),
   };
 }
 
@@ -52,13 +54,25 @@ const textos = (v: unknown, max: number) =>
     : [];
 const numero = (v: unknown) => (typeof v === "number" ? v : NaN);
 
+/** Cada tarifa con sus tres campos; core valida la empresa, el precio y el plazo. */
+const tarifas = (v: unknown): TarifaEnvio[] =>
+  Array.isArray(v)
+    ? v.slice(0, 10).map((t) => {
+        const o = (t && typeof t === "object" ? t : {}) as Record<string, unknown>;
+        return {
+          empresa: texto(o.empresa, 40) as TarifaEnvio["empresa"],
+          precio: numero(o.precio),
+          plazoEstimado: texto(o.plazoEstimado, 100),
+        };
+      })
+    : [];
+
 function limpiar(e: Partial<DatosZonaEntrada>): Partial<DatosZona> {
   const c: Partial<DatosZona> = {};
   if (e.nombre !== undefined) c.nombre = texto(e.nombre, 100);
   if (e.provincias !== undefined) c.provincias = textos(e.provincias, 60);
   if (e.codigosPostales !== undefined) c.codigosPostales = textos(e.codigosPostales, 30);
-  if (e.precio !== undefined) c.precio = numero(e.precio);
-  if (e.plazoEstimado !== undefined) c.plazoEstimado = texto(e.plazoEstimado, 100);
+  if (e.tarifas !== undefined) c.tarifas = tarifas(e.tarifas);
   if (e.activa !== undefined) c.activa = e.activa === true;
   return c;
 }
@@ -90,8 +104,7 @@ export async function crearZona(datos: DatosZonaEntrada): Promise<ResultadoZonaP
         nombre: d.nombre ?? "",
         provincias: d.provincias ?? [],
         codigosPostales: d.codigosPostales ?? [],
-        precio: d.precio ?? NaN,
-        plazoEstimado: d.plazoEstimado ?? "",
+        tarifas: d.tarifas ?? [],
         activa: datos?.activa === undefined ? true : d.activa!,
       },
       admin,

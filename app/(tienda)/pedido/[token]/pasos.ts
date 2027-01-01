@@ -6,7 +6,12 @@ const pagado: EstadoPedido[] = ["pagado", "despachado", "entregado"];
 
 type DatosPasos = Pick<
   VistaPedido,
-  "estado" | "creadoEn" | "direccion" | "descargaPendiente" | "numeroSeguimiento" | "empresaEnvio"
+  | "estado"
+  | "creadoEn"
+  | "direccion"
+  | "descargaPendiente"
+  | "numeroSeguimiento"
+  | "nombreEmpresaEnvio"
 >;
 
 /**
@@ -34,7 +39,7 @@ export function pasosDe(pedido: DatosPasos): PasoPedido[] {
   }
   const salio = pedido.estado === "despachado" || pedido.estado === "entregado";
   const seguimiento = pedido.numeroSeguimiento
-    ? `${pedido.empresaEnvio ?? "Andreani"}, envío ${pedido.numeroSeguimiento}`
+    ? `${pedido.nombreEmpresaEnvio ?? "Andreani"}, envío ${pedido.numeroSeguimiento}`
     : undefined;
   if (salio) {
     pasos.push({

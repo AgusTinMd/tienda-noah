@@ -89,4 +89,16 @@ describe("cuentas con Prisma", () => {
     await intentos.limpiar("ingreso:email:a@x.com");
     expect(await db.intentoIngreso.count()).toBe(0);
   });
+
+  it("purga los intentos anteriores a un momento, de cualquier clave", async () => {
+    await db.intentoIngreso.createMany({
+      data: [
+        { clave: "ingreso:email:a@x.com", creadoEn: new Date("2026-12-08T10:00:00Z") },
+        { clave: "registro:ip:1.1.1.1", creadoEn: new Date("2026-12-09T10:00:00Z") },
+        { clave: "ingreso:email:a@x.com", creadoEn: new Date("2026-12-10T14:00:00Z") },
+      ],
+    });
+    expect(await intentos.purgarAnterioresA(new Date("2026-12-10T00:00:00Z"))).toBe(2);
+    expect(await db.intentoIngreso.count()).toBe(1);
+  });
 });

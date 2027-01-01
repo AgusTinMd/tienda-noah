@@ -44,6 +44,8 @@ model User {
   resenas              Resena[]
   suscripcionesPush    SuscripcionPush[]
 
+  eventosArrepentimiento EventoArrepentimiento[]
+
   @@map("usuarios")
 }
 
@@ -210,20 +212,43 @@ model EdicionMailClub {
 // ───────────────────────────────────── Envíos ─────────────────────────────────────
 
 model ZonaEnvio {
-  id              String   @id @default(cuid())
+  id              String        @id @default(cuid())
   nombre          String
   provincias      String[]
   /// Opcional: códigos postales que entran en la zona aunque su provincia no esté.
-  codigosPostales String[] @default([])
+  codigosPostales String[]      @default([])
+  /// Precio y plazo por empresa; una empresa sin tarifa no se ofrece en la zona.
+  tarifas         TarifaEnvio[]
+  /// Versión anterior (expand/contract): precio único, igual a la tarifa de Andreani. Se borra en
+  /// prisma/pendientes/ cuando la release llegue a main.
   precio          Int
-  plazoEstimado   String   @default("")
+  plazoEstimado   String        @default("")
   /// Las zonas inactivas no se usan para cotizar.
-  activa          Boolean  @default(true)
+  activa          Boolean       @default(true)
   /// Desempate cuando una dirección cae en dos zonas: gana la de menor orden.
-  orden           Int      @default(0)
+  orden           Int           @default(0)
   pedidos         Pedido[]
 
   @@map("zonas_envio")
+}
+
+/// Empresas de envío que puede elegir el cliente.
+enum EmpresaEnvio {
+  andreani
+  correo_argentino
+}
+
+model TarifaEnvio {
+  id            String       @id @default(cuid())
+  zonaId        String
+  zona          ZonaEnvio    @relation(fields: [zonaId], references: [id], onDelete: Cascade)
+  empresa       EmpresaEnvio
+  /// Precio único por pedido, en centavos (0 = gratis).
+  precio        Int
+  plazoEstimado String       @default("")
+
+  @@unique([zonaId, empresa])
+  @@map("tarifas_envio")
 }
 
 // ───────────────────────────────────── Pedidos ─────────────────────────────────────
@@ -289,7 +314,9 @@ model Pedido {
   mercadoPagoPreferencia String?
   mercadoPagoPago        String?
   numeroSeguimiento      String?
-  /// Empresa del envío si Noah la indicó al despachar; null: Andreani.
+  /// Empresa elegida por el cliente (Noah la puede cambiar al despachar), con su nombre
+  /// ("Andreani", "Correo Argentino"). Texto mientras la versión anterior comparta la base; pasa
+  /// al enum en prisma/pendientes/. Null: sin envío, o pedido viejo (Andreani).
   empresaEnvio           String?
   /// Token del link público de seguimiento (/pedido/[token]).
   tokenSeguimiento       String            @unique
@@ -314,6 +341,8 @@ model Pedido {
   emails                 EmailPedido[]
   eventos                EventoPedido[]
   resenas                Resena[]
+
+  solicitudesArrepentimiento SolicitudArrepentimiento[]
 
   @@index([estado, venceEn])
   @@index([usuarioId])
@@ -343,7 +372,10 @@ model Descarga {
   id                String         @id @default(cuid())
   pedidoId          String
   archivoDigitalId  String
+  /// Veces que se bajó (cada clic en el link de la tienda).
   cantidadDescargas Int            @default(0)
+  /// Primera vez que se bajó: un digital descargado no tiene arrepentimiento (art. 1116 CCyC).
+  primeraDescargaEn DateTime?
   pedido            Pedido         @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   archivoDigital    ArchivoDigital @relation(fields: [archivoDigitalId], references: [id], onDelete: Restrict)
 
@@ -526,6 +558,35 @@ model ConfigTienda {
   @@map("config_tienda")
 }
 
+/// Datos de las páginas legales que Noah edita en el panel. Una sola fila (id = 1); si no existe,
+/// las páginas usan los valores por defecto de cliente/legales.ts. Cada guardado deja además una
+/// línea en cambios_configuracion.
+model DatosLegales {
+  id                        Int       @id @default(1)
+  razonSocial               String?
+  cuit                      String?
+  localidad                 String?
+  emailContacto             String?
+  plazoCambio               String?
+  condicionesCambio         String?
+  devolucionDigitales       String?
+  devolucionArrepentimiento String?
+  reintegro                 String?
+  productoFallado           String?
+  licenciaDigitales         String?
+  conservacionDatos         String?
+  plazoArrepentimientos     String?
+  analitica                 String?
+  /// True mientras las políticas sean una propuesta sin confirmar.
+  preliminar                Boolean   @default(true)
+  /// Último guardado desde el panel: es la "Última actualización" de las páginas.
+  actualizadaEn             DateTime?
+  /// Email de quien guardó por última vez.
+  editadoPor                String?
+
+  @@map("datos_legales")
+}
+
 /// Auditoría de la configuración: quién cambió qué y cuándo. Los datos bancarios van enmascarados.
 model CambioConfiguracion {
   id        String   @id @default(cuid())
@@ -584,4 +645,64 @@ model CambioCatalogo {
 
   @@index([entidad, entidadId, creadoEn])
   @@map("cambios_catalogo")
+}
+
+// ──────────────────────────────── Botón de arrepentimiento ────────────────────────────────
+
+/// Solicitud de revocar una compra (Res. 424/2020). No se rechaza por el pedido: la evalúa Noah.
+model SolicitudArrepentimiento {
+  id               String                  @id @default(cuid())
+  /// Código del trámite que se le da al comprador.
+  codigo           String                  @unique
+  /// El número de pedido tal como lo escribió.
+  numeroPedido     String
+  email            String
+  nombre           String
+  motivo           String?
+  /// El pedido con ese número y ese email, si existe.
+  pedidoId         String?
+  pedido           Pedido?                 @relation(fields: [pedidoId], references: [id], onDelete: SetNull)
+  creadaEn         DateTime                @default(now())
+  /// Cuándo salió el email con el código al comprador.
+  emailCompradorEn DateTime?
+  /// Cuándo salió el aviso a Noah (individual, o en el resumen del cron si es limitada).
+  avisoNoahEn      DateTime?
+  /// Llegó pasado el tope por email: sin emails individuales, va en el resumen diario a Noah.
+  limitada         Boolean                 @default(false)
+  /// Seguimiento de Noah en el panel.
+  estado           EstadoArrepentimiento   @default(pendiente)
+  /// Nota interna de Noah (no la ve el comprador).
+  nota             String?
+  /// Último cambio de estado o de nota.
+  actualizadaEn    DateTime?
+  eventos          EventoArrepentimiento[]
+
+  @@index([creadaEn])
+  @@index([estado, creadaEn])
+  @@map("solicitudes_arrepentimiento")
+}
+
+enum EstadoArrepentimiento {
+  pendiente
+  en_curso
+  resuelta
+  rechazada
+}
+
+/// Historial de una solicitud de arrepentimiento: cada cambio de estado o de nota en el panel.
+model EventoArrepentimiento {
+  id             String                   @id @default(cuid())
+  solicitudId    String
+  de             EstadoArrepentimiento
+  a              EstadoArrepentimiento
+  nota           String?
+  /// Si se borra la cuenta, queda el email.
+  actorUsuarioId String?
+  actorEmail     String
+  creadoEn       DateTime                 @default(now())
+  solicitud      SolicitudArrepentimiento @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  actorUsuario   User?                    @relation(fields: [actorUsuarioId], references: [id], onDelete: SetNull)
+
+  @@index([solicitudId, creadoEn])
+  @@map("eventos_arrepentimiento")
 }

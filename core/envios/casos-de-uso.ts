@@ -1,22 +1,42 @@
 import type { Formato } from "../catalogo/tipos";
 import type { Centavos } from "../compartido/dinero";
-import type { Cotizacion, CotizadorEnvio, Destino, RepositorioZonas } from "./puertos";
+import type {
+  Cotizacion,
+  CotizadorEnvio,
+  Destino,
+  OpcionCotizada,
+  RepositorioZonas,
+} from "./puertos";
+import { EMPRESAS_ENVIO, type EmpresaEnvio } from "./tipos";
 import { zonaPara } from "./zonas";
 
-/** Cotizador por tabla de zonas: un solo precio por pedido según la zona del destino. */
+/**
+ * Cotizador por tabla de zonas: la zona del destino y, en ella, un precio por pedido para cada
+ * empresa con tarifa. De la más barata a la más cara; a igual precio, el orden de EMPRESAS_ENVIO.
+ */
 export class CotizadorPorZonas implements CotizadorEnvio {
   constructor(private readonly zonas: RepositorioZonas) {}
 
   async cotizar(destino: Destino): Promise<Cotizacion | null> {
     const zona = zonaPara(await this.zonas.listarActivas(), destino);
-    if (!zona) return null;
-    return {
-      zonaEnvioId: zona.id,
-      costo: zona.precio,
-      nombreZona: zona.nombre,
-      plazoEstimado: zona.plazoEstimado,
-    };
+    if (!zona || zona.tarifas.length === 0) return null;
+    const opciones = zona.tarifas
+      .map((t) => ({ empresa: t.empresa, costo: t.precio, plazoEstimado: t.plazoEstimado }))
+      .sort(
+        (a, b) =>
+          a.costo - b.costo ||
+          EMPRESAS_ENVIO.indexOf(a.empresa) - EMPRESAS_ENVIO.indexOf(b.empresa),
+      );
+    return { zonaEnvioId: zona.id, nombreZona: zona.nombre, opciones };
   }
+}
+
+/** La opción de la empresa elegida en una cotización, o null si esa empresa no envía ahí. */
+export function opcionElegida(
+  cotizacion: Cotizacion,
+  empresa: EmpresaEnvio,
+): OpcionCotizada | null {
+  return cotizacion.opciones.find((o) => o.empresa === empresa) ?? null;
 }
 
 /** Texto por defecto cuando no hay envío a la dirección (lo puede reemplazar la interfaz). */
@@ -31,7 +51,7 @@ export type ResultadoCotizacionEnvio =
 
 /**
  * Envío para el checkout, antes de crear el pedido. Solo digitales: sin envío y costo 0.
- * Con físicos: precio de la zona; si la dirección no cae en ninguna zona activa, no se puede
+ * Con físicos: las opciones por empresa de la zona; si la dirección no cae en ninguna zona activa, no se puede
  * seguir. `crearPedido` vuelve a cotizar al guardar, con el mismo cotizador.
  */
 export async function cotizarEnvio(

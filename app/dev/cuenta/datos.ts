@@ -14,6 +14,8 @@ export const pedidosDePrueba: PedidoDeCuenta[] = [
     medioPago: "mercadopago",
     total: 1_285_000,
     productos: ["Print café", "Carta de diciembre", "Gato con corona (PNG)"],
+    empresaEnvio: "andreani",
+    nombreEmpresaEnvio: "Andreani",
   },
   {
     token: "prueba-1031",
@@ -26,6 +28,8 @@ export const pedidosDePrueba: PedidoDeCuenta[] = [
     medioPago: "transferencia",
     total: 450_000,
     productos: ["Print amigas"],
+    empresaEnvio: "andreani",
+    nombreEmpresaEnvio: "Andreani",
   },
   {
     token: "prueba-1012",
@@ -45,6 +49,8 @@ export const pedidosDePrueba: PedidoDeCuenta[] = [
     medioPago: "mercadopago",
     total: 160_000,
     productos: ["Gato gris (PNG)", "Gato negro (PNG)"],
+    empresaEnvio: null,
+    nombreEmpresaEnvio: null,
   },
   {
     token: "prueba-0987",
@@ -61,6 +67,8 @@ export const pedidosDePrueba: PedidoDeCuenta[] = [
     medioPago: "transferencia",
     total: 980_000,
     productos: ["Gato naranja", "Gato gris", "Llavero luna", "Pin estrella", "Print árbol"],
+    empresaEnvio: "andreani",
+    nombreEmpresaEnvio: "Andreani",
   },
   {
     token: "prueba-0950",
@@ -73,6 +81,8 @@ export const pedidosDePrueba: PedidoDeCuenta[] = [
     medioPago: "transferencia",
     total: 300_000,
     productos: ["Sticker sol"],
+    empresaEnvio: "andreani",
+    nombreEmpresaEnvio: "Andreani",
   },
 ];
 

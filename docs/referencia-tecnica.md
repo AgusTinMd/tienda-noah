@@ -47,15 +47,19 @@ import { checkout, PROVINCIAS } from "@/infra/checkout";
 // En el checkout, antes de crear el pedido:
 const envio = await checkout.cotizarEnvio(["fisico", "digital"], { provincia, codigoPostal });
 // Solo digitales → { ok: true, requiereEnvio: false, costo: 0 }
+// Con físicos → { ok: true, requiereEnvio: true, nombreZona, opciones: [{ empresa, costo, plazoEstimado }] }
+//   (una por empresa con tarifa en la zona, de la más barata a la más cara)
 // Sin zona → { ok: false, error: "sin_envio", mensaje } (el checkout no puede seguir)
 
-// Al confirmar (vuelve a cotizar y guarda costo y zona en el pedido):
-const resultado = await checkout.crearPedido(datos);
+// Al confirmar con la empresa elegida (vuelve a cotizar y guarda zona, empresa y su costo):
+const resultado = await checkout.crearPedido({ ...datos, empresaEnvio: "correo_argentino" });
 ```
 
 Reglas de la tabla de zonas (`core/envios/zonas.ts`):
 
-- Un solo precio por pedido, el de la zona.
+- Un precio por pedido para cada empresa de envío (Andreani y Correo Argentino), según las tarifas de la zona (tabla `tarifas_envio`). Una empresa sin tarifa en la zona no se ofrece ahí.
+- El cliente elige la empresa. El servidor valida que esa empresa envíe a la zona y toma el precio de su propia cotización, nunca el que mande el navegador (`falta_empresa_envio` o `empresa_envio_no_disponible` si no).
+- Las empresas están en `EMPRESAS_ENVIO` (`core/envios/tipos.ts`). Sumar otra opción, como un retiro en sucursal, es agregarla ahí y al enum `EmpresaEnvio` de la base.
 - Solo cuentan las zonas activas.
 - El código postal (4 dígitos o CPA) gana sobre la provincia. Si dos zonas empatan, gana la de menor `orden`.
 - Una zona sin provincias ni códigos no cubre nada (no hay comodín): "Resto del país" lista sus provincias.
@@ -146,10 +150,10 @@ sesión.
 - **Archivos:** cada formato digital tiene uno o más archivos en el bucket `privado`, carpeta `digitales/<productoId>/`. Los comprobantes van en otra carpeta, `comprobantes/`.
 - **Sin archivo no se vende:** un formato digital sin archivo no aparece en la ficha ni se puede agregar al carrito. Un producto que solo es digital y no tiene archivo no se muestra.
 - **Descargas:** cuando el pedido se paga, se registra una descarga por cada archivo de los productos comprados en digital (tabla `descargas`). `verPedido(token)` trae los links en `pedido.descargas`:
-  - son links firmados de Supabase que vencen a las 24 horas;
-  - se arman de nuevo cada vez que se abre el pedido;
-  - el archivo se baja con su nombre;
+  - son links de la tienda, `/api/descargas/<id>?t=<token del pedido>&v=<vence>`, que vencen a las 24 horas y se arman de nuevo cada vez que se abre el pedido. Uno vencido lleva a `/pedido/<token>`, que da links nuevos;
+  - al hacer clic, la tienda registra la descarga y redirige a un link firmado de Supabase de 5 minutos, con el nombre del archivo;
   - no hay límite de descargas: el token del pedido ya es el secreto.
+- **Registro de descargas:** cada clic suma `cantidadDescargas` y la primera vez guarda `primeraDescargaEn` (art. 1116 CCyC: un digital descargado no tiene derecho de arrepentimiento). No cuentan los prefetch del navegador (`Sec-Purpose`/`Purpose: prefetch`) ni los `HEAD`. El detalle del pedido del panel lo muestra en `descargas` (archivo, producto, cantidad y primera fecha).
 - **Email:** el de pago confirmado manda a descargar desde `/pedido/<token>`. Además del panel, los archivos se pueden cargar por consola (ver la [guía de operación](operacion.md#archivos-digitales-por-consola)).
 
 ## Emails al comprador (Resend)
@@ -195,7 +199,8 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 - **Cambios:** confirmar o rechazar transferencia, cancelar (solo antes del pago), marcar entregado y marcar revisado un pago de Mercado Pago marcado para revisar (con nota opcional, sin cambiar el estado). Rechazar vuelve el pedido a pendiente de pago dentro del plazo original, con el stock reservado.
 - **Despacho:** `despacharPedido(id, numeroSeguimiento, empresa?)`, solo para pedidos pagados con productos físicos.
   - El pedido pasa a despachado ("En camino") y el comprador recibe el email con el número.
-  - `empresa` se indica solo si no es Andreani.
+  - Sin `empresa` queda la que eligió el cliente; con otra, la cambia. Los pedidos viejos sin empresa son de Andreani.
+  - Los links de seguimiento por empresa van en `PLANTILLAS_SEGUIMIENTO` (`core/pedidos/seguimiento.ts`); por ahora no hay ninguno confirmado.
   - Se marca entregado solo a los 15 días contados desde el despacho (`despachadoEn`), o antes desde el panel.
   - Las descargas de un pedido mixto se registran al pagarse y no cambian.
 - **Stock bajo:** el umbral es `ConfigTienda.umbralStockBajo` (3 por defecto).
@@ -208,6 +213,7 @@ Acciones en `app/acciones/panel/pedidos.ts`; el contrato está en `app/acciones/
 Acciones en `app/acciones/panel/zonas.ts`; el contrato está en `app/acciones/tipos.ts`. Es la misma tabla `zonas_envio` que usa el cotizador del checkout.
 
 - **Operaciones:** listar, crear, editar, pausar o reactivar, borrar (solo si ningún pedido la usó) y ordenar.
+- **Tarifas:** una por empresa que envía a la zona (al menos una), con precio en centavos y plazo. Al editar, la lista de tarifas se reemplaza entera.
 - **Provincias:** las 24 oficiales. Una provincia puede estar en dos zonas: gana la de más arriba.
 - **Códigos postales:** sueltos (`4000`, o el CPA `T4000ABC`) o rangos (`4000-4199`).
   - Ganan sobre la provincia.
@@ -246,6 +252,19 @@ Acciones en `app/acciones/panel/configuracion.ts`; el contrato está en `app/acc
   - Alias, titular y banco no se escriben: solo consta que cambiaron.
 - **Email de respuesta:** sigue en la variable `EMAIL_RESPONDER_A`, porque va atado al dominio configurado en Resend.
 - **Lógica:** `core/configuracion`.
+
+## Datos legales (admin)
+
+Acciones en `app/acciones/panel/datos-legales.ts`; el contrato está en `app/acciones/tipos.ts`. Los datos viven en `datos_legales`, una sola fila (`id = 1`).
+
+- **Qué se edita:** los 14 datos que usan las páginas de términos, privacidad, cambios y devoluciones y arrepentimiento (razón social, CUIT, localidad, email de contacto, plazos y políticas), y si la versión es preliminar.
+- **Validación:** largo máximo por campo, CUIT con guiones y dígito verificador, email con formato común, sin caracteres de control. Los campos de una línea no admiten saltos de línea. Un campo vacío pasa a null y la página muestra su marcador.
+- **Fecha de actualización:** no se edita. Es la del último guardado, en palabras y con el día de Argentina.
+- **Sin fila:** las páginas y el panel usan los valores por defecto de `cliente/legales.ts`, los mismos que carga la migración.
+- **Caché:** las páginas leen los datos en la visita (cada dato en su `<Suspense>`, con el valor por defecto mientras llega), así que `next build` no necesita la base. La lectura usa `"use cache"` con la etiqueta `datos-legales`; guardar desde el panel llama a `updateTag` y la próxima visita ya muestra lo nuevo.
+- **Si la lectura falla** (la base no responde o la tabla todavía no existe), las páginas salen con los valores por defecto y ese respaldo no se cachea.
+- **Auditoría:** cada guardado queda en `cambios_configuracion` con el email del admin y qué campos cambiaron, sin los valores. La fila guarda además quién editó por última vez.
+- **Lógica:** `core/legales`.
 
 ## Panel de catálogo (admin)
 
@@ -286,7 +305,9 @@ sesión.
 - **Baja con un clic:** cada email lleva un link de baja que no pide sesión y las cabeceras
   `List-Unsubscribe` y `List-Unsubscribe-Post` (RFC 8058). Gmail y Yahoo dan de baja con un
   `POST /api/newsletter/baja?token=…`; la página de baja usa `verBajaNewsletter` y
-  `darDeBajaNewsletter`.
+  `darDeBajaNewsletter`. El token de baja (`tokenBaja`) se guarda en texto plano, a diferencia
+  del de confirmación (hash SHA-256): hace falta para armar el link en cada envío, no vence y lo
+  único que permite es dar de baja esa suscripción.
 - **Plantilla:** `emails/plantillas-newsletter.ts`.
 
 ## Reseñas
@@ -306,10 +327,24 @@ Lógica en `core/resenas/resenas.ts`; acciones en `app/acciones/resenas.ts` y
 - **Ficha del producto:** las aprobadas, con promedio y cantidad, cacheadas con un tag por
   producto que se renueva al moderar.
 
+## Botón de arrepentimiento
+
+Res. 424/2020. Acción `solicitarArrepentimiento` en `app/acciones/arrepentimiento.ts`; el contrato está en `app/acciones/tipos.ts`. La lógica está en `core/arrepentimiento/arrepentimiento.ts`.
+
+- **Sin sesión**, con un límite de 5 solicitudes por hora por IP. Por email (normalizado) hay un tope de 3 por día: pasado ese tope la solicitud **se guarda igual**, con su código, pero marcada `limitada`. No sale el email al comprador ni el aviso individual a Noah; el cron `arrepentimientos` se las manda a Noah en un solo resumen. La respuesta es la misma en los dos casos, así que no deja saber si ese email ya pidió, nadie puede llenar de emails una casilla ajena y ningún arrepentimiento se pierde.
+- **El email al comprador no repite lo que se escribió** (nombre ni motivo), solo el número de pedido: cualquiera puede poner un email ajeno, y así no sirve para mandar texto o links a terceros.
+- **Nunca se rechaza por el pedido:** aunque el número o el email no coincidan, o hayan pasado los 10 días, la solicitud se guarda (tabla `solicitudes_arrepentimiento`) y la evalúa Noah. Si el número y el email coinciden con un pedido, queda vinculada (`pedidoId`).
+- **Código del trámite:** `ARR-` y 8 caracteres sin letras ni números que se confundan (`infra/codigo-tramite.ts`). Se muestra en pantalla y le llega por email al comprador.
+- **Emails:** salen después de responder. Al comprador, el código; a Noah (`ConfigTienda.emailAvisos`), la solicitud con el estado del pedido y los días desde la compra y la entrega. Cada uno guarda cuándo salió (`emailCompradorEn`, `avisoNoahEn`); lo que falla lo reintenta el cron `arrepentimientos`, así llega dentro de las 24 h que pide la norma.
+- **Plantillas:** `emails/plantillas-arrepentimiento.ts`.
+- **Panel:** `app/acciones/panel/arrepentimientos.ts` (solo admin; lógica en `core/arrepentimiento/panel.ts`). Lista paginada (más nuevas primero, filtro por estado) con si coincide con un pedido, los días desde la compra y la entrega y si llegó dentro de los 10 días; detalle con historial; y cambio de estado (`pendiente`, `en_curso`, `resuelta`, `rechazada`) con una nota interna. Cada cambio deja un evento en `eventos_arrepentimiento` con el admin y la fecha.
+
 ## Tareas programadas (crons)
 
 `GET /api/cron/<tarea>` con `Authorization: Bearer <CRON_SECRET>`. Tareas: `vencer-reservas`,
-`recordatorios`, `entregas` y `todas` (en ese orden). Se pueden correr varias veces sin efectos dobles.
+`recordatorios`, `entregas`, `emails`, `intentos`, `arrepentimientos` y `todas` (todas, en ese orden). Se pueden correr varias veces sin efectos dobles.
+`intentos` borra los intentos de ingreso y registro de más de 24 h (`LIMITES_CUENTAS.retencionIntentosMs`).
+`arrepentimientos` manda los emails del botón de arrepentimiento que no salieron, de solicitudes de hasta una semana, y el resumen a Noah de las limitadas (pasado el tope por email).
 
 
 - **Vercel Cron** (`vercel.json`): `/api/cron/todas` una vez por día, a las 06:00 de Argentina (el máximo del plan Hobby).

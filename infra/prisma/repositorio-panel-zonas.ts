@@ -1,17 +1,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { AdminZonas, DatosZona, RepositorioPanelZonas } from "@/core/envios/panel-zonas";
-import type { ZonaEnvio } from "@/core/envios/tipos";
+import { precioHeredado, type TarifaEnvio } from "@/core/envios/tipos";
+import { aZona, CON_TARIFAS } from "./zonas-mapeo";
 
-const aZona = (z: ZonaEnvio): ZonaEnvio => ({
-  id: z.id,
-  nombre: z.nombre,
-  provincias: z.provincias,
-  codigosPostales: z.codigosPostales,
-  precio: z.precio,
-  plazoEstimado: z.plazoEstimado,
-  activa: z.activa,
-  orden: z.orden,
-});
+const filasTarifas = (tarifas: readonly TarifaEnvio[]) =>
+  tarifas.map((t) => ({ empresa: t.empresa, precio: t.precio, plazoEstimado: t.plazoEstimado }));
 
 /**
  * Zonas de envío para el panel. La auditoría va a `cambios_configuracion`, con el detalle
@@ -23,16 +16,38 @@ export class RepositorioPanelZonasPrisma implements RepositorioPanelZonas {
   async listar() {
     const filas = await this.db.zonaEnvio.findMany({
       orderBy: [{ orden: "asc" }, { nombre: "asc" }],
+      include: CON_TARIFAS,
     });
     return filas.map(aZona);
   }
 
-  async crear(d: DatosZona & { orden: number }) {
-    return aZona(await this.db.zonaEnvio.create({ data: d }));
+  async crear({ tarifas, ...d }: DatosZona & { orden: number }) {
+    return aZona(
+      await this.db.zonaEnvio.create({
+        // El precio único sigue al día para la versión anterior, que comparte la base.
+        data: { ...d, ...precioHeredado(tarifas), tarifas: { create: filasTarifas(tarifas) } },
+        include: CON_TARIFAS,
+      }),
+    );
   }
 
-  async actualizar(id: string, cambios: Partial<DatosZona>) {
-    return aZona(await this.db.zonaEnvio.update({ where: { id }, data: cambios }));
+  /** `tarifas`, si viene, reemplaza la lista entera (en la misma escritura). */
+  async actualizar(id: string, { tarifas, ...cambios }: Partial<DatosZona>) {
+    return aZona(
+      await this.db.zonaEnvio.update({
+        where: { id },
+        data: {
+          ...cambios,
+          ...(tarifas
+            ? {
+                ...precioHeredado(tarifas),
+                tarifas: { deleteMany: {}, create: filasTarifas(tarifas) },
+              }
+            : {}),
+        },
+        include: CON_TARIFAS,
+      }),
+    );
   }
 
   async borrar(id: string) {

@@ -1,3 +1,4 @@
+import type { EmpresaEnvio } from "../envios/tipos";
 import type { Centavos } from "../compartido/dinero";
 import {
   productosParaResenar,
@@ -57,6 +58,13 @@ export interface PedidoDeCuenta {
   /** Nombres de los productos, sin repetir, en el orden del pedido. */
   productos: string[];
   /**
+   * Empresa del envío: la que eligió el cliente al comprar (Andreani en pedidos viejos). Null si
+   * el pedido es todo digital.
+   */
+  empresaEnvio: EmpresaEnvio | null;
+  /** Para mostrar: "Andreani", "Correo Argentino"; null si no hay envío. */
+  nombreEmpresaEnvio: string | null;
+  /**
    * Los productos que ya se pueden reseñar (pedido entregado, o pago si se compró en digital),
    * cada uno una vez, con la reseña propia si ya la dejó. Vacío si el pedido todavía no habilita.
    */
@@ -101,6 +109,8 @@ export async function listarMisPedidos(
         total: p.total,
         unidades: p.items.reduce((n, i) => n + i.cantidad, 0),
         productos: [...new Set(p.items.map((i) => i.nombreProducto))],
+        empresaEnvio: v.empresaEnvio,
+        nombreEmpresaEnvio: v.nombreEmpresaEnvio,
         productosParaResenar: productosParaResenar(paraResenar(p), propias),
       };
     });
@@ -165,13 +175,16 @@ export type ErrorCambioContrasenia =
 
 const claveCambio = (usuarioId: string) => `contrasenia:usuario:${usuarioId}`;
 
-/** Cambia la contraseña pidiendo la actual. Los errores con la actual cuentan como intentos. */
+/**
+ * Cambia la contraseña pidiendo la actual. Los errores con la actual cuentan como intentos. Cierra
+ * las demás sesiones de la cuenta; quien la cambió sigue adentro con una cookie nueva.
+ */
 export async function cambiarContrasenia(
   deps: DependenciasMiCuenta,
   usuarioId: string,
   actual: string,
   nueva: string,
-): Promise<{ ok: true } | { ok: false; error: ErrorCambioContrasenia }> {
+): Promise<{ ok: true; usuario: UsuarioSesion } | { ok: false; error: ErrorCambioContrasenia }> {
   if (typeof nueva !== "string" || !contraseniaValida(nueva)) {
     return { ok: false, error: "contrasenia_invalida" };
   }
@@ -189,11 +202,13 @@ export async function cambiarContrasenia(
     await deps.intentos.registrar(claveCambio(usuarioId), deps.reloj.ahora());
     return { ok: false, error: "contrasenia_incorrecta" };
   }
-  await deps.usuarios.actualizar(usuarioId, {
+  // Sube la versión de sesión: cierra las demás sesiones. Quien la cambió recibe una cookie nueva.
+  const actualizado = await deps.usuarios.actualizar(usuarioId, {
     passwordHash: await deps.hasheador.hashear(nueva),
+    versionSesion: usuario.versionSesion + 1,
   });
   await deps.intentos.limpiar(claveCambio(usuarioId));
-  return { ok: true };
+  return { ok: true, usuario: aSesion(actualizado) };
 }
 
 /** Lo que mira core/resenas de un pedido de la cuenta. */

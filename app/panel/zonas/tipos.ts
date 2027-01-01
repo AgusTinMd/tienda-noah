@@ -7,7 +7,9 @@ import type {
 
 export type { DatosZonaEntrada, FalloZona, ZonaPanel } from "@/app/acciones/tipos";
 
-export type CampoZona = "nombre" | "provincias" | "codigosPostales" | "precio" | "plazoEstimado";
+/** "precio" y "plazoEstimado" van en la fila de su empresa; "empresas", sobre todas. */
+export type CampoZona =
+  "nombre" | "provincias" | "codigosPostales" | "precio" | "plazoEstimado" | "empresas";
 
 /** En qué campo se muestra cada error del servidor. */
 export const CAMPO_DEL_ERROR: Partial<Record<ErrorZonaPanel, CampoZona>> = {
@@ -15,6 +17,8 @@ export const CAMPO_DEL_ERROR: Partial<Record<ErrorZonaPanel, CampoZona>> = {
   nombre_largo: "nombre",
   precio_invalido: "precio",
   plazo_largo: "plazoEstimado",
+  sin_tarifas: "empresas",
+  empresa_invalida: "empresas",
   provincia_invalida: "provincias",
   sin_cobertura: "provincias",
   codigo_invalido: "codigosPostales",

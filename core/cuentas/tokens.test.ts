@@ -97,6 +97,23 @@ describe("recuperar contraseña", () => {
     expect(TOKENS_CUENTA.recuperarMs).toBe(60 * MINUTO);
   });
 
+  it("manda el link a una cuenta aunque su email no pase el formato estricto del registro", async () => {
+    await usuarios.crear({
+      email: "a!b@empresa.com",
+      nombre: "AB",
+      rol: "cliente",
+      passwordHash: "hash:x",
+      emailVerificado: null,
+      imagen: null,
+    });
+    expect(await pedirRecuperacion(deps, "A!B@empresa.com", null)).toEqual({ ok: true });
+    expect(enviados.map((e) => e.para)).toEqual(["a!b@empresa.com"]);
+    expect(await pedirRecuperacion(deps, "sin arroba", null)).toEqual({
+      ok: false,
+      error: "email_invalido",
+    });
+  });
+
   it("si el email no tiene cuenta responde igual y no manda nada", async () => {
     expect(await pedirRecuperacion(deps, "nadie@example.com", null)).toEqual({ ok: true });
     expect(enviados).toEqual([]);

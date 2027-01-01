@@ -129,6 +129,7 @@ describe("detallePedidoPanel", () => {
         costoEnvio: 0,
         total: 0,
         zonaEnvioId: null,
+        empresaEnvio: null,
         medioPago: "transferencia",
         estado: "pendiente_pago",
         venceEn: null,

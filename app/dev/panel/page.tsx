@@ -4,6 +4,10 @@ import { cliente } from "@/cliente";
 import { Contador, MarcoPanel } from "@/app/panel/_piezas/MarcoPanel";
 import { pendientesDe, ResumenInicio } from "@/app/panel/_piezas/ResumenInicio";
 import { DetalleDePrueba } from "./PantallasPedidos";
+import { ListaArrepentimientos } from "@/app/panel/arrepentimientos/ListaArrepentimientos";
+import { leerVista as leerVistaArrepentimientos } from "@/app/panel/arrepentimientos/vista";
+import { arrepentimientosDePrueba, paginaDePrueba } from "./arrepentimientos";
+import { ArrepentimientoDePrueba } from "./PantallasArrepentimientos";
 import { leerVista } from "@/app/panel/pedidos/filtros";
 import { ListaPedidos } from "@/app/panel/pedidos/ListaPedidos";
 import { ListaProductos } from "@/app/panel/productos/ListaProductos";
@@ -12,6 +16,7 @@ import { ListaEdiciones } from "@/app/panel/mail-club/ListaEdiciones";
 import { edicionesDePrueba } from "./mail-club";
 import { EdicionDePrueba } from "./PantallasMailClub";
 import { ConfiguracionDePrueba } from "./PantallaConfiguracion";
+import { DatosLegalesDePrueba } from "./PantallaDatosLegales";
 import { ZonaDePrueba, ZonasDePrueba } from "./PantallasZonas";
 import { CategoriasDePrueba, FormularioDePrueba, OrdenDePrueba } from "./PantallasProductos";
 import { categoriasDePrueba, productoDePrueba, productosDePrueba } from "./productos";
@@ -77,6 +82,18 @@ function Pantalla({ p }: { p: Parametros }) {
   if (pantalla === "zona" || pantalla === "zona-nueva")
     return <ZonaDePrueba nueva={pantalla === "zona-nueva"} />;
   if (pantalla === "configuracion") return <ConfiguracionDePrueba />;
+  if (pantalla === "datos-legales") return <DatosLegalesDePrueba nuevo={p.nuevo !== undefined} />;
+  if (pantalla === "arrepentimientos") {
+    const vista = leerVistaArrepentimientos(p);
+    return (
+      <ListaArrepentimientos
+        vista={vista}
+        lista={paginaDePrueba(vista.estado, vista.pagina, p.vacia !== undefined)}
+      />
+    );
+  }
+  if (pantalla === "arrepentimiento")
+    return <ArrepentimientoDePrueba id={typeof p.id === "string" ? p.id : "arr-1"} />;
   if (pantalla === "orden") return <OrdenDePrueba productos={productosDePrueba} />;
   if (pantalla === "categorias") return <CategoriasDePrueba categorias={categoriasDePrueba} />;
   const detalle = detallesDePrueba[pantalla];
@@ -84,6 +101,11 @@ function Pantalla({ p }: { p: Parametros }) {
   return (
     <ResumenInicio
       resumen={p.vacio !== undefined ? resumenVacio : resumenDePrueba}
+      arrepentimientos={
+        p.vacio !== undefined
+          ? 0
+          : arrepentimientosDePrueba.filter((s) => s.estado === "pendiente").length
+      }
       nombre="Noah"
       fecha="Miércoles 9 de diciembre"
     />
@@ -99,6 +121,12 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
       contador={(className) => (
         <Contador cantidad={pendientesDe(resumenDePrueba)} className={className} />
       )}
+      contadorArrepentimientos={(className) => (
+        <Contador
+          cantidad={arrepentimientosDePrueba.filter((s) => s.estado === "pendiente").length}
+          className={className}
+        />
+      )}
       salir={<span className="font-extrabold text-texto-suave">Salir</span>}
       ruta={
         pantalla === "inicio"
@@ -109,11 +137,13 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
               ? "/panel/mail-club"
               : pantalla.startsWith("zona")
                 ? "/panel/zonas"
-                : pantalla === "configuracion"
-                  ? "/panel/configuracion"
-                  : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
-                    ? "/panel/productos"
-                    : "/panel/pedidos"
+                : pantalla.startsWith("arrepentimiento")
+                  ? "/panel/arrepentimientos"
+                  : pantalla === "configuracion" || pantalla === "datos-legales"
+                    ? `/panel/${pantalla}`
+                    : ["productos", "producto", "producto-nuevo", "orden"].includes(pantalla)
+                      ? "/panel/productos"
+                      : "/panel/pedidos"
       }
     >
       <Pantalla p={p} />
@@ -124,7 +154,8 @@ async function Vista({ searchParams }: Pick<PageProps<"/dev/panel">, "searchPara
 /**
  * ?pantalla=inicio (con ?vacio), pedidos (con ?vacia, ?ver=, ?q=), revision, camino o
  * mercado-pago; productos (con ?vacia, ?q=, ?categoria=), producto,
- * producto-nuevo, orden o categorias (con ?falla, las acciones de prueba fallan). Las acciones de pedidos llaman al servidor de verdad: sin sesión de admin muestran el error.
+ * producto-nuevo, orden o categorias (con ?falla, las acciones de prueba fallan); configuracion;
+ * datos-legales (con ?nuevo, sin guardar nunca; con ?falla, el guardado marca el CUIT). Las acciones de pedidos llaman al servidor de verdad: sin sesión de admin muestran el error.
  */
 export default function VistaPanel({ searchParams }: PageProps<"/dev/panel">) {
   return (

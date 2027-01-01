@@ -25,10 +25,14 @@ const norte: DatosZona = {
   nombre: "Norte",
   provincias: ["Salta", "jujuy", "Salta"],
   codigosPostales: [],
-  precio: 270000,
-  plazoEstimado: "3 a 6 días",
+  tarifas: [{ empresa: "andreani", precio: 270000, plazoEstimado: "3 a 6 días" }],
   activa: true,
 };
+
+const andreani = (precio: number, plazoEstimado = "") =>
+  ({ empresa: "andreani", precio, plazoEstimado }) as const;
+const correo = (precio: number, plazoEstimado = "") =>
+  ({ empresa: "correo_argentino", precio, plazoEstimado }) as const;
 
 async function nueva(datos: Partial<DatosZona> = {}) {
   const r = await crearZona(deps(), { ...norte, ...datos }, NOAH);
@@ -56,9 +60,14 @@ describe("crearZona", () => {
     };
     expect(await error({ nombre: " " })).toBe("falta_nombre");
     expect(await error({ nombre: "x".repeat(61) })).toBe("nombre_largo");
-    expect(await error({ precio: -1 })).toBe("precio_invalido");
-    expect(await error({ precio: 10.5 })).toBe("precio_invalido");
-    expect(await error({ plazoEstimado: "x".repeat(61) })).toBe("plazo_largo");
+    expect(await error({ tarifas: [andreani(-1)] })).toBe("precio_invalido");
+    expect(await error({ tarifas: [andreani(10.5)] })).toBe("precio_invalido");
+    expect(await error({ tarifas: [andreani(100, "x".repeat(61))] })).toBe("plazo_largo");
+    expect(await error({ tarifas: [] })).toBe("sin_tarifas");
+    expect(await error({ tarifas: [andreani(1), andreani(2)] })).toBe("empresa_invalida");
+    expect(
+      await error({ tarifas: [{ empresa: "oca" as "andreani", precio: 1, plazoEstimado: "" }] }),
+    ).toBe("empresa_invalida");
     expect(await error({ provincias: ["Narnia"] })).toBe("provincia_invalida");
     expect(await error({ codigosPostales: ["40"] })).toBe("codigo_invalido");
     expect(await error({ codigosPostales: ["4699-4600"] })).toBe("codigo_invalido");
@@ -66,8 +75,18 @@ describe("crearZona", () => {
     expect(repo.zonas.size).toBe(0);
   });
 
+  it("el error de una tarifa dice de qué empresa es", async () => {
+    const r = await crearZona(deps(), { ...norte, tarifas: [andreani(100), correo(-5)] }, NOAH);
+    expect(r).toEqual({ ok: false, error: "precio_invalido", empresa: "correo_argentino" });
+  });
+
   it("acepta precio 0 (envío gratis)", async () => {
-    expect((await nueva({ precio: 0 })).precio).toBe(0);
+    expect((await nueva({ tarifas: [andreani(0)] })).tarifas[0].precio).toBe(0);
+  });
+
+  it("guarda una tarifa por empresa, en el orden de las empresas y con el plazo recortado", async () => {
+    const z = await nueva({ tarifas: [correo(1800, " 5 a 7 días "), andreani(2500)] });
+    expect(z.tarifas).toEqual([andreani(2500), correo(1800, "5 a 7 días")]);
   });
 });
 
@@ -112,12 +131,20 @@ describe("solapamiento de códigos postales", () => {
 describe("editar, activar, borrar y ordenar", () => {
   it("edita solo lo que se manda y anota qué cambió", async () => {
     const z = await nueva();
-    const r = await editarZona(deps(), z.id, { precio: 300000, plazoEstimado: "4 a 7 días" }, NOAH);
-    expect(r).toMatchObject({ ok: true, zona: { nombre: "Norte", precio: 300000 } });
-    expect(repo.cambios.at(-1)!.detalle).toBe(
-      "Zonas de envío: Norte: precio $2.700 → $3.000, plazo",
+    const r = await editarZona(
+      deps(),
+      z.id,
+      { tarifas: [andreani(300000, "4 a 7 días"), correo(180000)] },
+      NOAH,
     );
-    expect(await editarZona(deps(), "nada", { precio: 1 }, NOAH)).toEqual({
+    expect(r).toMatchObject({ ok: true, zona: { nombre: "Norte" } });
+    expect(r.ok && r.zona.tarifas).toEqual([andreani(300000, "4 a 7 días"), correo(180000)]);
+    expect(repo.cambios.at(-1)!.detalle).toBe(
+      "Zonas de envío: Norte: Andreani $2.700 → $3.000, plazo de Andreani, sumó Correo Argentino ($1.800)",
+    );
+    await editarZona(deps(), z.id, { tarifas: [correo(180000)] }, NOAH);
+    expect(repo.cambios.at(-1)!.detalle).toBe("Zonas de envío: Norte: sacó Andreani");
+    expect(await editarZona(deps(), "nada", { nombre: "x" }, NOAH)).toEqual({
       ok: false,
       error: "no_existe",
     });

@@ -5,6 +5,7 @@ import {
   IconoAlerta,
   IconoArchivo,
   IconoCamion,
+  IconoDevolver,
   IconoReloj,
   IconoTienda,
 } from "@/componentes/iconos";
@@ -91,10 +92,13 @@ function TodoAlDia() {
 /** El inicio del panel: lo que necesita atención hoy, o "Todo al día". */
 export function ResumenInicio({
   resumen,
+  arrepentimientos = 0,
   nombre,
   fecha,
 }: {
   resumen: ResumenPanel;
+  /** Solicitudes de arrepentimiento pendientes: tienen plazo legal, van primero. */
+  arrepentimientos?: number;
   nombre: string;
   /** "Miércoles 9 de diciembre". */
   fecha: string;
@@ -105,12 +109,32 @@ export function ResumenInicio({
       <p className="text-xs font-extrabold tracking-wide text-texto-suave uppercase">{fecha}</p>
       <h1 className="text-[1.6rem] md:text-4xl">Hola, {nombre}</h1>
 
-      {!hayPendientes(r) ? (
+      {!hayPendientes(r) && arrepentimientos === 0 ? (
         <TodoAlDia />
       ) : (
         <>
           <p className="mt-2 mb-4 md:text-lg">Esto es lo que necesita tu atención hoy:</p>
           <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-4">
+            {arrepentimientos > 0 ? (
+              <Aviso
+                icono={<IconoDevolver />}
+                titulo={plural(
+                  arrepentimientos,
+                  "Arrepentimiento pendiente",
+                  "Arrepentimientos pendientes",
+                )}
+                cantidad={arrepentimientos}
+                tono="acento-claro"
+                accion={{ texto: "Ver solicitudes", href: secciones.arrepentimientos.href }}
+              >
+                {plural(
+                  arrepentimientos,
+                  "Alguien pidió cancelar su compra.",
+                  "Hay personas que pidieron cancelar su compra.",
+                )}{" "}
+                Tiene plazo legal: respondé y coordiná la devolución cuanto antes.
+              </Aviso>
+            ) : null}
             {r.comprobantesPorRevisar > 0 ? (
               <Aviso
                 icono={<IconoArchivo />}

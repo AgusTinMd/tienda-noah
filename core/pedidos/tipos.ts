@@ -1,4 +1,5 @@
 import type { Formato } from "../catalogo/tipos";
+import type { EmpresaEnvio } from "../envios/tipos";
 import type { Centavos } from "../compartido/dinero";
 
 export type MedioPago = "mercadopago" | "transferencia";
@@ -38,6 +39,11 @@ export interface NuevoPedido {
   costoEnvio: Centavos;
   total: Centavos;
   zonaEnvioId: string | null;
+  /**
+   * Empresa del envío: la que eligió el cliente (Noah la puede cambiar al despachar). Null si no
+   * hay envío, o en pedidos viejos, que son de Andreani (ver `empresaDelPedido`).
+   */
+  empresaEnvio: EmpresaEnvio | null;
   medioPago: MedioPago;
   estado: EstadoPedido;
   /** Vencimiento de la reserva de stock. */
@@ -53,10 +59,14 @@ export interface Pedido extends NuevoPedido {
   comprobanteRuta: string | null;
   comprobanteSubidoEn: Date | null;
   recordatorioEnviadoEn: Date | null;
+  /**
+   * Link de pago (checkout_url) de la order de Mercado Pago. Se reusa mientras dure la reserva,
+   * así un doble clic en "Pagar" no crea dos cobros del mismo pedido.
+   */
+  mercadoPagoPreferencia: string | null;
+  /** Último pago de Mercado Pago aplicado o marcado para revisar. */
   mercadoPagoPago: string | null;
   numeroSeguimiento: string | null;
-  /** Empresa del envío, si Noah la indicó al despachar (null: la de siempre, Andreani). */
-  empresaEnvio: string | null;
   requiereRevision: boolean;
   motivoCancelacion: string | null;
   /** Por qué se canceló: decide el texto del email al comprador. */

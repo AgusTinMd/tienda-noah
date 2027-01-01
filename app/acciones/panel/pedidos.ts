@@ -1,5 +1,6 @@
 "use server";
 
+import { esEmpresaEnvio, type EmpresaEnvio } from "@/core/envios/tipos";
 import { DURACION_LINK_COMPROBANTE_S } from "@/core/pagos/transferencia";
 import type { ResultadoPedido } from "@/core/pedidos/casos-de-uso";
 import type { Actor, EstadoPedido } from "@/core/pedidos/tipos";
@@ -130,15 +131,19 @@ export async function marcarPagoRevisado(id: string, nota = ""): Promise<Resulta
 export async function despacharPedido(
   id: string,
   numeroSeguimiento: string,
-  empresa = "",
+  empresa?: EmpresaEnvio | null,
 ): Promise<ResultadoAccionPanel> {
   const actor = await adminActual();
   if (!actor) return fallo("no_autorizado");
+  // Sin empresa queda la que eligió el cliente; una que no existe no se adivina.
+  if (empresa !== undefined && empresa !== null && !esEmpresaEnvio(empresa)) {
+    return fallo("empresa_invalida");
+  }
   return resultado(
     await panelPedidos.despacharPedido(
       texto(id, 100),
       texto(numeroSeguimiento, 60),
-      texto(empresa, 40),
+      empresa ?? null,
       actor,
     ),
   );

@@ -12,8 +12,8 @@ módulos activos) vive en `cliente/`, y la lógica de negocio no depende del fra
 - **Catálogo:** productos con formato físico (con stock) y digital, categorías, búsqueda sin
   tildes y filtros por precio.
 - **Mail club:** una edición por mes, a la venta hasta el día de corte configurado.
-- **Checkout:** carrito, envíos por zonas (provincia o código postal) y reserva de stock con
-  vencimiento.
+- **Checkout:** carrito, envíos por zonas (provincia o código postal) con Andreani o Correo
+  Argentino a elección del cliente, y reserva de stock con vencimiento.
 - **Pagos:** Mercado Pago Checkout Pro (API de Orders, con webhook firmado) y transferencia
   bancaria con subida del comprobante.
 - **Productos digitales:** archivos privados y links de descarga firmados que vencen.
@@ -22,6 +22,8 @@ módulos activos) vive en `cliente/`, y la lógica de negocio no depende del fra
 - **Mi cuenta:** pedidos (incluidos los hechos como invitado con el mismo email), descargas,
   reseñas pendientes de cada pedido y cambio de nombre y contraseña.
 - **Reseñas:** solo de compradores, con moderación desde el panel.
+- **Botón de arrepentimiento:** solicitud sin sesión con código de trámite por email (Res.
+  424/2020).
 - **Newsletter:** alta con doble confirmación, registro del consentimiento y baja con un clic
   (`List-Unsubscribe`).
 - **Emails transaccionales:** al comprador y a la administración, con cola, reintentos e
@@ -87,23 +89,24 @@ el ingreso con Google: el resto funciona igual.
 
 ## Scripts
 
-| Comando                    | Qué hace                                              |
-| -------------------------- | ----------------------------------------------------- |
-| `npm run dev`              | Servidor de desarrollo                                |
-| `npm run build`            | Build de producción                                   |
-| `npm test`                 | Tests unitarios (sin base)                            |
-| `npm run test:integracion` | Tests de `infra/` contra un esquema aparte de la base |
-| `npm run lint`             | ESLint, con las reglas de dependencias de `core/`     |
-| `npm run typecheck`        | Tipos de rutas y TypeScript                           |
-| `npm run format`           | Prettier                                              |
-| `npm run db:migrate`       | Crea y aplica migraciones en desarrollo               |
-| `npm run db:deploy`        | Aplica las migraciones pendientes                     |
-| `npm run db:seed`          | Carga datos de ejemplo                                |
-| `npm run db:studio`        | Explorador de datos                                   |
-| `npm run storage:preparar` | Crea o actualiza los buckets de Storage               |
-| `npm run admin:asignar`    | Asigna el rol de administración                       |
-| `npm run digital:archivos` | Sube, lista o quita archivos de productos digitales   |
-| `npm run cron:programar`   | Programa Supabase Cron contra una URL                 |
+| Comando                         | Qué hace                                              |
+| ------------------------------- | ----------------------------------------------------- |
+| `npm run dev`                   | Servidor de desarrollo                                |
+| `npm run build`                 | Build de producción                                   |
+| `npm test`                      | Tests unitarios (sin base)                            |
+| `npm run test:integracion`      | Tests de `infra/` contra un esquema aparte de la base |
+| `npm run lint`                  | ESLint, con las reglas de dependencias de `core/`     |
+| `npm run typecheck`             | Tipos de rutas y TypeScript                           |
+| `npm run format`                | Prettier                                              |
+| `npm run db:migrate`            | Crea y aplica migraciones en desarrollo               |
+| `npm run db:deploy`             | Aplica las migraciones pendientes                     |
+| `npm run db:seed`               | Carga datos de ejemplo                                |
+| `npm run db:studio`             | Explorador de datos                                   |
+| `npm run storage:preparar`      | Crea o actualiza los buckets de Storage               |
+| `npm run admin:asignar`         | Asigna el rol de administración                       |
+| `npm run digital:archivos`      | Sube, lista o quita archivos de productos digitales   |
+| `npm run envios:tarifas-correo` | Agrega las tarifas provisorias de Correo Argentino    |
+| `npm run cron:programar`        | Programa Supabase Cron contra una URL                 |
 
 ## Tests
 
@@ -134,7 +137,13 @@ build no necesita la base. Los tests de integración necesitan una base y se cor
   app entra solo por Prisma desde el servidor.
 - Los archivos digitales y los comprobantes están en un bucket privado y se sirven con links
   firmados de corta duración.
-- Los tokens de los links de email se guardan solo como hash, son de un solo uso y vencen.
+- Los tokens de los links de email se guardan solo como hash, son de un solo uso y vencen. La
+  excepción es el token de baja del newsletter: se guarda en texto plano porque hace falta para
+  armar el link de baja de cada envío, y solo permite darse de baja.
+- Un workflow diario mantiene despierta la base y guarda un backup lógico cifrado en una carpeta
+  de Google Drive, con 90 días de retención, a través de una app web de Google Apps Script
+  (`scripts/backup-drive.gs`; ver la
+  [guía de operación](docs/operacion.md#base-diaria-base-despierta-y-backup)).
 - Los secretos viven en variables de entorno, nunca en el repositorio (`.env.example` no tiene
   valores reales).
 

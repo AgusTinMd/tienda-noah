@@ -1,6 +1,12 @@
 import type { Reloj } from "../puertos/reloj";
 import type { Hasheador, RegistroIntentos, RepositorioUsuarios } from "./puertos";
-import { contraseniaValida, emailValido, LIMITES_CUENTAS, normalizarEmail } from "./reglas";
+import {
+  contraseniaValida,
+  emailUtilizable,
+  emailValido,
+  LIMITES_CUENTAS,
+  normalizarEmail,
+} from "./reglas";
 import type { Rol, Usuario, UsuarioSesion } from "./tipos";
 
 /**
@@ -103,7 +109,11 @@ export async function ingresarConContrasenia(
   datos: { email: string; contrasenia: string },
   ip: string | null,
 ): Promise<ResultadoCuenta<"credenciales_invalidas" | "demasiados_intentos">> {
-  const email = normalizarEmail(datos.email);
+  // Largo acotado: también es la clave del límite de intentos.
+  const email = normalizarEmail(String(datos.email ?? "")).slice(
+    0,
+    LIMITES_CUENTAS.emailMaximo + 1,
+  );
   const { ventanaIngresoMs, fallidosPorEmail, fallidosPorIp } = LIMITES_CUENTAS;
   if (
     (await superaLimite(deps, clave.ingresoEmail(email), ventanaIngresoMs, fallidosPorEmail)) ||
@@ -112,7 +122,8 @@ export async function ingresarConContrasenia(
     return { ok: false, error: "demasiados_intentos" };
   }
 
-  const usuario = emailValido(email) ? await deps.usuarios.porEmail(email) : null;
+  // Solo el chequeo mínimo: el formato estricto es para los emails nuevos, no para buscar.
+  const usuario = emailUtilizable(email) ? await deps.usuarios.porEmail(email) : null;
   const hash = usuario?.passwordHash ?? HASH_SEÑUELO;
   const contrasenia = typeof datos.contrasenia === "string" ? datos.contrasenia : "";
   // Siempre se verifica un hash (el señuelo si no hay usuario), para tardar parecido.
@@ -135,7 +146,8 @@ export async function ingresarConContrasenia(
  * - Si esa cuenta de Google ya está vinculada, entra a ese usuario (aunque cambie el email).
  * - Si no, y hay un usuario con el mismo email, se vincula: Google garantiza que el email es de
  *   quien entra. Si ese usuario no tenía el email verificado, se borra su contraseña, porque pudo
- *   haberla creado otra persona con ese email (sin verificación de email todavía).
+ *   haberla creado otra persona con ese email (sin verificación de email todavía), y se
+ *   cierran las sesiones abiertas de esa cuenta.
  * - Si no, se crea el usuario, con el email ya verificado y sin contraseña.
  * Solo se aceptan emails que Google marca como verificados.
  */
@@ -154,16 +166,21 @@ export async function ingresarConGoogle(
 
   const email = normalizarEmail(perfil.email ?? "");
   if (!perfil.emailVerificado) return { ok: false, error: "email_no_verificado" };
-  if (!perfil.idGoogle || !emailValido(email)) return { ok: false, error: "datos_invalidos" };
+  // Google ya lo verificó: alcanza con que tenga forma de email (un Workspace puede tener
+  // d'angelo@ o a!b@, que el registro con contraseña no aceptaría).
+  if (!perfil.idGoogle || !emailUtilizable(email)) return { ok: false, error: "datos_invalidos" };
 
   const ahora = deps.reloj.ahora();
   let usuario = await deps.usuarios.porEmail(email);
   if (usuario) {
     if (!usuario.emailVerificado) {
+      // Quien la registró pudo dejar una sesión abierta: se cierran todas (la de Google sale
+      // con la versión nueva).
       usuario = await deps.usuarios.actualizar(usuario.id, {
         emailVerificado: ahora,
         passwordHash: null,
         imagen: usuario.imagen ?? perfil.imagen,
+        versionSesion: usuario.versionSesion + 1,
       });
     }
   } else {
@@ -208,3 +225,14 @@ export async function asignarAdmin(
 
 /** Puede entrar al panel. */
 export const esAdmin = (rol: Rol) => rol === "admin" || rol === "desarrollador";
+
+/**
+ * Tarea programada: borra los intentos de ingreso y registro viejos. `registrar` solo limpia
+ * la clave que recibe, así que las claves que no vuelven (una IP de paso) quedarían para siempre.
+ */
+export async function purgarIntentosViejos(
+  deps: Pick<DependenciasCuentas, "intentos" | "reloj">,
+): Promise<{ borrados: number }> {
+  const limite = new Date(deps.reloj.ahora().getTime() - LIMITES_CUENTAS.retencionIntentosMs);
+  return { borrados: await deps.intentos.purgarAnterioresA(limite) };
+}
