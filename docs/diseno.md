@@ -29,7 +29,7 @@ Tienda online a medida para **Noah's space**, la marca de una artista de Tucumá
 - Productos con formato físico y/o digital, cada uno con su precio.
 - Carrito y checkout con compra como invitado. Cuentas opcionales con email y contraseña, o con Google.
 - Pagos con Mercado Pago (Checkout Pro, confirmado por webhook) y transferencia con comprobante obligatorio.
-- Envíos con Andreani por tabla de zonas.
+- Envíos con Andreani y Correo Argentino por tabla de zonas: cada zona tiene una tarifa por empresa y quien compra elige con cuál se lo mandan.
 - Mail club mensual como producto de compra única, con banner propio en la portada.
 - Descargas digitales seguras.
 - Panel de administración completo para la dueña de la tienda.
@@ -41,8 +41,8 @@ Tienda online a medida para **Noah's space**, la marca de una artista de Tucumá
 **No-objetivos (v1)**
 - Suscripciones o pagos recurrentes: el mail club se compra mes a mes.
 - Cuotas.
-- Integración con la API de Andreani: se hace cuando la tienda ya esté vendiendo.
-- Otros transportistas, envíos internacionales, otros idiomas u otras monedas.
+- Integración con las APIs de Andreani o de Correo Argentino: se hace cuando la tienda ya esté vendiendo.
+- Otros transportistas además de Andreani y Correo Argentino, envíos internacionales, otros idiomas u otras monedas.
 - Facturación, CUIT o razón social: Noah no declara en ARCA.
 - Variantes de producto (talles, colores).
 - Estadísticas y segmentación del newsletter.
@@ -102,7 +102,7 @@ Tienda online a medida para **Noah's space**, la marca de una artista de Tucumá
 | API de Andreani | Precio exacto y etiquetas. Exige ser cliente con ejecutivo comercial |
 | Precio fijo único | Lo más simple. Pierde plata en envíos lejanos o cobra de más en los cercanos |
 
-**Elegido: tabla de zonas,** detrás de una interfaz de transportista para enchufar la API después.
+**Elegido: tabla de zonas,** con una tarifa por empresa (Andreani y Correo Argentino) en cada zona, detrás de una interfaz de transportista para enchufar una API después.
 
 ## 5. Arquitectura
 
@@ -114,7 +114,7 @@ tienda-noah/
 │  ├─ carrito/     cálculo de totales
 │  ├─ pedidos/     creación, estados, reservas de stock, vencimientos
 │  ├─ pagos/       interfaz MedioDePago + Mercado Pago + Transferencia
-│  ├─ envios/      interfaz Transportista + Andreani por tabla de zonas
+│  ├─ envios/      interfaz Transportista + tarifas por zona y empresa
 │  ├─ digitales/   links de descarga firmados
 │  ├─ notificaciones/  interfaz Notificador + email, push y CallMeBot
 │  ├─ newsletter/  suscriptores, doble confirmación, envíos
@@ -155,14 +155,14 @@ Esta es la forma de los datos que usan **tanto el frontend (datos de prueba) com
   - **FormatoFisico** (opcional): precio, stock (entero; el mail club no tiene límite), peso o tamaño (para el envío).
   - **FormatoDigital** (opcional): precio, archivos (en el bucket privado).
 - **EdicionMailClub:** es un Producto de tipo `mail_club` con mes, temática, texto del banner, imagen del banner, fecha de corte (día 20 del mes, configurable) y un indicador `activa`, que significa **publicada** (decisión del proyecto). Una edición sale a la venta solo si está publicada **y** le corresponde por fecha según el día de corte. Puede haber varias publicadas a la vez: así Noah carga la edición del mes siguiente con tiempo y la deja oculta hasta que esté lista. Tiene formato físico y digital, cada uno con su precio.
-- **ZonaEnvio:** id, nombre, provincias (y opcionalmente códigos postales), precio, plazo estimado, activa y orden. Solo cotizan las zonas activas. El código postal gana sobre la provincia, y si dos zonas empatan gana la de menor orden. Una zona sin provincias ni códigos no cubre nada (no hay comodín) **(criterio propio)**.
+- **ZonaEnvio:** id, nombre, provincias (y opcionalmente códigos postales), activa y orden, con una **TarifaEnvio** por empresa (Andreani, Correo Argentino): precio y plazo estimado. Una empresa sin tarifa en la zona no se ofrece ahí. Solo cotizan las zonas activas. El código postal gana sobre la provincia, y si dos zonas empatan gana la de menor orden. Una zona sin provincias ni códigos no cubre nada (no hay comodín) **(criterio propio)**.
 - **Pedido:**
   - id y número legible (por ejemplo `NS-0001`).
   - Usuario (opcional), email y nombre del comprador, teléfono, dirección (si hay físicos).
   - Ítems (producto, formato, cantidad, precio unitario congelado).
-  - Subtotal, costo de envío, total, zona.
+  - Subtotal, costo de envío, total, zona y empresa de envío (la que eligió el comprador; Noah la puede cambiar al despachar).
   - Medio de pago (`mercadopago` | `transferencia`) y estado.
-  - Fecha de vencimiento de la reserva, comprobante (archivo), número de seguimiento de Andreani.
+  - Fecha de vencimiento de la reserva, comprobante (archivo), número de seguimiento.
   - Token del link de seguimiento y fechas.
 - **Reserva de stock:** se maneja con el estado del pedido y su vencimiento; el stock se descuenta al reservar y se devuelve al cancelar.
 - **Descarga:** pedido, archivo, cantidad de descargas. Los links firmados vencen.
@@ -188,7 +188,8 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 1. El cliente arma el carrito. Un ítem físico solo se puede agregar si hay stock; si el stock es 0, se muestra **"Agotado"** y el botón se deshabilita.
 2. **Checkout:**
    - Email y nombre. Puede iniciar sesión, pero no es obligatorio.
-   - Si hay ítems físicos: dirección y provincia. El costo de envío sale de la tabla de zonas: un único precio por pedido según la zona, sin importar la cantidad, porque todo entra en un sobre tamaño carta **(criterio propio)**.
+   - Si hay ítems físicos: dirección y provincia. El costo de envío sale de la tabla de zonas: un único precio por pedido según la zona y la empresa, sin importar la cantidad, porque todo entra en un sobre tamaño carta **(criterio propio)**.
+   - Si la zona tiene tarifa de las dos empresas, el comprador elige con cuál se lo mandan; arranca marcada la más barata. El servidor valida la empresa y toma el precio de su propia cotización.
    - Si son todos digitales: sin envío.
 3. Elige el medio de pago. Se crea el pedido en `pendiente_pago` y **se descuenta el stock** (reserva).
 4. **Mercado Pago:**
@@ -214,7 +215,7 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
    - Evento de compra al servidor de GA4 y Meta.
 
 ### 7.2 Despacho
-1. Noah marca el pedido como `despachado` y carga el número de seguimiento. El cliente recibe un email con el link de seguimiento de Andreani.
+1. Noah marca el pedido como `despachado` y carga el número de seguimiento (y, si hace falta, cambia la empresa). El cliente recibe un email con la empresa, el número y la página de esa empresa donde seguirlo (andreani.com o correoargentino.com.ar); el link directo se suma cuando esté confirmado el formato de cada empresa.
 2. Para pasar a `entregado`, Noah lo marca a mano o se marca solo a los 15 días del despacho **(criterio propio)**. Con el pedido entregado, el cliente puede dejar una reseña.
 
 ### 7.3 Cuentas
@@ -283,7 +284,7 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 - **Productos:** alta, edición, fotos (arrastrar para ordenar), formatos, precio, stock, visible, destacado y orden.
 - **Categorías.**
 - **Mail club:** ediciones (cargar, publicar u ocultar) y banner.
-- **Envíos:** tabla de zonas.
+- **Zonas de envío** (Panel > Zonas): provincias o códigos postales de cada zona, y el precio y el plazo de cada empresa.
 - **Newsletter:** suscriptores, envíos y programados.
 - **Reseñas:** aprobar o rechazar.
 - **Configuración:** alias, CBU, titular, email y teléfono de avisos.
@@ -340,4 +341,4 @@ El rol `desarrollador` además ve integraciones y módulos. Los colores y textos
   - Si puede abrir cuenta en Andreani con DNI.
 - **De ustedes:** nombre de dominio y hosting de producción (antes de abrir).
 - **Textos legales:** términos y condiciones, política de privacidad, política de cambios y devoluciones (brief 6.3). Hacen falta antes de abrir.
-- **Zonas de envío y precios reales:** los carga Noah con el cotizador de Andreani.
+- **Zonas de envío y precios reales:** los carga Noah en Panel > Zonas, con los cotizadores de Andreani y de Correo Argentino.
