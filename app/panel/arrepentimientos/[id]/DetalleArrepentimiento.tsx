@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type {
   DetalleArrepentimientoPanel,
   EstadoArrepentimiento,
@@ -59,6 +67,13 @@ export function DetalleArrepentimiento({
   const [error, setError] = useState("");
   const [guardando, iniciar] = useTransition();
   const mensaje = useRef<HTMLParagraphElement>(null);
+  // Cuántas respuestas del guardado hubo: con cada una, el foco va al mensaje. En un efecto, no
+  // en un requestAnimationFrame: dentro de la transición, el frame puede llegar antes de que
+  // React pinte el mensaje.
+  const [respuestas, setRespuestas] = useState(0);
+  useEffect(() => {
+    if (respuestas > 0) mensaje.current?.focus();
+  }, [respuestas]);
 
   const marcas = marcasDe(s);
   const cambio = estado !== s.estado || nota.trim() !== (s.nota ?? "");
@@ -78,7 +93,7 @@ export function DetalleArrepentimiento({
         setNota(r.solicitud.nota ?? "");
         setAviso(`Guardado. Estado: ${estadoDe(r.solicitud.estado).texto.toLowerCase()}.`);
       }
-      requestAnimationFrame(() => mensaje.current?.focus());
+      setRespuestas((n) => n + 1);
     });
   }
 
