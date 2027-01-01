@@ -178,5 +178,17 @@ describe("tope por email con Prisma", () => {
     expect(await enviarArrepentimientosPendientes(deps())).toEqual({ enviados: 1, pendientes: 0 });
     expect(enviados.map((e) => e.asunto)).toEqual(["resumen 1"]);
     expect(await enviarArrepentimientosPendientes(deps())).toEqual({ enviados: 0, pendientes: 0 });
+
+    // Otra limitada el mismo día espera; cuando pasó un día del último resumen, sale.
+    await solicitarArrepentimiento(deps(), d, null);
+    expect(await enviarArrepentimientosPendientes(deps())).toEqual({ enviados: 0, pendientes: 0 });
+    await db.solicitudArrepentimiento.updateMany({
+      where: { limitada: true, avisoNoahEn: { not: null } },
+      data: { avisoNoahEn: new Date(Date.now() - 24 * 3600_000 - 60_000) },
+    });
+    expect(await enviarArrepentimientosPendientes(deps())).toEqual({ enviados: 1, pendientes: 0 });
+    expect(
+      await db.solicitudArrepentimiento.count({ where: { limitada: true, avisoNoahEn: null } }),
+    ).toBe(0);
   });
 });
