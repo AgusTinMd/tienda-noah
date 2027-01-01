@@ -15,7 +15,8 @@ import type { Reloj } from "../puertos/reloj";
  */
 
 const MINUTO = 60_000;
-const DIA = 24 * 60 * MINUTO;
+const HORA = 60 * MINUTO;
+const DIA = 24 * HORA;
 
 export const ARREPENTIMIENTO = {
   numeroMaximo: 20,
@@ -39,8 +40,11 @@ export const ARREPENTIMIENTO = {
    * cuántas son y lleva al panel. Así el email no crece sin fin.
    */
   resumenMaximo: 50,
-  /** Tiempo mínimo entre dos resúmenes, aunque el cron corra más seguido. */
-  resumenCadaMs: DIA,
+  /**
+   * El resumen sale como mucho una vez por franja de un día, que empieza a esta hora (UTC; son las
+   * 06:00 de Argentina). Es la hora del cron diario de vercel.json, que corre a partir de ahí.
+   */
+  resumenHoraUtc: 9,
   /** El cron reintenta los emails de las solicitudes de hasta una semana. */
   reintentoMs: 7 * DIA,
   /** Intentos para generar un código que no exista. */
@@ -336,15 +340,25 @@ async function enviarEmails(
   return { enviados, pendientes };
 }
 
+/**
+ * Número de la franja diaria del resumen. Con un límite fijo, y no "24 h desde el anterior", lo que
+ * tarda cada envío no corre el horario ni hace saltear un día.
+ */
+export const franjaDelResumen = (fecha: Date) =>
+  Math.floor((fecha.getTime() - ARREPENTIMIENTO.resumenHoraUtc * HORA) / DIA);
+
 /** Un solo email a Noah con las limitadas que faltan; si sale, las marca. Cuenta como un email. */
 async function enviarResumen(
   deps: DependenciasArrepentimiento,
   limitadas: SolicitudArrepentimiento[],
 ): Promise<{ enviados: number; pendientes: number }> {
   if (!limitadas.length) return { enviados: 0, pendientes: 0 };
-  // Como mucho un resumen por día: las que llegan después esperan al siguiente y no se pierden.
+  // La hora de la corrida, no la de después de mandar: un envío que empieza antes del límite y
+  // termina pasado no tiene que gastar la franja siguiente.
+  const en = deps.reloj.ahora();
+  // Un resumen por franja: las que llegan después esperan al siguiente y no se pierden.
   const ultimo = await deps.repositorio.ultimoResumen();
-  if (ultimo && deps.reloj.ahora().getTime() - ultimo.getTime() < ARREPENTIMIENTO.resumenCadaMs) {
+  if (ultimo && franjaDelResumen(en) <= franjaDelResumen(ultimo)) {
     return { enviados: 0, pendientes: 0 };
   }
   const para = (await deps.destinatarioNoah()).trim();
@@ -367,7 +381,6 @@ async function enviarResumen(
   });
   if (!r.ok) return { enviados: 0, pendientes: 1 };
   // Se marcan todas, también las que no entraron: el email dice cuántas son y están en el panel.
-  const en = deps.reloj.ahora();
   await deps.repositorio.marcarEnResumen(
     limitadas.map((s) => s.id),
     en,

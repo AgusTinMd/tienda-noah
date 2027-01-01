@@ -332,31 +332,128 @@ describe("emails de la solicitud", () => {
     expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 0, pendientes: 0 });
   });
 
-  it("con el cron cada 15 minutos sale un solo resumen por día y no se pierde ninguna", async () => {
-    const MIN_15 = HORA / 4;
-    const pedir = async (veces: number) => {
+  describe("un resumen por día, con límite fijo a las 9 UTC", () => {
+    /** Cuánto tarda en salir cada email. */
+    const DEMORA = 4_000;
+    let resumenes: { en: string; codigos: string[] }[];
+
+    beforeEach(async () => {
+      resumenes = [];
+      await limitada(ARREPENTIMIENTO.solicitudesPorEmail + 1);
+      enviador.respuesta = async () => {
+        ahora = new Date(ahora.getTime() + DEMORA);
+        return { ok: true };
+      };
+    });
+
+    /** Pide `veces`; pasado el tope del día del email, cada una queda limitada. */
+    async function limitada(veces = 1) {
+      const antes = enviador.respuesta;
+      enviador.respuesta = async () => ({ ok: true });
       for (let i = 0; i < veces; i++) await solicitarArrepentimiento(deps, datos, null);
       await correrTareas();
-    };
-    const resumenes: { en: number; codigos: string[] }[] = [];
-    const inicio = ahora.getTime();
-    await pedir(ARREPENTIMIENTO.solicitudesPorEmail + 1);
-    // Dos días de corridas; entre medio llegan más limitadas.
-    for (let i = 0; i < 2 * 24 * 4; i++) {
-      if (i === 4 || i === 20) await pedir(1);
+      enviador.respuesta = antes;
+    }
+
+    /** Una corrida del cron a esa hora. */
+    async function corrida(cuando: string | Date) {
+      ahora = new Date(cuando);
+      const en = ahora.toISOString();
       const antes = enviador.enviados.length;
       await enviarArrepentimientosPendientes(deps);
       for (const e of enviador.enviados.slice(antes)) {
         const { lista } = JSON.parse(e.texto) as { lista: DatosEmailArrepentimiento[] };
-        resumenes.push({ en: ahora.getTime() - inicio, codigos: lista.map((d) => d.codigo) });
+        resumenes.push({ en, codigos: lista.map((d) => d.codigo) });
       }
-      ahora = new Date(ahora.getTime() + MIN_15);
     }
-    expect(resumenes.map((r) => r.en)).toEqual([0, 24 * HORA]);
-    expect(resumenes.map((r) => r.codigos.length)).toEqual([1, 2]);
-    const limitadas = repositorio.filas.filter((s) => s.limitada);
-    expect(resumenes.flatMap((r) => r.codigos)).toEqual(limitadas.map((s) => s.codigo));
-    expect(limitadas.every((s) => s.avisoNoahEn !== null)).toBe(true);
+
+    /** Deja una solicitud limitada esperando el resumen, sin gastar los avisos individuales. */
+    const esperando = () =>
+      repositorio.crear({
+        codigo: `ARR-L${repositorio.filas.length}`,
+        numeroPedido: "NS-1",
+        email: "ana@example.com",
+        nombre: "Ana",
+        motivo: null,
+        pedidoId: null,
+        creadaEn: ahora,
+        limitada: true,
+      });
+
+    const horas = () => resumenes.map((r) => r.en.slice(5, 16));
+    const sinPerdidas = () => {
+      const limitadas = repositorio.filas.filter((f) => f.limitada);
+      expect(resumenes.flatMap((r) => r.codigos)).toEqual(limitadas.map((f) => f.codigo));
+    };
+
+    it("si el envío tarda y la corrida siguiente llega a las 23:59 h, el segundo día sale igual", async () => {
+      await corrida("2026-12-14T09:01:00Z");
+      await esperando();
+      await corrida("2026-12-15T09:00:00Z");
+      expect(horas()).toEqual(["12-14T09:01", "12-15T09:00"]);
+      sinPerdidas();
+    });
+
+    it("cada 15 minutos durante 10 días: uno por día, siempre en la misma franja", async () => {
+      const inicio = Date.parse("2026-12-14T09:00:30Z");
+      for (let i = 0; i < 10 * 24 * 4; i++) {
+        await corrida(new Date(inicio + i * 15 * 60_000));
+        // 16 por día: menos que el tope de filas, así cada una se ve por su código.
+        if (i % 6 === 0) await esperando();
+      }
+      expect(horas()).toEqual(Array.from({ length: 10 }, (_, d) => `12-${14 + d}T09:00`));
+      // Las del último día esperan al próximo; el resto salió, sin repetir ninguna.
+      const enviadas = resumenes.flatMap((r) => r.codigos);
+      const limitadas = repositorio.filas.filter((f) => f.limitada);
+      expect(enviadas).toEqual(limitadas.slice(0, enviadas.length).map((f) => f.codigo));
+      expect(limitadas.slice(enviadas.length).every((f) => f.avisoNoahEn === null)).toBe(true);
+    });
+
+    it("cron diario que cae en cualquier minuto de las 9 UTC: sale todos los días", async () => {
+      const minutos = ["00:00", "59:59", "00:01", "30:00", "59:00", "00:00", "15:00"];
+      for (const [d, m] of minutos.entries()) {
+        await corrida(`2026-12-${14 + d}T09:${m}Z`);
+        await esperando();
+      }
+      expect(resumenes).toHaveLength(minutos.length);
+    });
+
+    it("cron diario con ±1 h: una corrida antes de las 9 después de una posterior espera un día", async () => {
+      // 08:50 → 09:10 del día siguiente: dos franjas, salen las dos.
+      await corrida("2026-12-14T08:50:00Z");
+      await esperando();
+      await corrida("2026-12-15T09:10:00Z");
+      await esperando();
+      // 09:10 → 08:50 del día siguiente: todavía es la misma franja, no sale.
+      await corrida("2026-12-16T08:50:00Z");
+      await esperando();
+      // La próxima lleva todo lo que quedó esperando.
+      await corrida("2026-12-17T08:05:00Z");
+      await esperando();
+      await corrida("2026-12-18T09:55:00Z");
+      expect(horas()).toEqual(["12-14T08:50", "12-15T09:10", "12-17T08:05", "12-18T09:55"]);
+      expect(resumenes.map((r) => r.codigos.length)).toEqual([1, 1, 2, 1]);
+      sinPerdidas();
+    });
+
+    it("08:50 y 09:10 del mismo día son franjas distintas: el segundo sale si hay nuevas", async () => {
+      await corrida("2026-12-14T08:50:00Z");
+      await corrida("2026-12-14T09:10:00Z");
+      expect(horas()).toEqual(["12-14T08:50"]);
+      await esperando();
+      await corrida("2026-12-14T09:25:00Z");
+      await esperando();
+      await corrida("2026-12-14T09:40:00Z");
+      expect(horas()).toEqual(["12-14T08:50", "12-14T09:25"]);
+    });
+
+    it("un envío que empieza antes de las 9 y termina después no gasta la franja siguiente", async () => {
+      await corrida("2026-12-14T08:59:58Z");
+      await esperando();
+      await corrida("2026-12-14T09:15:00Z");
+      expect(horas()).toEqual(["12-14T08:59", "12-14T09:15"]);
+      sinPerdidas();
+    });
   });
 
   it("el límite diario es solo del resumen: los emails individuales salen igual", async () => {
