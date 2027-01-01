@@ -215,7 +215,7 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
    - Evento de compra al servidor de GA4 y Meta.
 
 ### 7.2 Despacho
-1. Noah marca el pedido como `despachado` y carga el número de seguimiento (y, si hace falta, cambia la empresa). El cliente recibe un email con la empresa y el número; el link de seguimiento se suma cuando esté confirmado el formato de cada empresa.
+1. Noah marca el pedido como `despachado` y carga el número de seguimiento (y, si hace falta, cambia la empresa). El cliente recibe un email con la empresa, el número y la página de esa empresa donde seguirlo (andreani.com o correoargentino.com.ar); el link directo se suma cuando esté confirmado el formato de cada empresa.
 2. Para pasar a `entregado`, Noah lo marca a mano o se marca solo a los 15 días del despacho **(criterio propio)**. Con el pedido entregado, el cliente puede dejar una reseña.
 
 ### 7.3 Cuentas
