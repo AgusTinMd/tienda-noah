@@ -23,9 +23,18 @@ export const SECRETO_CRON = "secreto-cron-e2e-0123456789";
 const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 /**
- * La base de las pruebas. En CI, DATABASE_URL del job (un Postgres descartable en localhost).
- * En local, DIRECT_URL del .env con el esquema `pruebas`, aparte de `public`. Cualquier otra
- * combinación se rechaza: las pruebas vacían la base antes de empezar.
+ * Parámetros de la cadena de conexión que pg deja usar para ir a otro lado: `host` y `hostaddr`
+ * pisan el host de la URL, y `options` puede cambiar el search_path. Con cualquiera de ellos,
+ * ni "localhost" ni el esquema garantizan nada.
+ */
+const PARAMETROS_PROHIBIDOS = ["host", "hostaddr", "options"];
+
+/**
+ * La base de las pruebas, que las pruebas vacían antes de empezar:
+ * - En CI (env.CI), DATABASE_URL del job: un Postgres descartable en localhost, en `public`.
+ * - En cualquier otro caso, siempre el esquema `pruebas`, aunque la URL diga localhost: un
+ *   túnel o una redirección de localhost:5432 podría llevar a la base compartida.
+ * Cualquier otra combinación se rechaza.
  */
 export function baseE2E(env: Record<string, string | undefined> = process.env): {
   url: string;
@@ -35,21 +44,19 @@ export function baseE2E(env: Record<string, string | undefined> = process.env): 
   if (!url)
     throw new Error("Falta la base de las pruebas: DATABASE_URL en CI o DIRECT_URL en local.");
   const conexion = new URL(url);
-  // pg deja que ?host= o ?hostaddr= pisen el host de la URL: con eso, "localhost" no garantiza
-  // nada. Se rechazan, sin importar mayúsculas.
   for (const clave of conexion.searchParams.keys()) {
-    if (["host", "hostaddr"].includes(clave.toLowerCase())) {
+    if (PARAMETROS_PROHIBIDOS.includes(clave.toLowerCase())) {
       throw new Error(
-        `La base de las pruebas no puede llevar el parámetro "${clave}": pisa el host de la URL.`,
+        `La base de las pruebas no puede llevar el parámetro "${clave}": puede llevar a otra base o a otro esquema.`,
       );
     }
   }
-  const host = conexion.hostname;
-  const local = HOSTS_LOCALES.has(host);
-  const esquema = env.E2E_ESQUEMA ?? (local ? undefined : "pruebas");
-  if (!local && esquema !== "pruebas") {
+  const baseDelCI = !!env.CI && HOSTS_LOCALES.has(conexion.hostname);
+  if (baseDelCI) return { url, esquema: env.E2E_ESQUEMA || undefined };
+  const esquema = env.E2E_ESQUEMA ?? "pruebas";
+  if (esquema !== "pruebas") {
     throw new Error(
-      "Las pruebas de punta a punta vacían la base: fuera de localhost solo corren en el esquema `pruebas`.",
+      "Las pruebas de punta a punta vacían la base: fuera del Postgres del CI solo corren en el esquema `pruebas`.",
     );
   }
   return { url, esquema };

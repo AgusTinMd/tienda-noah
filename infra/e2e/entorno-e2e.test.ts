@@ -4,35 +4,43 @@ import { esquemaDeLaApp } from "../prisma/cliente";
 import { modoE2E } from "./modo";
 
 describe("base de las pruebas de punta a punta", () => {
-  it("en CI, el Postgres local del job; en local, el esquema pruebas", () => {
-    expect(baseE2E({ CI: "true", DATABASE_URL: "postgresql://u:p@localhost:5432/tienda" })).toEqual(
-      {
-        url: "postgresql://u:p@localhost:5432/tienda",
-        esquema: undefined,
-      },
+  const LOCAL = "postgresql://u:p@localhost:5432/tienda";
+  const REMOTA = "postgresql://u:p@remoto.example.com:5432/postgres";
+
+  it("en CI, el Postgres local del job en public", () => {
+    expect(baseE2E({ CI: "true", DATABASE_URL: LOCAL })).toEqual({
+      url: LOCAL,
+      esquema: undefined,
+    });
+  });
+
+  it("fuera del CI, siempre el esquema pruebas, aunque la URL diga localhost", () => {
+    expect(baseE2E({ DIRECT_URL: REMOTA })).toEqual({ url: REMOTA, esquema: "pruebas" });
+    // Un túnel de localhost:5432 a la base compartida no puede vaciar public.
+    expect(baseE2E({ DIRECT_URL: LOCAL })).toEqual({ url: LOCAL, esquema: "pruebas" });
+    expect(() => baseE2E({ DIRECT_URL: LOCAL, E2E_ESQUEMA: "public" })).toThrow(
+      /esquema `pruebas`/,
     );
-    expect(baseE2E({ DIRECT_URL: "postgresql://u:p@remoto.example.com:5432/postgres" })).toEqual({
-      url: "postgresql://u:p@remoto.example.com:5432/postgres",
+    expect(() => baseE2E({ DIRECT_URL: REMOTA, E2E_ESQUEMA: "public" })).toThrow(
+      /esquema `pruebas`/,
+    );
+    // En CI pero con una base que no es la del job: también pruebas.
+    expect(baseE2E({ CI: "true", DATABASE_URL: REMOTA })).toEqual({
+      url: REMOTA,
       esquema: "pruebas",
     });
   });
 
-  it("fuera de localhost, solo el esquema pruebas", () => {
-    expect(() =>
-      baseE2E({
-        DIRECT_URL: "postgresql://u:p@remoto.example.com/postgres",
-        E2E_ESQUEMA: "public",
-      }),
-    ).toThrow(/esquema `pruebas`/);
-  });
-
-  it("rechaza host y hostaddr en la query, que pisan el host de la URL", () => {
+  it("rechaza host, hostaddr y options en la query, sin importar mayúsculas", () => {
     for (const url of [
-      "postgresql://u:p@localhost/tienda?host=remoto.example.com",
-      "postgresql://u:p@localhost/tienda?sslmode=disable&hostaddr=10.0.0.1",
+      `${LOCAL}?host=remoto.example.com`,
+      `${LOCAL}?sslmode=disable&hostaddr=10.0.0.1`,
       "postgresql://u:p@127.0.0.1/tienda?HOST=/var/run/postgresql",
+      `${LOCAL}?options=-c%20search_path%3Dpublic`,
+      `${REMOTA}?Options=-csearch_path=public`,
     ]) {
-      expect(() => baseE2E({ CI: "true", DATABASE_URL: url }), url).toThrow(/pisa el host/);
+      expect(() => baseE2E({ CI: "true", DATABASE_URL: url }), url).toThrow(/parámetro/);
+      expect(() => baseE2E({ DIRECT_URL: url }), url).toThrow(/parámetro/);
     }
   });
 });
