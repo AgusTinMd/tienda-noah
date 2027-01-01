@@ -34,7 +34,17 @@ export function baseE2E(env: Record<string, string | undefined> = process.env): 
   const url = env.E2E_DATABASE_URL ?? (env.CI ? env.DATABASE_URL : env.DIRECT_URL);
   if (!url)
     throw new Error("Falta la base de las pruebas: DATABASE_URL en CI o DIRECT_URL en local.");
-  const host = new URL(url).hostname;
+  const conexion = new URL(url);
+  // pg deja que ?host= o ?hostaddr= pisen el host de la URL: con eso, "localhost" no garantiza
+  // nada. Se rechazan, sin importar mayúsculas.
+  for (const clave of conexion.searchParams.keys()) {
+    if (["host", "hostaddr"].includes(clave.toLowerCase())) {
+      throw new Error(
+        `La base de las pruebas no puede llevar el parámetro "${clave}": pisa el host de la URL.`,
+      );
+    }
+  }
+  const host = conexion.hostname;
   const local = HOSTS_LOCALES.has(host);
   const esquema = env.E2E_ESQUEMA ?? (local ? undefined : "pruebas");
   if (!local && esquema !== "pruebas") {

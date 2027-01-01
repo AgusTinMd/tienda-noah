@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { modoE2E } from "../e2e/modo";
 import { opcionesDePool } from "./pool";
 
 /**
@@ -20,6 +21,15 @@ export function crearClientePrisma(connectionString: string, schema?: string): P
 const globalParaPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 /**
+ * Esquema de la base de la app: `public`, salvo en las pruebas de punta a punta en local
+ * (DB_SCHEMA=pruebas). DB_SCHEMA solo vale en modo E2E: cargada por error en Vercel no deja la
+ * tienda apuntando a un esquema vacío.
+ */
+export function esquemaDeLaApp(env: Record<string, string | undefined> = process.env) {
+  return modoE2E(env) ? env.DB_SCHEMA || undefined : undefined;
+}
+
+/**
  * Cliente de la app. Se crea en el primer uso y no al importar el módulo, así `next build`
  * no necesita DATABASE_URL.
  */
@@ -29,11 +39,6 @@ export function obtenerPrisma(): PrismaClient {
   if (!connectionString) {
     throw new Error("Falta DATABASE_URL en el entorno (ver .env.example).");
   }
-  // DB_SCHEMA: solo para las pruebas de punta a punta en local (esquema `pruebas`). En
-  // producción no se define y se usa `public`.
-  globalParaPrisma.prisma = crearClientePrisma(
-    connectionString,
-    process.env.DB_SCHEMA || undefined,
-  );
+  globalParaPrisma.prisma = crearClientePrisma(connectionString, esquemaDeLaApp());
   return globalParaPrisma.prisma;
 }
