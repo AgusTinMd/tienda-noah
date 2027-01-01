@@ -39,6 +39,8 @@ export const ARREPENTIMIENTO = {
    * cuántas son y lleva al panel. Así el email no crece sin fin.
    */
   resumenMaximo: 50,
+  /** Tiempo mínimo entre dos resúmenes, aunque el cron corra más seguido. */
+  resumenCadaMs: DIA,
   /** El cron reintenta los emails de las solicitudes de hasta una semana. */
   reintentoMs: 7 * DIA,
   /** Intentos para generar un código que no exista. */
@@ -76,9 +78,14 @@ export interface RepositorioArrepentimientos {
   crear(datos: NuevaSolicitud): Promise<SolicitudArrepentimiento | null>;
   marcarEmailComprador(id: string, en: Date): Promise<void>;
   marcarAvisoNoah(id: string, en: Date): Promise<void>;
+  /** Las limitadas que fueron en un resumen, todas en la misma escritura. */
+  marcarEnResumen(ids: readonly string[], en: Date): Promise<void>;
+  /** Cuándo salió el último resumen de limitadas; null si nunca salió. */
+  ultimoResumen(): Promise<Date | null>;
   /**
-   * Creadas desde esa fecha con algún email sin mandar: las normales, con el del comprador o el
-   * aviso a Noah pendiente; las limitadas, solo si falta incluirlas en el resumen a Noah.
+   * Con algún email sin mandar: las normales creadas desde esa fecha, con el del comprador o el
+   * aviso a Noah pendiente; las limitadas que falta incluir en el resumen a Noah, de cualquier
+   * fecha.
    */
   pendientesDeEnvio(creadasDesde: Date): Promise<SolicitudArrepentimiento[]>;
 }
@@ -335,6 +342,11 @@ async function enviarResumen(
   limitadas: SolicitudArrepentimiento[],
 ): Promise<{ enviados: number; pendientes: number }> {
   if (!limitadas.length) return { enviados: 0, pendientes: 0 };
+  // Como mucho un resumen por día: las que llegan después esperan al siguiente y no se pierden.
+  const ultimo = await deps.repositorio.ultimoResumen();
+  if (ultimo && deps.reloj.ahora().getTime() - ultimo.getTime() < ARREPENTIMIENTO.resumenCadaMs) {
+    return { enviados: 0, pendientes: 0 };
+  }
   const para = (await deps.destinatarioNoah()).trim();
   if (!para) return { enviados: 0, pendientes: 1 };
   const mostradas = limitadas.slice(0, ARREPENTIMIENTO.resumenMaximo);
@@ -356,13 +368,17 @@ async function enviarResumen(
   if (!r.ok) return { enviados: 0, pendientes: 1 };
   // Se marcan todas, también las que no entraron: el email dice cuántas son y están en el panel.
   const en = deps.reloj.ahora();
-  for (const s of limitadas) await deps.repositorio.marcarAvisoNoah(s.id, en);
+  await deps.repositorio.marcarEnResumen(
+    limitadas.map((s) => s.id),
+    en,
+  );
   return { enviados: 1, pendientes: 0 };
 }
 
 /**
- * Tarea programada (una vez por día): reintenta los emails que no salieron de las solicitudes
- * recientes y le manda a Noah el resumen de las limitadas.
+ * Tarea programada: reintenta los emails que no salieron de las solicitudes recientes y le manda a
+ * Noah el resumen de las limitadas. Se puede correr seguido: el resumen sale como mucho una vez
+ * por día.
  */
 export async function enviarArrepentimientosPendientes(
   deps: DependenciasArrepentimiento,

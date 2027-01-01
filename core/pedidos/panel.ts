@@ -1,4 +1,6 @@
+import { NOMBRES_EMAIL, type TipoAviso, type TipoEmailPedido } from "../emails/tipos";
 import type { Reloj } from "../puertos/reloj";
+import { numeroLegible } from "./numero";
 import type { RepositorioPedidos } from "./puertos";
 import type { EstadoPedido, EventoPedido, Pedido } from "./tipos";
 
@@ -10,6 +12,9 @@ export const PANEL = {
   stockBajo: 3,
   /** Transferencias "por vencer": sin comprobante y con la reserva venciendo en este plazo. */
   ventanaVencimientoMs: 24 * 60 * 60 * 1000,
+  /** Emails que no se pudieron mandar: los de los últimos 7 días, los 20 más nuevos. */
+  ventanaEmailsPerdidosMs: 7 * 24 * 60 * 60 * 1000,
+  maxEmailsPerdidos: 20,
 } as const;
 
 /** Lo que el panel le pide a la base para la lista de pedidos (más nuevos primero). */
@@ -45,11 +50,31 @@ export interface ProductoStockBajo {
   stock: number;
 }
 
+/** Un email de un pedido que se dio por perdido, como lo guarda la cola. */
+export interface EmailPerdido {
+  pedidoId: string;
+  numeroPedido: number;
+  tipo: TipoEmailPedido | TipoAviso;
+  creadoEn: Date;
+}
+
+/** Un email que no se pudo mandar y ya no se reintenta: hay que avisar a mano. */
+export interface EmailPerdidoPanel {
+  pedidoId: string;
+  /** "NS-0012". */
+  numero: string;
+  /** Qué email era y para quién: "Pago confirmado, al comprador". */
+  texto: string;
+  creadoEn: Date;
+}
+
 export interface ConsultasPanel {
   listar(consulta: ConsultaPedidos): Promise<{ pedidos: Pedido[]; total: number }>;
   contar(ahora: Date, vencenAntesDe: Date): Promise<ConteosPanel>;
   /** Formatos físicos con stock limitado y `umbral` unidades o menos, de menor a mayor. */
   stockBajo(umbral: number): Promise<ProductoStockBajo[]>;
+  /** Emails de pedidos dados por perdidos, creados desde esa fecha, los más nuevos primero. */
+  emailsPerdidos(desde: Date, cantidad: number): Promise<EmailPerdido[]>;
   /** Umbral de stock bajo de ConfigTienda (`PANEL.stockBajo` si no está cargado). */
   umbralStockBajo(): Promise<number>;
 }
@@ -119,6 +144,8 @@ export async function listarPedidosPanel(
 export interface ResumenPanel extends ConteosPanel {
   stockBajo: ProductoStockBajo[];
   umbralStockBajo: number;
+  /** Emails de los últimos 7 días que no se pudieron mandar, los más nuevos primero. */
+  emailsPerdidos: EmailPerdidoPanel[];
 }
 
 /** Lo pendiente para el inicio del panel. */
@@ -126,11 +153,23 @@ export async function resumenPanel(deps: DependenciasPanel): Promise<ResumenPane
   const ahora = deps.reloj.ahora();
   const hasta = new Date(ahora.getTime() + PANEL.ventanaVencimientoMs);
   const umbral = await deps.consultas.umbralStockBajo();
-  const [conteos, stockBajo] = await Promise.all([
+  const desde = new Date(ahora.getTime() - PANEL.ventanaEmailsPerdidosMs);
+  const [conteos, stockBajo, perdidos] = await Promise.all([
     deps.consultas.contar(ahora, hasta),
     deps.consultas.stockBajo(umbral),
+    deps.consultas.emailsPerdidos(desde, PANEL.maxEmailsPerdidos),
   ]);
-  return { ...conteos, stockBajo, umbralStockBajo: umbral };
+  return {
+    ...conteos,
+    stockBajo,
+    umbralStockBajo: umbral,
+    emailsPerdidos: perdidos.map((e) => ({
+      pedidoId: e.pedidoId,
+      numero: numeroLegible(deps.prefijoPedido, e.numeroPedido),
+      texto: NOMBRES_EMAIL[e.tipo],
+      creadoEn: e.creadoEn,
+    })),
+  };
 }
 
 export async function detallePedidoPanel(

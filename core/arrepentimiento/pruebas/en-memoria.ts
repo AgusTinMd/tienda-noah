@@ -38,14 +38,21 @@ export class ArrepentimientosEnMemoria implements RepositorioArrepentimientos {
     if (s) s.avisoNoahEn = en;
   }
 
+  async marcarEnResumen(ids: readonly string[], en: Date) {
+    for (const id of ids) await this.marcarAvisoNoah(id, en);
+  }
+
+  async ultimoResumen() {
+    const fechas = this.filas.flatMap((s) => (s.limitada && s.avisoNoahEn ? [s.avisoNoahEn] : []));
+    return fechas.length ? new Date(Math.max(...fechas.map((f) => f.getTime()))) : null;
+  }
+
   async pendientesDeEnvio(creadasDesde: Date) {
     return this.filas
-      .filter(
-        (s) =>
-          s.creadaEn >= creadasDesde &&
-          (s.limitada
-            ? s.avisoNoahEn === null
-            : s.emailCompradorEn === null || s.avisoNoahEn === null),
+      .filter((s) =>
+        s.limitada
+          ? s.avisoNoahEn === null
+          : s.creadaEn >= creadasDesde && (s.emailCompradorEn === null || s.avisoNoahEn === null),
       )
       .map((s) => ({ ...s }));
   }

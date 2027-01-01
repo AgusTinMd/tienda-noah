@@ -10,6 +10,7 @@ import {
   EMAILS,
   emailCorresponde,
   enStockBajo,
+  limitesDeReintento,
   rondaDelEmail,
   type StockProducto,
 } from "./reglas";
@@ -114,8 +115,7 @@ async function mandarEncolado(
 ): Promise<Resultado> {
   const { pedidoId, tipo, ronda } = clave;
   const ahora = deps.reloj.ahora();
-  const liberarAntesDe = new Date(ahora.getTime() - EMAILS.reclamoMs);
-  const email = await deps.cola.reclamar(clave, ahora, liberarAntesDe);
+  const email = await deps.cola.reclamar(clave, ahora, limitesDeReintento(ahora));
   if (!email) return "ocupado";
 
   try {
@@ -235,13 +235,16 @@ export async function avisarPedido(
   }
 }
 
-/** Tarea del cron: reintenta los emails pendientes. */
+/**
+ * Tarea del cron: reintenta los emails pendientes a los que ya les toca (EMAILS.esperasMs). Se
+ * puede correr seguido: lo que todavía espera no se toca.
+ */
 export async function reintentarEmails(
   deps: DependenciasEmails,
 ): Promise<{ enviados: number; fallidos: number; descartados: number }> {
-  const liberarAntesDe = new Date(deps.reloj.ahora().getTime() - EMAILS.reclamoMs);
+  const limites = limitesDeReintento(deps.reloj.ahora());
   const cuenta = { enviados: 0, fallidos: 0, descartados: 0 };
-  for (const clave of await deps.cola.pendientes(liberarAntesDe, EMAILS.porCorrida)) {
+  for (const clave of await deps.cola.pendientes(limites, EMAILS.porCorrida)) {
     const r = await mandarEncolado(deps, clave);
     if (r === "enviado") cuenta.enviados += 1;
     if (r === "fallido") cuenta.fallidos += 1;

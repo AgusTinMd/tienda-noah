@@ -332,6 +332,57 @@ describe("emails de la solicitud", () => {
     expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 0, pendientes: 0 });
   });
 
+  it("con el cron cada 15 minutos sale un solo resumen por día y no se pierde ninguna", async () => {
+    const MIN_15 = HORA / 4;
+    const pedir = async (veces: number) => {
+      for (let i = 0; i < veces; i++) await solicitarArrepentimiento(deps, datos, null);
+      await correrTareas();
+    };
+    const resumenes: { en: number; codigos: string[] }[] = [];
+    const inicio = ahora.getTime();
+    await pedir(ARREPENTIMIENTO.solicitudesPorEmail + 1);
+    // Dos días de corridas; entre medio llegan más limitadas.
+    for (let i = 0; i < 2 * 24 * 4; i++) {
+      if (i === 4 || i === 20) await pedir(1);
+      const antes = enviador.enviados.length;
+      await enviarArrepentimientosPendientes(deps);
+      for (const e of enviador.enviados.slice(antes)) {
+        const { lista } = JSON.parse(e.texto) as { lista: DatosEmailArrepentimiento[] };
+        resumenes.push({ en: ahora.getTime() - inicio, codigos: lista.map((d) => d.codigo) });
+      }
+      ahora = new Date(ahora.getTime() + MIN_15);
+    }
+    expect(resumenes.map((r) => r.en)).toEqual([0, 24 * HORA]);
+    expect(resumenes.map((r) => r.codigos.length)).toEqual([1, 2]);
+    const limitadas = repositorio.filas.filter((s) => s.limitada);
+    expect(resumenes.flatMap((r) => r.codigos)).toEqual(limitadas.map((s) => s.codigo));
+    expect(limitadas.every((s) => s.avisoNoahEn !== null)).toBe(true);
+  });
+
+  it("el límite diario es solo del resumen: los emails individuales salen igual", async () => {
+    for (let i = 0; i <= ARREPENTIMIENTO.solicitudesPorEmail; i++) {
+      await solicitarArrepentimiento(deps, datos, null);
+    }
+    await correrTareas();
+    await enviarArrepentimientosPendientes(deps);
+    const antes = enviador.enviados.length;
+    await solicitarArrepentimiento(deps, { ...datos, email: "beto@example.com" }, null);
+    await correrTareas();
+    expect(enviador.enviados.slice(antes).map((e) => e.para)).toEqual([
+      "beto@example.com",
+      "noah@example.com",
+    ]);
+  });
+
+  it("una limitada vieja entra en el resumen aunque haya pasado la semana de reintentos", async () => {
+    for (let i = 0; i <= ARREPENTIMIENTO.solicitudesPorEmail; i++) {
+      await solicitarArrepentimiento(deps, datos, null);
+    }
+    await correrTareas();
+    ahora = new Date(ahora.getTime() + ARREPENTIMIENTO.reintentoMs + HORA);
+    expect(await enviarArrepentimientosPendientes(deps)).toEqual({ enviados: 1, pendientes: 0 });
+  });
+
   it("si el resumen no sale (o no hay email de avisos), las limitadas quedan para la próxima", async () => {
     for (let i = 0; i <= ARREPENTIMIENTO.solicitudesPorEmail; i++) {
       await solicitarArrepentimiento(deps, datos, null);
