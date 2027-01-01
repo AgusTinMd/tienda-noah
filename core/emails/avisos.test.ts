@@ -5,6 +5,7 @@ import { avisarNoahPorEmail, cruzaronElUmbral } from "./avisos";
 import { reintentarEmails, type DependenciasEmails } from "./casos-de-uso";
 import { ColaEmailsEnMemoria, EnviadorFalso, plantillasDePrueba } from "./pruebas/en-memoria";
 import type { PlantillasAvisos } from "./tipos";
+import { EMAILS } from "./reglas";
 
 let ahora: Date;
 let cola: ColaEmailsEnMemoria;
@@ -161,6 +162,7 @@ describe("avisos por email a Noah", () => {
     await avisarNoahPorEmail(deps, guardar(pedido()), "aviso_pedido_pagado");
     emailAvisos = "";
     enviador.respuesta = async () => ({ ok: true });
+    ahora = new Date(ahora.getTime() + EMAILS.esperasMs[0] + 1000);
     expect(await reintentarEmails(deps)).toMatchObject({ descartados: 1 });
     expect(cola.de("p1", "aviso_pedido_pagado")?.estado).toBe("descartado");
   });
@@ -183,6 +185,7 @@ describe("avisos por email a Noah", () => {
     await avisarNoahPorEmail(deps, guardar(pedido({ estado: "en_revision" })), "aviso_comprobante");
     guardar(pedido({ estado: "cancelado" }));
     enviador.respuesta = async () => ({ ok: true });
+    ahora = new Date(ahora.getTime() + EMAILS.esperasMs[0] + 1000);
     expect(await reintentarEmails(deps)).toMatchObject({ descartados: 1 });
   });
 

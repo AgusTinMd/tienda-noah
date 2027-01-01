@@ -494,7 +494,9 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //   resumenPanel(): Promise<ResultadoResumenPanel>
 //     (inicio del panel: comprobantes por revisar, pedidos para despachar, transferencias que
 //     vencen en 24 h, pagos de Mercado Pago para revisar y productos con stock bajo; el umbral
-//     de stock bajo sale de ConfigTienda, 3 por defecto)
+//     de stock bajo sale de ConfigTienda, 3 por defecto. `emailsPerdidos`: los emails de pedidos
+//     de los últimos 7 días que no salieron después de todos los reintentos, con el pedido y qué
+//     email era, para avisar a mano)
 //   listarPedidos(filtro?: FiltroPedidosPanel): Promise<ResultadoListaPedidos>
 //   verPedidoPanel(id: string): Promise<ResultadoPedidoPanel>
 //     (detalle con ítems, envío, historial y link firmado al comprobante, que anda 5 minutos)
@@ -539,7 +541,7 @@ export type {
   ItemPedidoPanel,
 } from "@/core/pedidos/vista-panel";
 export type { CausaCancelacion } from "@/core/pedidos/tipos";
-export type { ProductoStockBajo, ResumenPanel } from "@/core/pedidos/panel";
+export type { EmailPerdidoPanel, ProductoStockBajo, ResumenPanel } from "@/core/pedidos/panel";
 
 export interface FiltroPedidosPanel {
   /** Sin estado: todos. */

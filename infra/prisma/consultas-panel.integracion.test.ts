@@ -129,3 +129,31 @@ describe("ConsultasPanelPrisma.stockBajo", () => {
     ]);
   });
 });
+
+describe("ConsultasPanelPrisma.emailsPerdidos", () => {
+  it("trae solo los fallidos recientes, los más nuevos primero, con el número de pedido", async () => {
+    const p = await crear();
+    const email = (
+      tipo: "pedido_recibido" | "pago_confirmado" | "pedido_cancelado",
+      h: number,
+    ) => ({
+      pedidoId: p.id,
+      tipo,
+      creadoEn: en(h),
+    });
+    await db.emailPedido.createMany({
+      data: [
+        { ...email("pedido_recibido", -5), estado: "fallido" },
+        { ...email("pago_confirmado", -2), estado: "fallido" },
+        { ...email("pedido_cancelado", -1), estado: "pendiente", intentos: 2 },
+        { ...email("pedido_recibido", -200), ronda: 1, estado: "fallido" },
+      ],
+    });
+    const perdidos = await consultas.emailsPerdidos(en(-100), 10);
+    expect(perdidos).toEqual([
+      { ...email("pago_confirmado", -2), numeroPedido: p.numero },
+      { ...email("pedido_recibido", -5), numeroPedido: p.numero },
+    ]);
+    expect(await consultas.emailsPerdidos(en(-100), 1)).toHaveLength(1);
+  });
+});

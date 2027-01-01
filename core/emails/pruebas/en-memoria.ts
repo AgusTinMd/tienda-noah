@@ -47,10 +47,13 @@ export class ColaEmailsEnMemoria implements ColaEmails {
     });
   }
 
-  async reclamar({ pedidoId, tipo, ronda }: ClaveEmail, ahora: Date, liberarAntesDe: Date) {
+  private leToca(r: RegistroEmail, limites: readonly Date[]) {
+    return !r.reclamadoEn || r.reclamadoEn < limites[Math.min(r.intentos, limites.length - 1)];
+  }
+
+  async reclamar({ pedidoId, tipo, ronda }: ClaveEmail, ahora: Date, limites: readonly Date[]) {
     const r = this.de(pedidoId, tipo, ronda);
-    if (!r || r.estado !== "pendiente") return null;
-    if (r.reclamadoEn && r.reclamadoEn >= liberarAntesDe) return null;
+    if (!r || r.estado !== "pendiente" || !this.leToca(r, limites)) return null;
     r.reclamadoEn = ahora;
     return { id: r.id, pedidoId, tipo, ronda, intentos: r.intentos };
   }
@@ -68,7 +71,6 @@ export class ColaEmailsEnMemoria implements ColaEmails {
     Object.assign(r, {
       intentos: r.intentos + 1,
       ultimoError: error,
-      reclamadoEn: null,
       estado: definitivo ? "fallido" : "pendiente",
     });
   }
@@ -77,11 +79,11 @@ export class ColaEmailsEnMemoria implements ColaEmails {
     Object.assign(this.por(id), { estado: "descartado", ultimoError: motivo, reclamadoEn: null });
   }
 
-  async pendientes(liberarAntesDe: Date, limite: number) {
+  async pendientes(limites: readonly Date[], cantidad: number) {
     return this.registros
-      .filter((r) => r.estado === "pendiente" && (!r.reclamadoEn || r.reclamadoEn < liberarAntesDe))
+      .filter((r) => r.estado === "pendiente" && this.leToca(r, limites))
       .sort((a, b) => a.creadoEn.getTime() - b.creadoEn.getTime())
-      .slice(0, limite)
+      .slice(0, cantidad)
       .map((r) => ({ pedidoId: r.pedidoId, tipo: r.tipo, ronda: r.ronda }));
   }
 }

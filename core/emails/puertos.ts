@@ -13,20 +13,20 @@ export interface ColaEmails {
   /** Agrega el email como pendiente; si ya existe (en cualquier estado), no hace nada. */
   encolar(clave: ClaveEmail, ahora: Date): Promise<void>;
   /**
-   * Toma un email pendiente para mandarlo: solo uno puede tenerlo a la vez. Un reclamo anterior a
-   * `liberarReclamosAntesDe` se da por abandonado (el proceso se cortó) y se puede volver a tomar.
-   * Devuelve null si no está pendiente o lo tiene otro.
+   * Toma un email pendiente para mandarlo: solo uno puede tenerlo a la vez. Si ya se tomó, hay que
+   * esperar: `limites[intentos]` es hasta cuándo tiene que haber sido la última vez (pasado el
+   * final de la lista vale el último). Así se liberan los reclamos abandonados y se espacian los
+   * reintentos. Devuelve null si no está pendiente, lo tiene otro o todavía no le toca.
    */
-  reclamar(
-    clave: ClaveEmail,
-    ahora: Date,
-    liberarReclamosAntesDe: Date,
-  ): Promise<EmailEnCola | null>;
+  reclamar(clave: ClaveEmail, ahora: Date, limites: readonly Date[]): Promise<EmailEnCola | null>;
   marcarEnviado(id: string, ahora: Date): Promise<void>;
-  /** Suma un intento y libera el reclamo; con `definitivo` deja de reintentarse. */
+  /**
+   * Suma un intento. Conserva cuándo se tomó, que es desde donde corre la espera del siguiente.
+   * Con `definitivo` deja de reintentarse: queda como perdido y se ve en el panel.
+   */
   marcarFallido(id: string, error: string, definitivo: boolean): Promise<void>;
   /** Ya no corresponde mandarlo (el pedido cambió de estado o se borró). */
   descartar(id: string, motivo: string): Promise<void>;
-  /** Pendientes para reintentar, los más viejos primero. */
-  pendientes(liberarReclamosAntesDe: Date, limite: number): Promise<ClaveEmail[]>;
+  /** Pendientes a los que ya les toca un intento (ver `reclamar`), los más viejos primero. */
+  pendientes(limites: readonly Date[], cantidad: number): Promise<ClaveEmail[]>;
 }

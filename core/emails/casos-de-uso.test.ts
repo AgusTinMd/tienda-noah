@@ -6,6 +6,11 @@ import { ColaEmailsEnMemoria, EnviadorFalso, plantillasDePrueba } from "./prueba
 import { EMAILS } from "./reglas";
 
 const MINUTO = 60_000;
+const HORA = 60 * MINUTO;
+/** Avanza el reloj. */
+const pasan = (ms: number) => {
+  ahora = new Date(ahora.getTime() + ms);
+};
 let ahora: Date;
 let cola: ColaEmailsEnMemoria;
 let enviador: EnviadorFalso;
@@ -233,6 +238,7 @@ describe("reintentarEmails (cron)", () => {
     enviador.respuesta = async () => ({ ok: false, definitivo: false, error: "500" });
     await avisarPedido(deps, p, "pedido_recibido");
     enviador.respuesta = async () => ({ ok: true });
+    pasan(16 * MINUTO);
     expect(await reintentarEmails(deps)).toEqual({ enviados: 1, fallidos: 0, descartados: 0 });
     expect(cola.de("p1", "pedido_recibido")?.estado).toBe("enviado");
   });
@@ -243,26 +249,65 @@ describe("reintentarEmails (cron)", () => {
     await avisarPedido(deps, p, "pedido_recibido");
     guardar({ ...p, estado: "pagado", venceEn: null });
     enviador.respuesta = async () => ({ ok: true });
+    pasan(16 * MINUTO);
     expect(await reintentarEmails(deps)).toEqual({ enviados: 0, fallidos: 0, descartados: 1 });
   });
 
-  it("después de varios intentos fallidos lo da por perdido", async () => {
+  it("espacia los reintentos desde el último intento y, agotados, lo da por perdido", async () => {
     guardar(pedido());
-    enviador.respuesta = async () => ({ ok: false, definitivo: false, error: "500" });
+    const inicio = ahora;
+    const intentos: number[] = [];
+    enviador.respuesta = async () => {
+      intentos.push((ahora.getTime() - inicio.getTime()) / HORA);
+      return { ok: false, definitivo: false, error: "500" };
+    };
     await avisarPedido(deps, pedido(), "pedido_recibido");
-    for (let i = 1; i < EMAILS.maxIntentos; i++) await reintentarEmails(deps);
+    // El cron corre cada 15 minutos durante 4 días, con el proveedor caído todo el tiempo.
+    for (let i = 0; i < 4 * 24 * 4; i++) {
+      pasan(15 * MINUTO);
+      await reintentarEmails(deps);
+    }
+    expect(intentos).toHaveLength(EMAILS.maxIntentos);
+    const esperas = intentos.slice(1).map((h, i) => h - intentos[i]);
+    // Cada espera se cumple entera, y se pasa como mucho una corrida del cron.
+    EMAILS.esperasMs.forEach((ms, i) => {
+      expect(esperas[i]).toBeGreaterThanOrEqual(ms / HORA);
+      expect(esperas[i]).toBeLessThanOrEqual(ms / HORA + 0.25);
+    });
     expect(cola.de("p1", "pedido_recibido")).toMatchObject({
       estado: "fallido",
       intentos: EMAILS.maxIntentos,
+      ultimoError: "500",
     });
-    await reintentarEmails(deps);
-    expect(cola.de("p1", "pedido_recibido")?.intentos).toBe(EMAILS.maxIntentos);
+  });
+
+  it("una caída del proveedor de 12 horas no pierde el email ni lo duplica", async () => {
+    guardar(pedido());
+    const vuelve = ahora.getTime() + 12 * HORA;
+    enviador.respuesta = async () =>
+      ahora.getTime() < vuelve ? { ok: false, definitivo: false, error: "503" } : { ok: true };
+    await avisarPedido(deps, pedido(), "pedido_recibido");
+    for (let i = 0; i < 2 * 24 * 4; i++) {
+      pasan(15 * MINUTO);
+      await reintentarEmails(deps);
+    }
+    expect(enviador.enviados).toHaveLength(1);
+    expect(cola.de("p1", "pedido_recibido")?.estado).toBe("enviado");
+  });
+
+  it("un aviso repetido del mismo email no adelanta el reintento", async () => {
+    const p = guardar(pedido());
+    enviador.respuesta = async () => ({ ok: false, definitivo: false, error: "500" });
+    await avisarPedido(deps, p, "pedido_recibido");
+    pasan(5 * MINUTO);
+    await avisarPedido(deps, p, "pedido_recibido");
+    expect(cola.de("p1", "pedido_recibido")?.intentos).toBe(1);
   });
 
   it("no toma un email que otro proceso está mandando, salvo que el reclamo sea viejo", async () => {
     guardar(pedido());
     await cola.encolar({ pedidoId: "p1", tipo: "pedido_recibido", ronda: 0 }, ahora);
-    await cola.reclamar({ pedidoId: "p1", tipo: "pedido_recibido", ronda: 0 }, ahora, ahora);
+    await cola.reclamar({ pedidoId: "p1", tipo: "pedido_recibido", ronda: 0 }, ahora, [ahora]);
     expect(await reintentarEmails(deps)).toEqual({ enviados: 0, fallidos: 0, descartados: 0 });
     ahora = new Date(ahora.getTime() + EMAILS.reclamoMs + MINUTO);
     expect(await reintentarEmails(deps)).toEqual({ enviados: 1, fallidos: 0, descartados: 0 });

@@ -3,6 +3,7 @@ import type {
   ConsultaPedidos,
   ConsultasPanel,
   ConteosPanel,
+  EmailPerdido,
   ProductoStockBajo,
 } from "@/core/pedidos/panel";
 import { PANEL } from "@/core/pedidos/panel";
@@ -58,6 +59,16 @@ export class ConsultasPanelPrisma implements ConsultasPanel {
         this.db.pedido.count({ where: { requiereRevision: true, mercadoPagoPago: { not: null } } }),
       ]);
     return { comprobantesPorRevisar, paraDespachar, transferenciasPorVencer, pagosParaRevisar };
+  }
+
+  async emailsPerdidos(desde: Date, cantidad: number): Promise<EmailPerdido[]> {
+    const filas = await this.db.emailPedido.findMany({
+      where: { estado: "fallido", creadoEn: { gte: desde } },
+      select: { pedidoId: true, tipo: true, creadoEn: true, pedido: { select: { numero: true } } },
+      orderBy: [{ creadoEn: "desc" }, { id: "desc" }],
+      take: cantidad,
+    });
+    return filas.map(({ pedido, ...e }) => ({ ...e, numeroPedido: pedido.numero }));
   }
 
   async umbralStockBajo(): Promise<number> {

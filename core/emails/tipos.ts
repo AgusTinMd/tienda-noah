@@ -106,6 +106,21 @@ export const TIPOS_AVISO: readonly TipoAviso[] = [
 export const esAviso = (tipo: TipoEmailPedido | TipoAviso): tipo is TipoAviso =>
   (TIPOS_AVISO as readonly string[]).includes(tipo);
 
+/** Cómo se nombra cada email en el panel (por ejemplo, en los que no se pudieron mandar). */
+export const NOMBRES_EMAIL: Readonly<Record<TipoEmailPedido | TipoAviso, string>> = {
+  pedido_recibido: "Pedido recibido, al comprador",
+  comprobante_recibido: "Comprobante recibido, al comprador",
+  pago_no_confirmado: "Comprobante rechazado, al comprador",
+  recordatorio_transferencia: "Recordatorio de transferencia, al comprador",
+  pago_confirmado: "Pago confirmado, al comprador",
+  pedido_cancelado: "Pedido cancelado, al comprador",
+  pedido_despachado: "Pedido despachado, al comprador",
+  aviso_pedido_pagado: "Aviso de pedido pagado, a la tienda",
+  aviso_comprobante: "Aviso de comprobante, a la tienda",
+  aviso_pago_revisar: "Aviso de pago para revisar, a la tienda",
+  aviso_stock_bajo: "Aviso de stock bajo, a la tienda",
+};
+
 /** Lo que llega a las plantillas de avisos. Sin datos de pago (ni tarjeta ni comprobante). */
 export interface DatosAviso {
   tienda: string;
