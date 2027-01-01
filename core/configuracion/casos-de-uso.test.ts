@@ -12,7 +12,7 @@ beforeEach(() => {
   repo = new RepositorioConfiguracionEnMemoria();
   repo.admins = [
     { id: "u1", nombre: "Noah", email: "noah@example.com" },
-    { id: "u2", nombre: null, email: "agustin@example.com" },
+    { id: "u2", nombre: null, email: "ayuda@example.com" },
   ];
   deps = { repositorio: repo, reloj: { ahora: () => AHORA } };
 });
@@ -23,7 +23,7 @@ describe("verConfiguracion", () => {
       configuracion: repo.config,
       admins: [
         { nombre: "Noah", email: "noah@example.com", sosVos: true },
-        { nombre: null, email: "agustin@example.com", sosVos: false },
+        { nombre: null, email: "ayuda@example.com", sosVos: false },
       ],
     });
   });

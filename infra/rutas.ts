@@ -1,6 +1,6 @@
 /**
  * Rutas públicas que el backend necesita conocer (para links en emails y para las URLs de
- * retorno de Mercado Pago). Las páginas las arma el chat Visual en `app/`.
+ * retorno de Mercado Pago). Las páginas están en `app/`.
  */
 export const RUTAS = {
   /** Seguimiento del pedido, con el token del link. Mercado Pago agrega `?pago=...` al volver. */

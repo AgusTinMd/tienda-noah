@@ -1,4 +1,6 @@
 import type { EnviadorEmails } from "@/core/emails/puertos";
+import { enviadorACarpeta } from "../e2e/emails-capturados";
+import { modoE2E } from "../e2e/modo";
 
 /**
  * Envío con la API de Resend (https://resend.com/docs/api-reference/emails/send-email), con
@@ -71,6 +73,8 @@ export function enviadorDelEntorno(
   nombreTienda: string,
   env: Record<string, string | undefined> = process.env,
 ): EnviadorEmails {
+  // Pruebas de punta a punta: nunca se manda nada; cada email queda en un archivo.
+  if (modoE2E(env) && env.E2E_EMAILS_DIR) return enviadorACarpeta(env.E2E_EMAILS_DIR);
   const apiKey = env.RESEND_API_KEY;
   if (!apiKey) return enviadorLog;
   return enviadorResend({

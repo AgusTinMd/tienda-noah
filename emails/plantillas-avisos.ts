@@ -4,7 +4,7 @@ import { boton, COLORES, esc, FUENTE_TEXTO, FUENTE_TITULOS, parrafo } from "./di
 
 /*
  * Avisos a Noah (la dueña): cortos, con el número de pedido y el link al pedido en el panel.
- * Sin datos de pago. El chat Visual los puede reemplazar sin tocar la lógica (core/emails).
+ * Sin datos de pago. El diseño se puede reemplazar sin tocar la lógica (core/emails).
  */
 
 const precio = (centavos: number) => formatearPrecio(centavos).replace(/ /g, " ");

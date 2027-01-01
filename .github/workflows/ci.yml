@@ -1,6 +1,7 @@
-# Lint, tipos, formato, tests y build en cada PR a DEV o main y en cada push a DEV.
-# No usa secretos: el build no necesita la base (el cliente de Prisma se crea en el primer uso)
-# y los tests de integración corren contra un Postgres descartable del propio job.
+# Lint, tipos, formato, tests, build y pruebas de punta a punta en cada PR a DEV o main y en
+# cada push a DEV. No usa secretos: el build no necesita la base (el cliente de Prisma se crea en
+# el primer uso) y los tests de integración y de punta a punta corren contra un Postgres
+# descartable del propio job.
 name: CI
 
 on:
@@ -103,3 +104,58 @@ jobs:
 
       - name: Tests de integración
         run: npm run test:integracion
+
+  e2e:
+    name: Pruebas de punta a punta
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tienda
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Base descartable del job: no son credenciales reales. El resto del entorno del servidor
+      # (E2E=1, secretos de prueba) lo arma e2e/apoyo/entorno.ts.
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/tienda
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tienda
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      # Migra la base del job, la siembra y levanta next start con E2E=1 (ver playwright.config.ts).
+      - name: Pruebas de punta a punta (Chromium)
+        run: npx playwright test
+
+      - name: Subir reporte, trazas y capturas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reporte
+          path: |
+            e2e/.salida/reporte
+            e2e/.salida/resultados
+          retention-days: 7

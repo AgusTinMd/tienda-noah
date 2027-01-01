@@ -45,3 +45,6 @@ next-env.d.ts
 
 # cliente de Prisma generado
 /generated
+
+# Pruebas de punta a punta (Playwright): reportes, trazas, capturas, emails y sesiones
+/e2e/.salida/

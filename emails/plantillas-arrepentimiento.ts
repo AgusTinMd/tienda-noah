@@ -6,8 +6,8 @@ import { boton, caja, filasDato, pagina, parrafo, pieTexto } from "./diseno";
 
 /*
  * Emails del botón de arrepentimiento (Res. 424/2020): el código del trámite al comprador y el
- * aviso a Noah con la solicitud para evaluar. El chat Visual los puede reemplazar sin tocar la
- * lógica (core/arrepentimiento).
+ * aviso a Noah con la solicitud para evaluar. El diseño de las plantillas se puede reemplazar sin
+ * tocar la lógica (core/arrepentimiento).
  */
 
 const fecha = (d: Date) =>

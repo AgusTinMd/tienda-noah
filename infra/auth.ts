@@ -41,7 +41,7 @@ export const authOptions: NextAuthOptions = {
   providers: proveedores,
   session: { strategy: "jwt", maxAge: DURACION_SESION_S },
   useSecureCookies: cookiesSeguras(),
-  // Pantallas del chat Visual. Los errores de Google vuelven como /ingresar?error=<código>.
+  // Pantallas propias de ingreso. Los errores de Google vuelven como /ingresar?error=<código>.
   pages: { signIn: "/ingresar", error: "/ingresar" },
   callbacks: {
     async signIn({ account, profile }) {
