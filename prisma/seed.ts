@@ -5,8 +5,8 @@
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PROVINCIAS } from "../core/envios/zonas";
 import { asignarAdmins, emailsAdmin } from "../infra/cuentas/admins";
+import { sembrarZonasDeEjemplo } from "../infra/envios/zonas-de-ejemplo";
 import { PrismaClient } from "../generated/prisma/client";
 
 const prisma = new PrismaClient({
@@ -97,40 +97,10 @@ async function main() {
     },
   });
 
-  // Zonas de ejemplo: los precios reales los carga la dueña con el cotizador de Andreani.
-  const noa = ["Salta", "Jujuy", "Catamarca", "Santiago del Estero", "La Rioja"];
-  const zonas = [
-    {
-      nombre: "Tucumán",
-      provincias: ["Tucumán"],
-      orden: 1,
-      tarifas: [{ precio: 300000, plazoEstimado: "2 a 4 días hábiles" }],
-    },
-    {
-      nombre: "NOA",
-      provincias: noa,
-      orden: 2,
-      tarifas: [{ precio: 500000, plazoEstimado: "3 a 6 días hábiles" }],
-    },
-    {
-      nombre: "Resto del país",
-      provincias: PROVINCIAS.filter((p) => p !== "Tucumán" && !noa.includes(p)),
-      orden: 3,
-      tarifas: [{ precio: 650000, plazoEstimado: "4 a 8 días hábiles" }],
-    },
-  ];
-  for (const { tarifas, ...zona } of zonas) {
-    const filas = tarifas.map((t) => ({ empresa: "andreani" as const, ...t }));
-    const existente = await prisma.zonaEnvio.findFirst({ where: { nombre: zona.nombre } });
-    if (existente) {
-      await prisma.zonaEnvio.update({
-        where: { id: existente.id },
-        data: { ...zona, tarifas: { deleteMany: {}, create: filas } },
-      });
-    } else {
-      await prisma.zonaEnvio.create({ data: { ...zona, tarifas: { create: filas } } });
-    }
-  }
+  // Zonas de ejemplo: solo se agrega lo que falta; nunca se borran ni se pisan zonas ni tarifas
+  // (los precios reales se cargan en el panel).
+  const zonas = await sembrarZonasDeEjemplo(prisma);
+  console.log(`Zonas creadas: ${zonas.zonasCreadas}; tarifas creadas: ${zonas.tarifasCreadas}.`);
 
   // Admins de ADMIN_EMAILS: solo cuentas que ya existen y con el email verificado (ver
   // infra/cuentas/asignar-admin.ts). Si todavía no existen, no corta el seed.
