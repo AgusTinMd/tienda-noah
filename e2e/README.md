@@ -79,7 +79,14 @@ test("compra con Mercado Pago", async ({ page, request, baseLimpia }) => {
 
 `accesibilidad.spec.ts` pasa axe por las páginas de la tienda y del panel, en celular y en compu.
 Para sumar una página, agregala a la lista que corresponda (`PUBLICAS`, `DEL_COMPRADOR` o
-`DEL_PANEL`). Axe encuentra solo una parte de los problemas: el foco, el orden de lectura y el uso
+`DEL_PANEL`) con un `listo` que venga de los datos, no del HTML fijo: así no se miden los esqueletos.
+
+Lo que axe no puede decidir solo (por ejemplo, el contraste de un texto tapado en parte) no hace
+fallar la prueba, pero hay que mirarlo a mano. Sale en la consola como
+`axe sin decidir · página · [regla] selector: motivo`, y queda en el log del job aunque todo pase. En
+el reporte también está, como anotación de cada prueba, pero el CI solo sube el reporte si algo falla.
+
+Axe encuentra solo una parte de los problemas: el foco, el orden de lectura y el uso
 con teclado hay que probarlos aparte.
 
 Las pruebas corren de a una (comparten la base). Si una falla, en `e2e/.salida/` quedan el

@@ -1,5 +1,6 @@
 import type { Browser, BrowserContextOptions, Locator, Page } from "@playwright/test";
-import { problemasDeAccesibilidad, revisarAccesibilidad } from "./apoyo/accesibilidad";
+import { datosLegalesPorDefecto } from "@/cliente/legales";
+import { esperarSinEsqueletos, pasarAxe, revisarAccesibilidad } from "./apoyo/accesibilidad";
 import { reiniciarBaseE2E } from "./apoyo/base-e2e";
 import {
   agregarDesdeCatalogo,
@@ -74,14 +75,17 @@ test.beforeAll(async ({ browser }) => {
 interface Revision {
   nombre: string;
   ruta: string;
-  /** Algo que aparece cuando la página terminó de cargar sus datos. */
-  listo: (page: Page) => Locator;
+  /** Lo que aparece recién con los datos: no alcanza con algo del HTML fijo, como el título. */
+  listo: (page: Page) => Locator | Locator[];
   /** Pasos antes de revisar, para mirar un estado que no es el inicial. */
   antes?: (page: Page) => Promise<void>;
 }
 
-const titulo = (nombre: string | RegExp) => (page: Page) =>
-  page.getByRole("heading", { level: 1, name: nombre });
+/** Las páginas legales leen sus textos de la base: se espera uno del seed y el aviso. */
+const datosLegales = (dato: "localidad" | "plazoCambio" | "reintegro") => (page: Page) => [
+  page.getByText(datosLegalesPorDefecto[dato]!).first(),
+  page.getByRole("note").filter({ hasText: "Versión preliminar" }),
+];
 
 const PUBLICAS: Revision[] = [
   {
@@ -124,23 +128,23 @@ const PUBLICAS: Revision[] = [
   {
     nombre: "términos y condiciones",
     ruta: "/terminos-y-condiciones",
-    listo: titulo(/términos/i),
+    listo: datosLegales("localidad"),
   },
-  { nombre: "privacidad", ruta: "/privacidad", listo: titulo(/privacidad/i) },
+  { nombre: "privacidad", ruta: "/privacidad", listo: datosLegales("localidad") },
   {
     nombre: "cambios y devoluciones",
     ruta: "/cambios-y-devoluciones",
-    listo: titulo(/cambios/i),
+    listo: datosLegales("plazoCambio"),
   },
   {
     nombre: "arrepentimiento",
     ruta: "/arrepentimiento",
-    listo: (p) => p.getByRole("button", { name: "Arrepentirme de la compra" }),
+    listo: datosLegales("reintegro"),
   },
   {
     nombre: "arrepentimiento con errores",
     ruta: "/arrepentimiento",
-    listo: (p) => p.getByRole("button", { name: "Arrepentirme de la compra" }),
+    listo: datosLegales("reintegro"),
     antes: async (p) => {
       await p.getByRole("button", { name: "Arrepentirme de la compra" }).click();
       await expect(p.getByLabel("Número de pedido")).toHaveAttribute("aria-invalid", "true");
@@ -212,16 +216,22 @@ const DEL_PANEL: Revision[] = [
 async function revisar(
   browser: Browser,
   r: Revision,
-  opciones: Pick<BrowserContextOptions, "storageState" | "viewport">,
+  tamanio: keyof typeof TAMANIOS,
+  storageState?: Estado,
 ) {
   // Sin animaciones: a mitad de una transición, axe mide un contraste que nadie llega a ver.
-  const contexto = await browser.newContext({ ...opciones, reducedMotion: "reduce" });
+  const contexto = await browser.newContext({
+    viewport: TAMANIOS[tamanio],
+    storageState,
+    reducedMotion: "reduce",
+  });
   try {
     const page = await contexto.newPage();
     await page.goto(r.ruta);
-    await expect(r.listo(page)).toBeVisible();
+    for (const contenido of [r.listo(page)].flat()) await expect(contenido).toBeVisible();
     await r.antes?.(page);
-    await revisarAccesibilidad(page, `${r.nombre} (${r.ruta})`);
+    await esperarSinEsqueletos(page);
+    await revisarAccesibilidad(page, `${r.nombre}, en ${tamanio}`);
   } finally {
     await contexto.close();
   }
@@ -238,25 +248,25 @@ test("la revisión encuentra errores puestos a propósito", async ({ page }) => 
        <button type="button"></button><input type="text">`,
     );
   });
-  const reglas = (await problemasDeAccesibilidad(page)).map((p) => /^\[([^\]]+)\]/.exec(p)?.[1]);
+  const reglas = (await pasarAxe(page)).problemas.map((p) => /^\[([^\]]+)\]/.exec(p)?.[1]);
   expect(reglas.sort()).toEqual(["button-name", "color-contrast", "label"]);
 });
 
-for (const [tamanio, viewport] of Object.entries(TAMANIOS)) {
+for (const tamanio of ["celular", "compu"] as const) {
   test.describe(`accesibilidad en ${tamanio}`, () => {
     for (const r of PUBLICAS) {
       test(r.nombre, async ({ browser }) => {
-        await revisar(browser, r, { viewport });
+        await revisar(browser, r, tamanio);
       });
     }
     for (const r of DEL_COMPRADOR) {
       test(r.nombre, async ({ browser }) => {
-        await revisar(browser, r, { viewport, storageState: conCarrito });
+        await revisar(browser, r, tamanio, conCarrito);
       });
     }
     for (const r of DEL_PANEL) {
       test(r.nombre, async ({ browser }) => {
-        await revisar(browser, r, { viewport, storageState: SESION.admin });
+        await revisar(browser, r, tamanio, SESION.admin);
       });
     }
   });
