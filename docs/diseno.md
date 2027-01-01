@@ -1,8 +1,8 @@
 # Tienda Noah — Documento de diseño
 
 **Fecha:** 2026-12-04 · **Estado:** borrador para aprobar
-**Respaldo de decisiones (Google Doc):** "Tienda Noah – Especificaciones y decisiones" (id `1YKHcLavhafMH_gQ4UkQaZdoVT9aRXdAjz3jgO1vByeI`)
-**Respuestas de la clienta:** "Brief – Tienda online de merch" (id `1Ul-9cMzl-FkIubMksLRte1TP8d0WgN5MEQevJSpgrvw`)
+
+Basado en el relevamiento de requisitos con la clienta.
 
 Las decisiones marcadas con **(criterio propio)** surgieron en la planificación, sin un pedido explícito. Se pueden cambiar sin consultar a Noah.
 
