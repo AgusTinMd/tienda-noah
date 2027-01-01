@@ -80,12 +80,13 @@ test.describe("con sesión de un comprador", () => {
   test("no puede entrar al panel", async ({ page }) => {
     // El panel responde "no existe" (notFound): con el streaming, el status puede llegar como 200,
     // así que se mira la página.
-    await page.goto("/panel");
-    await expect(page.getByText(/could not be found|no encontramos/i).first()).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toHaveCount(0);
-
-    await page.goto("/panel/datos-legales");
-    await expect(page.getByRole("heading", { name: "Datos legales" })).toHaveCount(0);
-    await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toHaveCount(0);
+    // Primero el texto de "no encontrada": así los toHaveCount(0) no pasan si la página falla
+    // por otra razón.
+    for (const ruta of ["/panel", "/panel/datos-legales"]) {
+      await page.goto(ruta);
+      await expect(page.getByText(/could not be found|no encontramos/i).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Datos legales" })).toHaveCount(0);
+      await expect(page.getByRole("navigation", { name: "Secciones del panel" })).toHaveCount(0);
+    }
   });
 });
