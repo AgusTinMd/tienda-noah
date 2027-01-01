@@ -495,7 +495,8 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //     (inicio del panel: comprobantes por revisar, pedidos para despachar, transferencias que
 //     vencen en 24 h, pagos de Mercado Pago para revisar y productos con stock bajo; el umbral
 //     de stock bajo sale de ConfigTienda, 3 por defecto. `emailsPerdidos`: los emails de pedidos
-//     de los últimos 7 días que no salieron después de todos los reintentos, con el pedido y qué
+//     de los últimos 7 días (desde que se crearon) que no salieron y ya no se reintentan, sea
+//     por agotar los intentos o por un error definitivo desde el primero, con el pedido y qué
 //     email era, para avisar a mano)
 //   listarPedidos(filtro?: FiltroPedidosPanel): Promise<ResultadoListaPedidos>
 //   verPedidoPanel(id: string): Promise<ResultadoPedidoPanel>

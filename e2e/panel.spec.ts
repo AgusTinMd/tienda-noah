@@ -5,6 +5,9 @@ import {
   completarDireccion,
   esperarPreciosEnvio,
   irAlCheckout,
+  numeroLegible,
+  pedidoPorToken,
+  tokenDe,
 } from "./apoyo/compra";
 import { expect, test } from "./apoyo/fixtures";
 import { SESION } from "./apoyo/sesion";
@@ -72,6 +75,44 @@ test.describe("con sesión de admin", () => {
       await comprador.close();
     }
   });
+});
+
+test("un email que no salió aparece en el inicio y lleva a su pedido", async ({
+  page,
+  browser,
+  baseLimpia,
+  consultarBase,
+}) => {
+  void baseLimpia;
+  // Una compra como invitado, y un email suyo que se dio por perdido.
+  await agregarDesdeCatalogo(page, PRODUCTOS.sticker, "Físico");
+  await irAlCheckout(page);
+  await completarDatos(page, { email: "ana.e2e@example.com", nombre: "Ana Prueba" });
+  await completarDireccion(page, { provincia: "Tucumán", codigoPostal: "4000" });
+  await page.getByRole("radio", { name: /^Transferencia bancaria/ }).check();
+  await page.getByRole("button", { name: "Confirmar pedido" }).click();
+  await expect(page).toHaveURL(/\/pedido\/[^/]+$/);
+  const pedido = await pedidoPorToken(tokenDe(page.url()));
+  await consultarBase(
+    `INSERT INTO emails_pedido (id, "pedidoId", tipo, estado, intentos)
+     VALUES ('e2e-email-perdido', $1, 'pago_confirmado', 'fallido', 5)`,
+    [pedido.id],
+  );
+
+  const admin = await browser.newContext({ storageState: SESION.admin });
+  try {
+    const panel = await admin.newPage();
+    await panel.goto("/panel");
+    const aviso = panel.getByRole("region", { name: "Un email no se pudo enviar" });
+    await expect(aviso.getByText("Pago confirmado, al comprador")).toBeVisible();
+    await aviso
+      .getByRole("link", { name: `Ver el pedido ${numeroLegible(pedido.numero)}` })
+      .click();
+    await expect(panel).toHaveURL(new RegExp(`/panel/pedidos/${pedido.id}$`));
+    await expect(panel.getByText("ana.e2e@example.com").first()).toBeVisible();
+  } finally {
+    await admin.close();
+  }
 });
 
 test.describe("con sesión de un comprador", () => {
