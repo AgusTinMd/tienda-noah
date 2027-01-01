@@ -46,14 +46,15 @@ Storage y Google (aunque estén en el `.env`). Con `E2E=1` (que nunca se activa 
 
 ## Ayudas (`e2e/apoyo/`)
 
-| Archivo          | Qué da                                                                                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fixtures.ts`    | `test` y `expect`. Fixtures: `baseLimpia` (vuelve a sembrar y borra los emails antes de la prueba) y `consultarBase` (SQL contra la base de las pruebas)    |
-| `sesion.ts`      | `SESION.admin` / `SESION.comprador` para `test.use({ storageState })`, e `ingresarComo(page, rol)`                                                          |
-| `datos.ts`       | `USUARIOS`, `PRODUCTOS`, `ZONAS`, `CATEGORIAS`, `BANCO`                                                                                                     |
-| `emails.ts`      | `esperarEmail({ para, asunto })`, `leerEmails()`, `borrarEmails()`                                                                                          |
-| `mercadopago.ts` | `interceptarPagoMercadoPago(page)` (frena en el checkout y da el id de la order) y `aprobarPagoMercadoPago(request, orderId)`                               |
-| `base-e2e.ts`    | `reiniciarBaseE2E()` y `consultarBase(sql, parámetros)`. El seed en sí está en `base.ts` y corre con tsx (`sembrar.ts`), porque el cliente de Prisma es ESM |
+| Archivo            | Qué da                                                                                                                                                      |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixtures.ts`      | `test` y `expect`. Fixtures: `baseLimpia` (vuelve a sembrar y borra los emails antes de la prueba) y `consultarBase` (SQL contra la base de las pruebas)    |
+| `sesion.ts`        | `SESION.admin` / `SESION.comprador` para `test.use({ storageState })`, e `ingresarComo(page, rol)`                                                          |
+| `datos.ts`         | `USUARIOS`, `PRODUCTOS`, `ZONAS`, `CATEGORIAS`, `BANCO`                                                                                                     |
+| `emails.ts`        | `esperarEmail({ para, asunto })`, `leerEmails()`, `borrarEmails()`                                                                                          |
+| `mercadopago.ts`   | `interceptarPagoMercadoPago(page)` (frena en el checkout y da el id de la order) y `aprobarPagoMercadoPago(request, orderId)`                               |
+| `base-e2e.ts`      | `reiniciarBaseE2E()` y `consultarBase(sql, parámetros)`. El seed en sí está en `base.ts` y corre con tsx (`sembrar.ts`), porque el cliente de Prisma es ESM |
+| `accesibilidad.ts` | `revisarAccesibilidad(page, nombre)`: axe con las reglas WCAG 2.1 A y AA, sin desactivar ninguna                                                            |
 
 ```ts
 import { expect, test } from "./apoyo/fixtures";
@@ -75,6 +76,11 @@ test("compra con Mercado Pago", async ({ page, request, baseLimpia }) => {
 ```
 
 `apoyo.spec.ts` comprueba que estas ayudas anden (seed, emails y webhook firmado).
+
+`accesibilidad.spec.ts` pasa axe por las páginas de la tienda y del panel, en celular y en compu.
+Para sumar una página, agregala a la lista que corresponda (`PUBLICAS`, `DEL_COMPRADOR` o
+`DEL_PANEL`). Axe encuentra solo una parte de los problemas: el foco, el orden de lectura y el uso
+con teclado hay que probarlos aparte.
 
 Las pruebas corren de a una (comparten la base). Si una falla, en `e2e/.salida/` quedan el
 reporte HTML, la traza, la captura y el video; en CI se suben como artefacto `e2e-reporte`.
