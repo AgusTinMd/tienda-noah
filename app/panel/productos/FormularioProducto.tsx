@@ -500,7 +500,7 @@ export function FormularioProducto({
           <Seccion>
             <Interruptor
               etiqueta="Formato físico"
-              ayuda="Se envía por Andreani."
+              ayuda="Se envía por Andreani o Correo Argentino."
               activo={conFisico}
               cambiar={setConFisico}
             />

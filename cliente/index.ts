@@ -16,7 +16,8 @@ export const cliente: ConfigCliente = {
   marca: {
     eslogan: "Dibujos hechos en Tucumán.",
     instagram: null,
-    textoPie: "Pagos con Mercado Pago o transferencia. Envíos por Andreani a todo el país.",
+    textoPie:
+      "Pagos con Mercado Pago o transferencia. Envíos por Andreani y Correo Argentino a todo el país.",
     saludo: "Hola, soy Noah",
     presentacion:
       "Dibujo desde Tucumán. Acá están mis stickers, prints, pins y llaveros, y los dibujos en PNG para descargar.",
