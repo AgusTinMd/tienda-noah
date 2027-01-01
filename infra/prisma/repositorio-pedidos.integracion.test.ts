@@ -52,6 +52,7 @@ beforeEach(async () => {
       data: {
         nombre: "Tucumán",
         provincias: ["Tucumán"],
+        precio: 2500,
         tarifas: { create: [{ empresa: "andreani", precio: 2500 }] },
       },
     })

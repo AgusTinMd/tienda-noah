@@ -1,20 +1,28 @@
 -- CONTRACT de 20261222120000_envio_por_empresa. NO va en prisma/migrations todavía.
 --
--- Va en dos partes, porque la base es compartida entre producción y DEV:
---
--- 1) Borrar el precio único de la zona (abajo). Aplicar solo cuando la versión que ya no lee
---    ni escribe esas columnas (20261231120000_envio_por_empresa_aflojar) esté en producción.
---    Para aplicarla: moverla a prisma/migrations/<fecha>_envio_por_empresa_contract/. El schema
---    de Prisma ya no tiene esas columnas, así que no cambia nada más.
---
--- 2) Pasar pedidos.empresaEnvio de texto al enum NO se puede hacer de una vez: la versión en
---    producción escribe texto ("Andreani", "Correo Argentino") y se rompería al convertir la
---    columna. Necesita su propio expand/contract: columna nueva con el enum, escribir las dos,
---    copiar los datos con el criterio de empresaDesdeTexto, leer la nueva, y recién después
---    borrar la vieja y quitar textoDeEmpresa y empresaDesdeTexto (core/envios/tipos.ts).
+-- Aplicar solo cuando la release con la empresa de envío elegida ya esté en main (producción):
+-- antes, la versión anterior todavía lee zonas_envio.precio y escribe pedidos.empresaEnvio como
+-- texto libre. Para aplicarla: moverla a prisma/migrations/<fecha>_envio_por_empresa_contract/,
+-- y en el mismo PR sacar del schema zonas_envio.precio y plazoEstimado, pasar
+-- Pedido.empresaEnvio a EmpresaEnvio?, y quitar textoDeEmpresa, empresaDesdeTexto,
+-- precioHeredado y tarifasDeZona (core/envios/tipos.ts) de infra.
 
--- Las columnas del precio único. Las zonas sin tarifas ya recibieron su tarifa de Andreani en
--- 20261231120000_envio_por_empresa_aflojar.
+-- Zonas que la versión anterior haya creado sin tarifas: su precio único pasa a Andreani.
+INSERT INTO "tarifas_envio" ("id", "zonaId", "empresa", "precio", "plazoEstimado")
+SELECT gen_random_uuid()::text, z."id", 'andreani', z."precio", z."plazoEstimado"
+FROM "zonas_envio" z
+WHERE NOT EXISTS (SELECT 1 FROM "tarifas_envio" t WHERE t."zonaId" = z."id");
+
+-- Las columnas del precio único.
 ALTER TABLE "zonas_envio" DROP CONSTRAINT IF EXISTS "zonas_envio_precio_no_negativo";
 ALTER TABLE "zonas_envio" DROP COLUMN "plazoEstimado",
 DROP COLUMN "precio";
+
+-- La empresa del pedido pasa de texto al enum (mismo criterio que empresaDesdeTexto).
+ALTER TABLE "pedidos" ALTER COLUMN "empresaEnvio" TYPE "EmpresaEnvio" USING (
+  CASE
+    WHEN "empresaEnvio" IS NULL OR trim("empresaEnvio") = '' THEN NULL
+    WHEN lower(translate("empresaEnvio", ' _-', '')) = 'correoargentino' THEN 'correo_argentino'::"EmpresaEnvio"
+    ELSE 'andreani'::"EmpresaEnvio"
+  END
+);

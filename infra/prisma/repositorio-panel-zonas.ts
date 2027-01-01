@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { AdminZonas, DatosZona, RepositorioPanelZonas } from "@/core/envios/panel-zonas";
-import type { TarifaEnvio } from "@/core/envios/tipos";
+import { precioHeredado, type TarifaEnvio } from "@/core/envios/tipos";
 import { aZona, CON_TARIFAS } from "./zonas-mapeo";
 
 const filasTarifas = (tarifas: readonly TarifaEnvio[]) =>
@@ -24,7 +24,8 @@ export class RepositorioPanelZonasPrisma implements RepositorioPanelZonas {
   async crear({ tarifas, ...d }: DatosZona & { orden: number }) {
     return aZona(
       await this.db.zonaEnvio.create({
-        data: { ...d, tarifas: { create: filasTarifas(tarifas) } },
+        // El precio único sigue al día para la versión anterior, que comparte la base.
+        data: { ...d, ...precioHeredado(tarifas), tarifas: { create: filasTarifas(tarifas) } },
         include: CON_TARIFAS,
       }),
     );
@@ -37,7 +38,12 @@ export class RepositorioPanelZonasPrisma implements RepositorioPanelZonas {
         where: { id },
         data: {
           ...cambios,
-          ...(tarifas ? { tarifas: { deleteMany: {}, create: filasTarifas(tarifas) } } : {}),
+          ...(tarifas
+            ? {
+                ...precioHeredado(tarifas),
+                tarifas: { deleteMany: {}, create: filasTarifas(tarifas) },
+              }
+            : {}),
         },
         include: CON_TARIFAS,
       }),

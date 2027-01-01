@@ -5,8 +5,8 @@
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { PROVINCIAS } from "../core/envios/zonas";
 import { asignarAdmins, emailsAdmin } from "../infra/cuentas/admins";
-import { sembrarZonasDeEjemplo } from "../infra/envios/zonas-de-ejemplo";
 import { PrismaClient } from "../generated/prisma/client";
 
 const prisma = new PrismaClient({
@@ -97,13 +97,39 @@ async function main() {
     },
   });
 
-  // Zonas de ejemplo: solo si la base no tiene ninguna. Las que ya hay no se tocan ni se duplican.
-  const { zonasCreadas } = await sembrarZonasDeEjemplo(prisma);
-  console.log(
-    zonasCreadas > 0
-      ? `Zonas de ejemplo creadas: ${zonasCreadas}.`
-      : "Ya hay zonas de envío: no se crean las de ejemplo.",
-  );
+  // Zonas de ejemplo: los precios reales los carga la dueña con el cotizador de Andreani.
+  const noa = ["Salta", "Jujuy", "Catamarca", "Santiago del Estero", "La Rioja"];
+  const zonas = [
+    {
+      nombre: "Tucumán",
+      provincias: ["Tucumán"],
+      precio: 300000,
+      plazoEstimado: "2 a 4 días hábiles",
+      orden: 1,
+    },
+    {
+      nombre: "NOA",
+      provincias: noa,
+      precio: 500000,
+      plazoEstimado: "3 a 6 días hábiles",
+      orden: 2,
+    },
+    {
+      nombre: "Resto del país",
+      provincias: PROVINCIAS.filter((p) => p !== "Tucumán" && !noa.includes(p)),
+      precio: 650000,
+      plazoEstimado: "4 a 8 días hábiles",
+      orden: 3,
+    },
+  ];
+  for (const zona of zonas) {
+    const existente = await prisma.zonaEnvio.findFirst({ where: { nombre: zona.nombre } });
+    if (existente) {
+      await prisma.zonaEnvio.update({ where: { id: existente.id }, data: zona });
+    } else {
+      await prisma.zonaEnvio.create({ data: zona });
+    }
+  }
 
   // Admins de ADMIN_EMAILS: solo cuentas que ya existen y con el email verificado (ver
   // infra/cuentas/asignar-admin.ts). Si todavía no existen, no corta el seed.

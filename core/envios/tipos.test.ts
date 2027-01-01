@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { empresaDesdeTexto, textoDeEmpresa } from "./tipos";
+import { empresaDesdeTexto, precioHeredado, tarifasDeZona, textoDeEmpresa } from "./tipos";
 
 describe("empresa de envío guardada como texto (compatible con la versión anterior)", () => {
   it("se guarda con el nombre para mostrar, como la guardaba el despacho anterior", () => {
@@ -19,5 +19,25 @@ describe("empresa de envío guardada como texto (compatible con la versión ante
     expect(empresaDesdeTexto(null)).toBeNull();
     expect(empresaDesdeTexto("  ")).toBeNull();
     expect(empresaDesdeTexto("OCA")).toBe("andreani");
+  });
+});
+
+describe("precio único de la zona (columnas de la versión anterior)", () => {
+  const andreani = { empresa: "andreani", precio: 2500, plazoEstimado: "2 días" } as const;
+  const correo = { empresa: "correo_argentino", precio: 1800, plazoEstimado: "5 días" } as const;
+
+  it("se mantiene igual a la tarifa de Andreani, la que cotizaba la versión anterior", () => {
+    expect(precioHeredado([correo, andreani])).toEqual({ precio: 2500, plazoEstimado: "2 días" });
+  });
+
+  it("sin Andreani en la zona, toma la tarifa más barata", () => {
+    expect(precioHeredado([correo])).toEqual({ precio: 1800, plazoEstimado: "5 días" });
+  });
+
+  it("una zona sin tarifas (creada por la versión anterior) usa su precio único como Andreani", () => {
+    expect(tarifasDeZona([], { precio: 900, plazoEstimado: "" })).toEqual([
+      { empresa: "andreani", precio: 900, plazoEstimado: "" },
+    ]);
+    expect(tarifasDeZona([correo], { precio: 900, plazoEstimado: "" })).toEqual([correo]);
   });
 });

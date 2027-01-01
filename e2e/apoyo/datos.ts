@@ -61,7 +61,10 @@ export const PRODUCTOS = {
 
 const NOA = ["Salta", "Jujuy", "Catamarca", "Santiago del Estero", "La Rioja"];
 
-/** Zonas con tarifas de las dos empresas. */
+/**
+ * Zonas con tarifas de las dos empresas. `precio` y `plazoEstimado` de la zona son la versión
+ * vieja (igual a Andreani) hasta el contract del #92.
+ */
 export const ZONAS = [
   {
     nombre: "Tucumán",

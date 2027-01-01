@@ -46,10 +46,10 @@ export interface ZonaEnvio {
 }
 
 /*
- * Compatibilidad con la base compartida (expand/contract): la empresa del pedido se sigue
- * guardando como texto (el nombre para mostrar) hasta que la columna pase al enum, en
- * prisma/pendientes/. El precio único de la zona ya no se lee ni se escribe: cada zona tiene sus
- * tarifas por empresa.
+ * Compatibilidad con la versión anterior, que comparte la base (expand/contract): mientras esa
+ * versión siga en producción, la empresa del pedido se guarda como texto (el nombre para
+ * mostrar, igual que la guardaba el despacho) y cada zona conserva su precio único, igual a la
+ * tarifa de Andreani. La migración que borra todo esto está en prisma/pendientes/.
  */
 
 /** Texto que se guarda en la columna de la empresa del pedido. */
@@ -71,4 +71,33 @@ export function empresaDesdeTexto(texto: string | null): EmpresaEnvio | null {
     EMPRESAS_ENVIO.find((e) => clave(e) === k || clave(NOMBRES_EMPRESA_ENVIO[e]) === k) ??
     EMPRESA_POR_DEFECTO
   );
+}
+
+/** Precio y plazo únicos de la zona para la versión anterior: Andreani, o la más barata. */
+export function precioHeredado(tarifas: readonly TarifaEnvio[]): {
+  precio: number;
+  plazoEstimado: string;
+} {
+  const t =
+    tarifas.find((x) => x.empresa === EMPRESA_POR_DEFECTO) ??
+    [...tarifas].sort((a, b) => a.precio - b.precio)[0];
+  return t
+    ? { precio: t.precio, plazoEstimado: t.plazoEstimado }
+    : { precio: 0, plazoEstimado: "" };
+}
+
+/** Tarifas de la zona; una zona sin tarifas (creada por la versión anterior) usa su precio único. */
+export function tarifasDeZona(
+  tarifas: readonly TarifaEnvio[],
+  heredado: { precio: number; plazoEstimado: string },
+): TarifaEnvio[] {
+  return tarifas.length > 0
+    ? [...tarifas]
+    : [
+        {
+          empresa: EMPRESA_POR_DEFECTO,
+          precio: heredado.precio,
+          plazoEstimado: heredado.plazoEstimado,
+        },
+      ];
 }

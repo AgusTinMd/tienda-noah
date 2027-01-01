@@ -20,6 +20,7 @@ beforeEach(async () => {
       data: {
         nombre: "Tucumán",
         provincias: ["Tucumán"],
+        precio: 250000,
         tarifas: {
           create: [
             { empresa: "andreani", precio: 250000, plazoEstimado: "2 a 4 días hábiles" },
@@ -36,6 +37,7 @@ beforeEach(async () => {
         nombre: "Yerba Buena",
         codigosPostales: ["4107"],
         orden: 0,
+        precio: 150000,
         tarifas: { create: [{ empresa: "andreani", precio: 150000 }] },
       },
     })
@@ -45,6 +47,7 @@ beforeEach(async () => {
       nombre: "Apagada",
       provincias: ["Salta"],
       activa: false,
+      precio: 100,
       tarifas: { create: [{ empresa: "andreani", precio: 100 }] },
     },
   });
