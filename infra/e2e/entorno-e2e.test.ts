@@ -4,14 +4,31 @@ import { esquemaDeLaApp } from "../prisma/cliente";
 import { modoE2E } from "./modo";
 
 describe("base de las pruebas de punta a punta", () => {
+  const ACTIONS = { CI: "true", GITHUB_ACTIONS: "true" };
   const LOCAL = "postgresql://u:p@localhost:5432/tienda";
   const REMOTA = "postgresql://u:p@remoto.example.com:5432/postgres";
 
   it("en CI, el Postgres local del job en public", () => {
-    expect(baseE2E({ CI: "true", DATABASE_URL: LOCAL })).toEqual({
+    expect(baseE2E({ ...ACTIONS, DATABASE_URL: LOCAL })).toEqual({
       url: LOCAL,
       esquema: undefined,
     });
+  });
+
+  it("con CI definida pero fuera de GitHub Actions, el esquema pruebas", () => {
+    for (const env of [
+      { CI: "true" },
+      { CI: "1", GITHUB_ACTIONS: "false" },
+      { GITHUB_ACTIONS: "true" },
+    ]) {
+      expect(baseE2E({ ...env, DATABASE_URL: REMOTA, DIRECT_URL: LOCAL })).toEqual({
+        url: LOCAL,
+        esquema: "pruebas",
+      });
+      expect(() => baseE2E({ ...env, DIRECT_URL: LOCAL, E2E_ESQUEMA: "public" })).toThrow(
+        /esquema `pruebas`/,
+      );
+    }
   });
 
   it("fuera del CI, siempre el esquema pruebas, aunque la URL diga localhost", () => {
@@ -25,7 +42,7 @@ describe("base de las pruebas de punta a punta", () => {
       /esquema `pruebas`/,
     );
     // En CI pero con una base que no es la del job: también pruebas.
-    expect(baseE2E({ CI: "true", DATABASE_URL: REMOTA })).toEqual({
+    expect(baseE2E({ ...ACTIONS, DATABASE_URL: REMOTA })).toEqual({
       url: REMOTA,
       esquema: "pruebas",
     });
@@ -39,7 +56,7 @@ describe("base de las pruebas de punta a punta", () => {
       `${LOCAL}?options=-c%20search_path%3Dpublic`,
       `${REMOTA}?Options=-csearch_path=public`,
     ]) {
-      expect(() => baseE2E({ CI: "true", DATABASE_URL: url }), url).toThrow(/parámetro/);
+      expect(() => baseE2E({ ...ACTIONS, DATABASE_URL: url }), url).toThrow(/parámetro/);
       expect(() => baseE2E({ DIRECT_URL: url }), url).toThrow(/parámetro/);
     }
   });
