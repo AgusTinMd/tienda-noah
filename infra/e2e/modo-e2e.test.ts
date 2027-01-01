@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { enviadorDelEntorno, enviadorLog } from "../emails/enviadores";
 import { enviadorACarpeta } from "./emails-capturados";
+import { crearFirmadorFalso, HOST_ALMACEN_FALSO } from "./almacen-falso";
 import { modoE2E } from "./modo";
 import {
   conEstado,
@@ -107,5 +108,17 @@ describe("emails capturados", () => {
     expect(enviadorDelEntorno("Tienda", { E2E: "1", E2E_EMAILS_DIR: carpeta, VERCEL: "1" })).toBe(
       enviadorLog,
     );
+  });
+});
+
+describe("firmador falso de descargas", () => {
+  it("arma un link al host falso con la ruta y el nombre del archivo", async () => {
+    const url = new URL(
+      await crearFirmadorFalso().urlDeDescarga("digitales/print/archivo 1.png", 60, "Print.png"),
+    );
+    expect(url.host).toBe(HOST_ALMACEN_FALSO);
+    expect(url.pathname).toBe("/privado/digitales/print/archivo%201.png");
+    expect(url.searchParams.get("download")).toBe("Print.png");
+    expect(url.searchParams.get("vence")).toBe("60");
   });
 });
