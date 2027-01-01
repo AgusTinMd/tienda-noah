@@ -97,10 +97,13 @@ async function main() {
     },
   });
 
-  // Zonas de ejemplo: solo se agrega lo que falta; nunca se borran ni se pisan zonas ni tarifas
-  // (los precios reales se cargan en el panel).
-  const zonas = await sembrarZonasDeEjemplo(prisma);
-  console.log(`Zonas creadas: ${zonas.zonasCreadas}; tarifas creadas: ${zonas.tarifasCreadas}.`);
+  // Zonas de ejemplo: solo si la base no tiene ninguna. Las que ya hay no se tocan ni se duplican.
+  const { zonasCreadas } = await sembrarZonasDeEjemplo(prisma);
+  console.log(
+    zonasCreadas > 0
+      ? `Zonas de ejemplo creadas: ${zonasCreadas}.`
+      : "Ya hay zonas de envío: no se crean las de ejemplo.",
+  );
 
   // Admins de ADMIN_EMAILS: solo cuentas que ya existen y con el email verificado (ver
   // infra/cuentas/asignar-admin.ts). Si todavía no existen, no corta el seed.

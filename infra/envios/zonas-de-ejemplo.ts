@@ -3,8 +3,8 @@ import { PROVINCIAS } from "@/core/envios/zonas";
 
 /*
  * Zonas de ejemplo del seed de desarrollo (prisma/seed.ts). El seed corre contra la base
- * compartida, así que solo agrega lo que falta: una zona que ya existe (por nombre) no se
- * modifica, y sus tarifas nunca se borran ni se pisan, aunque Noah las haya editado en el panel.
+ * compartida, así que solo las carga si no hay ninguna zona: si ya hay, aunque tengan otro nombre
+ * porque se editaron en el panel, no crea ni cambia nada.
  */
 
 const NOA = ["Salta", "Jujuy", "Catamarca", "Santiago del Estero", "La Rioja"];
@@ -30,25 +30,20 @@ export const ZONAS_DE_EJEMPLO = [
   },
 ] as const;
 
-/** Crea las zonas que faltan y la tarifa de Andreani donde no haya. Devuelve lo que agregó. */
-export async function sembrarZonasDeEjemplo(
-  db: PrismaClient,
-): Promise<{ zonasCreadas: number; tarifasCreadas: number }> {
-  let zonasCreadas = 0;
-  const tarifas: { zonaId: string; empresa: "andreani"; precio: number; plazoEstimado: string }[] =
-    [];
-  for (const z of ZONAS_DE_EJEMPLO) {
-    let zona = await db.zonaEnvio.findFirst({ where: { nombre: z.nombre }, select: { id: true } });
-    if (!zona) {
-      zona = await db.zonaEnvio.create({
-        data: { nombre: z.nombre, provincias: [...z.provincias], orden: z.orden },
-        select: { id: true },
-      });
-      zonasCreadas++;
-    }
-    tarifas.push({ zonaId: zona.id, empresa: "andreani", ...z.andreani });
-  }
-  // El índice único (zona, empresa) deja afuera las que ya existen, editadas o no.
-  const { count } = await db.tarifaEnvio.createMany({ data: tarifas, skipDuplicates: true });
-  return { zonasCreadas, tarifasCreadas: count };
+/** Carga las zonas con su tarifa de Andreani solo en una base sin zonas. Devuelve cuántas creó. */
+export async function sembrarZonasDeEjemplo(db: PrismaClient): Promise<{ zonasCreadas: number }> {
+  if ((await db.zonaEnvio.count()) > 0) return { zonasCreadas: 0 };
+  await db.$transaction(
+    ZONAS_DE_EJEMPLO.map((z) =>
+      db.zonaEnvio.create({
+        data: {
+          nombre: z.nombre,
+          provincias: [...z.provincias],
+          orden: z.orden,
+          tarifas: { create: [{ empresa: "andreani", ...z.andreani }] },
+        },
+      }),
+    ),
+  );
+  return { zonasCreadas: ZONAS_DE_EJEMPLO.length };
 }
