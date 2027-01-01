@@ -29,6 +29,11 @@ export function obtenerPrisma(): PrismaClient {
   if (!connectionString) {
     throw new Error("Falta DATABASE_URL en el entorno (ver .env.example).");
   }
-  globalParaPrisma.prisma = crearClientePrisma(connectionString);
+  // DB_SCHEMA: solo para las pruebas de punta a punta en local (esquema `pruebas`). En
+  // producción no se define y se usa `public`.
+  globalParaPrisma.prisma = crearClientePrisma(
+    connectionString,
+    process.env.DB_SCHEMA || undefined,
+  );
   return globalParaPrisma.prisma;
 }

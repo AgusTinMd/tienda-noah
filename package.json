@@ -18,6 +18,8 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "test:integracion": "vitest run --config vitest.integracion.config.mts",
+    "test:e2e": "next build && playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "storage:preparar": "tsx infra/storage/preparar-buckets.ts",
     "cron:programar": "tsx infra/cron/programar-supabase.ts",
     "admin:asignar": "tsx infra/cuentas/asignar-admin.ts",
@@ -37,6 +39,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
