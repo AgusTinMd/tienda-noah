@@ -44,7 +44,7 @@ export function politicaContenido({
       .map((f) => ` ${f}`)
       .join("");
 
-  const directivas = [
+  return [
     "default-src 'self'",
     // Next mete scripts en línea para hidratar: sin nonces hace falta 'unsafe-inline'.
     `script-src 'self' 'unsafe-inline'${extra(desarrollo && "'unsafe-eval'", previewVercel && VERCEL_LIVE)}`,
@@ -60,9 +60,10 @@ export function politicaContenido({
     // Sin JavaScript, el formulario sigue a Mercado Pago o a Google con una redirección.
     "form-action 'self' https://*.mercadopago.com.ar https://*.mercadopago.com https://accounts.google.com",
     "frame-ancestors 'none'",
-  ];
-  if (!desarrollo) directivas.push("upgrade-insecure-requests");
-  return directivas.join("; ");
+    // Falta "upgrade-insecure-requests" a propósito: los navegadores la ignoran en Report-Only y
+    // dejan un error en la consola de cada página. Sumarla (salvo en desarrollo, que va por http)
+    // cuando la política pase a Content-Security-Policy.
+  ].join("; ");
 }
 
 /** Funciones del navegador que la tienda no usa: apagadas para la página y cualquier iframe. */
