@@ -49,7 +49,12 @@ describe("cabeceras de seguridad", () => {
     expect(directiva(politicaContenido({ previewVercel: true }), "script-src")).toContain(
       "https://vercel.live",
     );
-    expect(politicaContenido({ desarrollo: true })).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("en Report-Only no manda upgrade-insecure-requests, que el navegador ignora con un error", () => {
+    for (const entorno of [{}, { desarrollo: true }, { previewVercel: true }]) {
+      expect(politicaContenido(entorno)).not.toContain("upgrade-insecure-requests");
+    }
   });
 });
 
