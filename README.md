@@ -1,5 +1,15 @@
 # Tienda Noah
 
+| Inicio                                           | Producto                                          |
+| ------------------------------------------------ | ------------------------------------------------- |
+| ![Inicio de la tienda](docs/capturas/inicio.png) | ![Página de producto](docs/capturas/producto.png) |
+| **Checkout**                                     | **Panel de administración**                       |
+| ![Checkout](docs/capturas/checkout.png)          | ![Pedidos en el panel](docs/capturas/panel.png)   |
+
+Capturas en local, con productos, cliente y pedido ficticios.
+
+TODO: link a la demo.
+
 Tienda online a medida para una marca de ilustración: productos físicos y digitales, una
 suscripción mensual de cartas ilustradas (mail club), pagos con Mercado Pago o transferencia y un
 panel de administración propio.
@@ -108,19 +118,27 @@ el ingreso con Google: el resto funciona igual.
 | `npm run envios:tarifas-correo` | Agrega las tarifas provisorias de Correo Argentino    |
 | `npm run cron:programar`        | Programa Supabase Cron contra una URL                 |
 
-## Tests
+## Calidad
 
-- **Unitarios** (`npm test`): la lógica de `core/` se escribe con TDD y se prueba con
-  implementaciones en memoria de los puertos; las Server Actions, con los adaptadores simulados.
-- **Integración** (`npm run test:integracion`): aplica las migraciones a un esquema `pruebas`
-  separado y prueba los adaptadores de Prisma contra Postgres. Vacía ese esquema antes de cada
-  test y nunca toca los datos reales.
+Resultado de correr los tests el 31/12/2026 sobre `DEV`:
 
-## Integración continua
+| Suite                  | Comando                    | Resultado                              |
+| ---------------------- | -------------------------- | -------------------------------------- |
+| Unitarios (sin base)   | `npm test`                 | 950 tests en 108 archivos, todos pasan |
+| Integración (Postgres) | `npm run test:integracion` | 100 tests en 21 archivos, todos pasan  |
+
+- **Unitarios:** la lógica de `core/` se escribe con TDD y se prueba con implementaciones en
+  memoria de los puertos; las Server Actions, con los adaptadores simulados.
+- **Integración:** aplica las migraciones a un esquema `pruebas` separado y prueba los adaptadores
+  de Prisma contra Postgres. Vacía ese esquema antes de cada test y nunca toca los datos reales.
 
 GitHub Actions (`.github/workflows/ci.yml`) corre en cada PR a `DEV` o `main` y en cada push a
-`DEV`: instalación, lint, typecheck, formato, tests unitarios y `next build`. No usa secretos: el
-build no necesita la base. Los tests de integración necesitan una base y se corren aparte.
+`DEV`, sin secretos, con dos trabajos:
+
+- **Lint, tests y build:** lint, typecheck, formato, tests unitarios y `next build`. La auditoría
+  de dependencias (`npm audit`) es informativa y no corta el CI.
+- **Integración y RLS:** sobre un Postgres 17 descartable, aplica las migraciones, falla si alguna
+  tabla de `public` no tiene RLS y corre los tests de integración.
 
 ## Despliegue
 
