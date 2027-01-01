@@ -1,5 +1,5 @@
 /**
- * Contrato entre las pantallas (chat Visual) y las acciones de servidor de `app/acciones/`.
+ * Contrato entre las pantallas (la capa de presentación) y las acciones de servidor de `app/acciones/`.
  *
  * Reglas para todas las acciones:
  * - Se importan desde componentes cliente o de servidor: `import { agregarAlCarrito } from
@@ -494,7 +494,10 @@ export const REGLAS_CONTRASENIA = { minimo: 8, maximoBytes: 72 } as const;
 //   resumenPanel(): Promise<ResultadoResumenPanel>
 //     (inicio del panel: comprobantes por revisar, pedidos para despachar, transferencias que
 //     vencen en 24 h, pagos de Mercado Pago para revisar y productos con stock bajo; el umbral
-//     de stock bajo sale de ConfigTienda, 3 por defecto)
+//     de stock bajo sale de ConfigTienda, 3 por defecto. `emailsPerdidos`: los emails de pedidos
+//     de los últimos 7 días (desde que se crearon) que no salieron y ya no se reintentan, sea
+//     por agotar los intentos o por un error definitivo desde el primero, con el pedido y qué
+//     email era, para avisar a mano)
 //   listarPedidos(filtro?: FiltroPedidosPanel): Promise<ResultadoListaPedidos>
 //   verPedidoPanel(id: string): Promise<ResultadoPedidoPanel>
 //     (detalle con ítems, envío, historial y link firmado al comprobante, que anda 5 minutos)
@@ -539,7 +542,7 @@ export type {
   ItemPedidoPanel,
 } from "@/core/pedidos/vista-panel";
 export type { CausaCancelacion } from "@/core/pedidos/tipos";
-export type { ProductoStockBajo, ResumenPanel } from "@/core/pedidos/panel";
+export type { EmailPerdidoPanel, ProductoStockBajo, ResumenPanel } from "@/core/pedidos/panel";
 
 export interface FiltroPedidosPanel {
   /** Sin estado: todos. */

@@ -22,6 +22,20 @@ export const resumenDePrueba: ResumenPanel = {
     { productoId: "p2", nombre: "Gato naranja", slug: "gato-naranja", stock: 1 },
     { productoId: "p3", nombre: "Print café", slug: "print-cafe", stock: 2 },
   ],
+  emailsPerdidos: [
+    {
+      pedidoId: "p12",
+      numero: "NS-0012",
+      texto: "Pago confirmado, al comprador",
+      creadoEn: hace(50),
+    },
+    {
+      pedidoId: "p9",
+      numero: "NS-0009",
+      texto: "Aviso de stock bajo, a la tienda",
+      creadoEn: hace(74),
+    },
+  ],
 };
 
 export const resumenVacio: ResumenPanel = {
@@ -31,6 +45,7 @@ export const resumenVacio: ResumenPanel = {
   transferenciasPorVencer: 0,
   umbralStockBajo: 3,
   stockBajo: [],
+  emailsPerdidos: [],
 };
 
 function fila(n: number, cambios: Partial<FilaPedidoPanel>): FilaPedidoPanel {

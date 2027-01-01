@@ -569,7 +569,7 @@ DECISIONES = [
  ('Fuera de esta entrega', 'Newsletter y reseñas.'),
 ]
 d_dudas = ('<div style="width:1360px;height:880px;box-sizing:border-box;padding:56px 72px;background:#FFFFFF;color:#4A2E1E;font-family:\'Nunito\',sans-serif">'
-           '<h1 class="t" style="font-size:40px">Decisiones</h1><p class="p" style="font-size:17px;margin:10px 0 26px">Lo que Agustín resolvió sobre el flujo del panel. Las pantallas ya lo muestran así.</p>'
+           '<h1 class="t" style="font-size:40px">Decisiones</h1><p class="p" style="font-size:17px;margin:10px 0 26px">Lo que se resolvió sobre el flujo del panel. Las pantallas ya lo muestran así.</p>'
            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 28px">'
            + ''.join(f'<div class="card" style="padding:14px 18px;border-radius:16px"><p class="p" style="font-size:16px;font-weight:800">{t}</p><p class="p" style="font-size:14.5px;line-height:1.5;margin-top:4px">{x}</p></div>' for t, x in DECISIONES)
            + '</div></div>')

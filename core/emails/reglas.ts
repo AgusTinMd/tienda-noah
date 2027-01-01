@@ -3,14 +3,35 @@ import type { Pedido } from "../pedidos/tipos";
 import type { Formato } from "../catalogo/tipos";
 import type { TipoAviso, TipoEmailPedido } from "./tipos";
 
+const MINUTO = 60 * 1000;
+const HORA = 60 * MINUTO;
+
+/**
+ * Espera después de cada intento fallido, contada desde ese intento. En total son unas 40 horas,
+ * para que una caída larga del proveedor no pierda emails. La última es de 23 h y no de 24: el
+ * proveedor descarta los repetidos por su clave durante 24 h, y así el último reintento todavía
+ * cae adentro.
+ */
+const ESPERAS_MS = [15 * MINUTO, 1 * HORA, 4 * HORA, 12 * HORA, 23 * HORA] as const;
+
 export const EMAILS = {
-  /** Intentos antes de dar un email por perdido (el cron reintenta cada 15 minutos). */
-  maxIntentos: 5,
+  esperasMs: ESPERAS_MS,
+  /** El primer intento más un reintento por espera; después se da por perdido. */
+  maxIntentos: ESPERAS_MS.length + 1,
   /** Un reclamo más viejo que esto se da por abandonado (el proceso que mandaba se cortó). */
   reclamoMs: 10 * 60 * 1000,
   /** Cuántos pendientes reintenta cada corrida del cron. */
   porCorrida: 50,
 } as const;
+
+/**
+ * Hasta qué momento tiene que haber sido el último intento para poder tomar el email otra vez,
+ * según cuántos fallaron (la posición). Sin fallos es un reclamo abandonado; con fallos, la espera
+ * que toca.
+ */
+export function limitesDeReintento(ahora: Date): Date[] {
+  return [EMAILS.reclamoMs, ...EMAILS.esperasMs].map((ms) => new Date(ahora.getTime() - ms));
+}
 
 /**
  * Si el email todavía tiene sentido con el estado actual del pedido. Se chequea justo antes de

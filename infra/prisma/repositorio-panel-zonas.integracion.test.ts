@@ -9,7 +9,11 @@ import {
   ordenarZonas,
   type DatosZona,
 } from "@/core/envios/panel-zonas";
-import { clienteDePruebas, vaciarEsquemaDePruebas } from "./pruebas/base-de-pruebas";
+import {
+  clienteDePruebas,
+  ESQUEMA_PRUEBAS,
+  vaciarEsquemaDePruebas,
+} from "./pruebas/base-de-pruebas";
 import { RepositorioPanelZonasPrisma } from "./repositorio-panel-zonas";
 import { RepositorioZonasPrisma } from "./repositorio-zonas";
 
@@ -70,41 +74,29 @@ describe("zonas de envío con Prisma", () => {
     ]);
   });
 
-  it("el precio único de la zona sigue igual a la tarifa de Andreani (versión anterior)", async () => {
+  it("no escribe el precio único viejo: la columna queda en su valor por defecto", async () => {
     const z = await crearZona(
       deps,
       {
         ...base,
         nombre: "Tucumán",
-        tarifas: [
-          { empresa: "correo_argentino", precio: 80000, plazoEstimado: "5 días" },
-          { empresa: "andreani", precio: 190000, plazoEstimado: "2 a 4 días" },
-        ],
+        tarifas: [{ empresa: "andreani", precio: 190000, plazoEstimado: "2 a 4 días" }],
       },
       admin,
     );
     if (!z.ok) throw new Error(z.error);
-    const leer = () => db.zonaEnvio.findUniqueOrThrow({ where: { id: z.zona.id } });
-    expect(await leer()).toMatchObject({ precio: 190000, plazoEstimado: "2 a 4 días" });
-
     await editarZona(
       deps,
       z.zona.id,
       { tarifas: [{ empresa: "correo_argentino", precio: 70000, plazoEstimado: "" }] },
       admin,
     );
-    // Sin Andreani, la más barata.
-    expect(await leer()).toMatchObject({ precio: 70000, plazoEstimado: "" });
-  });
-
-  it("una zona creada por la versión anterior, sin tarifas, cotiza su precio como Andreani", async () => {
-    await db.zonaEnvio.create({
-      data: { nombre: "Vieja", provincias: ["Salta"], precio: 99000, plazoEstimado: "3 días" },
-    });
-    const cotizador = new CotizadorPorZonas(new RepositorioZonasPrisma(db));
-    expect(
-      (await cotizador.cotizar({ provincia: "Salta", codigoPostal: "4400" }))?.opciones,
-    ).toEqual([{ empresa: "andreani", costo: 99000, plazoEstimado: "3 días" }]);
+    // SQL directo: el schema de Prisma ya no tiene esas columnas. Va con el esquema de pruebas.
+    const [fila] = await db.$queryRawUnsafe<{ precio: number; plazoEstimado: string }[]>(
+      `SELECT precio, "plazoEstimado" FROM "${ESQUEMA_PRUEBAS}".zonas_envio WHERE id = $1`,
+      z.zona.id,
+    );
+    expect(fila).toEqual({ precio: 0, plazoEstimado: "" });
   });
 
   it("editar las tarifas reemplaza la lista entera", async () => {

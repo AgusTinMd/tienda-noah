@@ -16,6 +16,7 @@ function dependencias(total = 0, umbral = 5) {
   const consultas: ConsultaPedidos[] = [];
   const conteos: [Date, Date][] = [];
   const umbrales: number[] = [];
+  const perdidos: [Date, number][] = [];
   const repositorio = new RepositorioPedidosEnMemoria();
   const deps: DependenciasPanel = {
     repositorio,
@@ -36,13 +37,20 @@ function dependencias(total = 0, umbral = 5) {
         };
       },
       umbralStockBajo: async () => umbral,
+      emailsPerdidos: async (desde, cantidad) => {
+        perdidos.push([desde, cantidad]);
+        return [
+          { pedidoId: "p7", numeroPedido: 7, tipo: "pago_confirmado", creadoEn: AHORA },
+          { pedidoId: "p8", numeroPedido: 8, tipo: "aviso_comprobante", creadoEn: AHORA },
+        ];
+      },
       stockBajo: async (umbral) => {
         umbrales.push(umbral);
         return [{ productoId: "p", nombre: "Print", slug: "print", stock: 1 }];
       },
     },
   };
-  return { deps, consultas, conteos, umbrales, repositorio };
+  return { deps, consultas, conteos, umbrales, perdidos, repositorio };
 }
 
 describe("interpretarBusqueda", () => {
@@ -101,10 +109,11 @@ describe("listarPedidosPanel", () => {
 
 describe("resumenPanel", () => {
   it("cuenta lo pendiente, con las transferencias que vencen en 24 h y el stock bajo", async () => {
-    const { deps, conteos, umbrales } = dependencias();
+    const { deps, conteos, umbrales, perdidos } = dependencias();
     const r = await resumenPanel(deps);
     expect(conteos[0]).toEqual([AHORA, new Date("2026-12-11T15:00:00Z")]);
     expect(umbrales).toEqual([5]);
+    expect(perdidos).toEqual([[new Date("2026-12-03T15:00:00Z"), 20]]);
     expect(r).toEqual({
       comprobantesPorRevisar: 2,
       paraDespachar: 1,
@@ -112,6 +121,20 @@ describe("resumenPanel", () => {
       pagosParaRevisar: 0,
       stockBajo: [{ productoId: "p", nombre: "Print", slug: "print", stock: 1 }],
       umbralStockBajo: 5,
+      emailsPerdidos: [
+        {
+          pedidoId: "p7",
+          numero: "NS-0007",
+          texto: "Pago confirmado, al comprador",
+          creadoEn: AHORA,
+        },
+        {
+          pedidoId: "p8",
+          numero: "NS-0008",
+          texto: "Aviso de comprobante, a la tienda",
+          creadoEn: AHORA,
+        },
+      ],
     });
   });
 });

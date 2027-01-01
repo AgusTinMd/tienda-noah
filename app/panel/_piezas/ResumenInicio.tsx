@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Boton } from "@/componentes/Boton";
 import { GatoAsomado } from "@/componentes/GatoAsomado";
@@ -7,13 +8,16 @@ import {
   IconoCamion,
   IconoDevolver,
   IconoReloj,
+  IconoSobre,
   IconoTienda,
 } from "@/componentes/iconos";
 import { Insignia } from "@/componentes/Insignia";
 import { Tarjeta, type TonoTarjeta } from "@/componentes/Tarjeta";
-import type { ResumenPanel } from "@/app/acciones/tipos";
+import { fechaConHora } from "@/componentes/tiempo";
+import type { EmailPerdidoPanel, ResumenPanel } from "@/app/acciones/tipos";
+import { PANEL } from "@/core/pedidos/panel";
 import { secciones } from "../navegacion";
-import { hrefPedidos } from "../pedidos/filtros";
+import { hrefPedido, hrefPedidos } from "../pedidos/filtros";
 
 export type { ResumenPanel };
 
@@ -22,7 +26,8 @@ export const hayPendientes = (r: ResumenPanel) =>
   r.pagosParaRevisar > 0 ||
   r.paraDespachar > 0 ||
   r.transferenciasPorVencer > 0 ||
-  r.stockBajo.length > 0;
+  r.stockBajo.length > 0 ||
+  r.emailsPerdidos.length > 0;
 
 /** El número rojo junto a "Pedidos": lo que Noah tiene que revisar. */
 export const pendientesDe = (r: ResumenPanel) => r.comprobantesPorRevisar + r.pagosParaRevisar;
@@ -62,6 +67,81 @@ function Aviso({
           <span className="sr-only"> ({cantidad})</span>
         </Boton>
       ) : null}
+    </Tarjeta>
+  );
+}
+
+/** Si el email era para quien compró; si no, era un aviso a la tienda (ver NOMBRES_EMAIL). */
+export const eraParaElComprador = (e: Pick<EmailPerdidoPanel, "texto">) =>
+  e.texto.endsWith("al comprador");
+
+/**
+ * Emails de pedidos que no salieron y ya no se reintentan (se agotaron los intentos, o el error
+ * era definitivo desde el primero): hay que avisar a mano.
+ */
+function EmailsPerdidos({ emails }: { emails: EmailPerdidoPanel[] }) {
+  const alComprador = emails.some(eraParaElComprador);
+  const aLaTienda = emails.some((e) => !eraParaElComprador(e));
+  return (
+    <Tarjeta
+      como="section"
+      tono="acento-claro"
+      aria-labelledby="titulo-emails-perdidos"
+      className="mt-4 p-4 md:p-5"
+    >
+      <div className="flex items-center gap-3">
+        <span className="shrink-0">
+          <IconoSobre tamano={24} />
+        </span>
+        <h2 id="titulo-emails-perdidos" className="flex-1 text-xl">
+          {plural(emails.length, "Un email no se pudo enviar", "Emails que no se pudieron enviar")}
+        </h2>
+        {/* El resumen trae hasta el tope: con la lista llena puede haber más. */}
+        <span className="shrink-0 font-titulos text-3xl leading-none font-bold">
+          {emails.length}
+          {emails.length >= PANEL.maxEmailsPerdidos ? (
+            <span className="text-xl"> o más</span>
+          ) : null}
+        </span>
+      </div>
+      <p className="mt-2 text-sm leading-relaxed md:text-[0.95rem]">
+        {plural(
+          emails.length,
+          "No se pudo enviar y no se va a reintentar.",
+          "No se pudieron enviar y no se van a reintentar.",
+        )}{" "}
+        {alComprador ? (
+          <>
+            <strong>Quien compró no se enteró:</strong> entrá al pedido y escribile vos.{" "}
+          </>
+        ) : null}
+        {aLaTienda ? "Los avisos a la tienda eran para vos: alcanza con mirar el pedido. " : null}
+        Acá ves solo los emails de los últimos 7 días.
+      </p>
+      <ul className="mt-3">
+        {emails.map((e) => (
+          <li
+            key={`${e.pedidoId}-${e.texto}-${new Date(e.creadoEn).getTime()}`}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t-2 border-banda py-2.5"
+          >
+            <span className="min-w-0 flex-1 basis-56">
+              <span className="block font-extrabold">{e.texto}</span>
+              <time
+                dateTime={new Date(e.creadoEn).toISOString()}
+                className="block text-sm text-texto-suave"
+              >
+                {fechaConHora(new Date(e.creadoEn))}
+              </time>
+            </span>
+            <Link
+              href={hrefPedido(e.pedidoId)}
+              className="inline-flex min-h-11 items-center font-extrabold underline underline-offset-4"
+            >
+              Ver el pedido {e.numero}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Tarjeta>
   );
 }
@@ -114,7 +194,7 @@ export function ResumenInicio({
       ) : (
         <>
           <p className="mt-2 mb-4 md:text-lg">Esto es lo que necesita tu atención hoy:</p>
-          <ul className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-4">
+          <ul className="grid gap-3 empty:hidden md:grid-cols-2 md:gap-4 xl:grid-cols-4">
             {arrepentimientos > 0 ? (
               <Aviso
                 icono={<IconoDevolver />}
@@ -199,6 +279,8 @@ export function ResumenInicio({
               </Aviso>
             ) : null}
           </ul>
+
+          {r.emailsPerdidos.length > 0 ? <EmailsPerdidos emails={r.emailsPerdidos} /> : null}
 
           {r.stockBajo.length > 0 ? (
             <Tarjeta como="section" aria-labelledby="titulo-stock" className="mt-4 p-4 md:p-5">

@@ -6,6 +6,9 @@ import { ejecutarTarea, type TareaCron } from "./cron/tareas";
 import { crearVencimientoPerezoso } from "./cron/vencimiento-perezoso";
 import { crearDependencias } from "./dependencias";
 import { crearPasarelaMercadoPago } from "./mercadopago/pasarela";
+import { crearFirmadorFalso } from "./e2e/almacen-falso";
+import { modoE2E } from "./e2e/modo";
+import { crearPasarelaFalsa } from "./e2e/pasarela-falsa";
 import { ConfiguracionTransferenciaPrisma } from "./prisma/configuracion-transferencia";
 import { obtenerPrisma } from "./prisma/cliente";
 import { RegistroIntentosPrisma } from "./prisma/repositorio-usuarios";
@@ -43,6 +46,8 @@ export function ejecutarCron(tarea: TareaCron) {
 
 /** Pasarela de Mercado Pago con las credenciales del entorno. Se crea al usarla. */
 export function pasarelaMercadoPago() {
+  // Pruebas de punta a punta: sin llamadas a Mercado Pago (ver infra/e2e/pasarela-falsa.ts).
+  if (modoE2E()) return crearPasarelaFalsa(urlPublica());
   const accessToken = process.env.MP_ACCESS_TOKEN;
   if (!accessToken) throw new Error("Falta MP_ACCESS_TOKEN en el entorno (ver .env.example).");
   return crearPasarelaMercadoPago({
@@ -82,7 +87,8 @@ export const dependenciasTransferencia = () => ({
 /** Dependencias de las descargas digitales (links de la tienda y firmados del bucket privado). */
 export const dependenciasDescargas = (): DependenciasDescargas => ({
   repositorio: dependencias().descargas,
-  firmador: firmadorDescargas(clienteStorage()),
+  // En las pruebas de punta a punta no hay Storage: el link firmado apunta a un host falso.
+  firmador: modoE2E() ? crearFirmadorFalso() : firmadorDescargas(clienteStorage()),
   reloj: relojDelSistema,
   linkDescarga: (id, token, venceEn) => `${urlPublica()}${RUTAS.descarga(id, token, venceEn)}`,
 });

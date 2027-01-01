@@ -1,10 +1,10 @@
 # Tienda Noah — Documento de diseño
 
 **Fecha:** 2026-12-04 · **Estado:** borrador para aprobar
-**Respaldo de decisiones (Google Doc):** "Tienda Noah – Especificaciones y decisiones" (id `1YKHcLavhafMH_gQ4UkQaZdoVT9aRXdAjz3jgO1vByeI`)
-**Respuestas de la clienta:** "Brief – Tienda online de merch" (id `1Ul-9cMzl-FkIubMksLRte1TP8d0WgN5MEQevJSpgrvw`)
 
-Las decisiones marcadas con **(criterio propio)** las propuso el planificador y no las pidió nadie. Se pueden cambiar sin consultar a Noah.
+Basado en el relevamiento de requisitos con la clienta.
+
+Las decisiones marcadas con **(criterio propio)** surgieron en la planificación, sin un pedido explícito. Se pueden cambiar sin consultar a Noah.
 
 ---
 
@@ -29,7 +29,7 @@ Tienda online a medida para **Noah's space**, la marca de una artista de Tucumá
 - Productos con formato físico y/o digital, cada uno con su precio.
 - Carrito y checkout con compra como invitado. Cuentas opcionales con email y contraseña, o con Google.
 - Pagos con Mercado Pago (Checkout Pro, confirmado por webhook) y transferencia con comprobante obligatorio.
-- Envíos con Andreani por tabla de zonas.
+- Envíos con Andreani y Correo Argentino por tabla de zonas: cada zona tiene una tarifa por empresa y quien compra elige con cuál se lo mandan.
 - Mail club mensual como producto de compra única, con banner propio en la portada.
 - Descargas digitales seguras.
 - Panel de administración completo para la dueña de la tienda.
@@ -41,8 +41,8 @@ Tienda online a medida para **Noah's space**, la marca de una artista de Tucumá
 **No-objetivos (v1)**
 - Suscripciones o pagos recurrentes: el mail club se compra mes a mes.
 - Cuotas.
-- Integración con la API de Andreani: se hace cuando la tienda ya esté vendiendo.
-- Otros transportistas, envíos internacionales, otros idiomas u otras monedas.
+- Integración con las APIs de Andreani o de Correo Argentino: se hace cuando la tienda ya esté vendiendo.
+- Otros transportistas además de Andreani y Correo Argentino, envíos internacionales, otros idiomas u otras monedas.
 - Facturación, CUIT o razón social: Noah no declara en ARCA.
 - Variantes de producto (talles, colores).
 - Estadísticas y segmentación del newsletter.
@@ -71,7 +71,6 @@ Tienda online a medida para **Noah's space**, la marca de una artista de Tucumá
 - **Despacho semanal** desde Tucumán, paquetes tamaño carta.
 - **Repositorio:**
   - Ramas `main` y `DEV`. Cada cambio va en su propia rama desde `DEV`, con su PR a `DEV`.
-  - Los commits no llevan coautoría ni mención a Claude.
 
 ## 4. Enfoques considerados
 
@@ -103,7 +102,7 @@ Tienda online a medida para **Noah's space**, la marca de una artista de Tucumá
 | API de Andreani | Precio exacto y etiquetas. Exige ser cliente con ejecutivo comercial |
 | Precio fijo único | Lo más simple. Pierde plata en envíos lejanos o cobra de más en los cercanos |
 
-**Elegido: tabla de zonas,** detrás de una interfaz de transportista para enchufar la API después.
+**Elegido: tabla de zonas,** con una tarifa por empresa (Andreani y Correo Argentino) en cada zona, detrás de una interfaz de transportista para enchufar una API después.
 
 ## 5. Arquitectura
 
@@ -115,7 +114,7 @@ tienda-noah/
 │  ├─ carrito/     cálculo de totales
 │  ├─ pedidos/     creación, estados, reservas de stock, vencimientos
 │  ├─ pagos/       interfaz MedioDePago + Mercado Pago + Transferencia
-│  ├─ envios/      interfaz Transportista + Andreani por tabla de zonas
+│  ├─ envios/      interfaz Transportista + tarifas por zona y empresa
 │  ├─ digitales/   links de descarga firmados
 │  ├─ notificaciones/  interfaz Notificador + email, push y CallMeBot
 │  ├─ newsletter/  suscriptores, doble confirmación, envíos
@@ -144,26 +143,26 @@ tienda-noah/
 | Push | Web Push (VAPID) con el panel como PWA |
 | WhatsApp | CallMeBot (GET a `api.callmebot.com/whatsapp.php`), API key en variable de entorno |
 | Analítica | GA4 + Meta Pixel en el navegador; Conversions API + Measurement Protocol desde el servidor |
-| Tareas programadas | Vercel Cron una vez por día (`/api/cron/todas`, protegido con `CRON_SECRET`): vencimientos, recordatorios y entregas automáticas; después, newsletter programado y ping a Supabase. Como Hobby no permite correr más seguido, las reservas también se vencen de forma perezosa antes de leer el catálogo o crear un pedido; además corre Supabase Cron (pg_cron + pg_net) cada 15 minutos contra el despliegue de Vercel, con `CRON_SECRET` en Supabase Vault (`npm run cron:programar`) **(decisión de Agustín)** |
+| Tareas programadas | Vercel Cron una vez por día (`/api/cron/todas`, protegido con `CRON_SECRET`): vencimientos, recordatorios y entregas automáticas; después, newsletter programado y ping a Supabase. Como Hobby no permite correr más seguido, las reservas también se vencen de forma perezosa antes de leer el catálogo o crear un pedido; además corre Supabase Cron (pg_cron + pg_net) cada 15 minutos contra el despliegue de Vercel, con `CRON_SECRET` en Supabase Vault (`npm run cron:programar`) **(decisión del proyecto)** |
 
 ## 6. Modelo de datos (contrato compartido)
 
-Esta es la forma de los datos que usan **tanto el chat visual (datos de prueba) como el backend**. Los nombres son orientativos; el backend los formaliza en `schema.prisma` y en tipos de `core/`.
+Esta es la forma de los datos que usan **tanto el frontend (datos de prueba) como el backend**. Los nombres son orientativos; el backend los formaliza en `schema.prisma` y en tipos de `core/`.
 
 - **Usuario:** id, email (único), nombre, hash de contraseña (opcional), cuentas OAuth, rol (`cliente` | `admin` | `desarrollador`), email verificado.
 - **Categoria:** id, nombre, slug, orden, visible.
 - **Producto:** id, slug, nombre, descripción, categoría, imágenes (con orden), visible, destacado, orden, tipo (`normal` | `mail_club`), fechas.
   - **FormatoFisico** (opcional): precio, stock (entero; el mail club no tiene límite), peso o tamaño (para el envío).
   - **FormatoDigital** (opcional): precio, archivos (en el bucket privado).
-- **EdicionMailClub:** es un Producto de tipo `mail_club` con mes, temática, texto del banner, imagen del banner, fecha de corte (día 20 del mes, configurable) y un indicador `activa`, que significa **publicada** (decisión de Agustín). Una edición sale a la venta solo si está publicada **y** le corresponde por fecha según el día de corte. Puede haber varias publicadas a la vez: así Noah carga la edición del mes siguiente con tiempo y la deja oculta hasta que esté lista. Tiene formato físico y digital, cada uno con su precio.
-- **ZonaEnvio:** id, nombre, provincias (y opcionalmente códigos postales), precio, plazo estimado, activa y orden. Solo cotizan las zonas activas. El código postal gana sobre la provincia, y si dos zonas empatan gana la de menor orden. Una zona sin provincias ni códigos no cubre nada (no hay comodín) **(criterio propio)**.
+- **EdicionMailClub:** es un Producto de tipo `mail_club` con mes, temática, texto del banner, imagen del banner, fecha de corte (día 20 del mes, configurable) y un indicador `activa`, que significa **publicada** (decisión del proyecto). Una edición sale a la venta solo si está publicada **y** le corresponde por fecha según el día de corte. Puede haber varias publicadas a la vez: así Noah carga la edición del mes siguiente con tiempo y la deja oculta hasta que esté lista. Tiene formato físico y digital, cada uno con su precio.
+- **ZonaEnvio:** id, nombre, provincias (y opcionalmente códigos postales), activa y orden, con una **TarifaEnvio** por empresa (Andreani, Correo Argentino): precio y plazo estimado. Una empresa sin tarifa en la zona no se ofrece ahí. Solo cotizan las zonas activas. El código postal gana sobre la provincia, y si dos zonas empatan gana la de menor orden. Una zona sin provincias ni códigos no cubre nada (no hay comodín) **(criterio propio)**.
 - **Pedido:**
   - id y número legible (por ejemplo `NS-0001`).
   - Usuario (opcional), email y nombre del comprador, teléfono, dirección (si hay físicos).
   - Ítems (producto, formato, cantidad, precio unitario congelado).
-  - Subtotal, costo de envío, total, zona.
+  - Subtotal, costo de envío, total, zona y empresa de envío (la que eligió el comprador; Noah la puede cambiar al despachar).
   - Medio de pago (`mercadopago` | `transferencia`) y estado.
-  - Fecha de vencimiento de la reserva, comprobante (archivo), número de seguimiento de Andreani.
+  - Fecha de vencimiento de la reserva, comprobante (archivo), número de seguimiento.
   - Token del link de seguimiento y fechas.
 - **Reserva de stock:** se maneja con el estado del pedido y su vencimiento; el stock se descuenta al reservar y se devuelve al cancelar.
 - **Descarga:** pedido, archivo, cantidad de descargas. Los links firmados vencen.
@@ -189,7 +188,8 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 1. El cliente arma el carrito. Un ítem físico solo se puede agregar si hay stock; si el stock es 0, se muestra **"Agotado"** y el botón se deshabilita.
 2. **Checkout:**
    - Email y nombre. Puede iniciar sesión, pero no es obligatorio.
-   - Si hay ítems físicos: dirección y provincia. El costo de envío sale de la tabla de zonas: un único precio por pedido según la zona, sin importar la cantidad, porque todo entra en un sobre tamaño carta **(criterio propio)**.
+   - Si hay ítems físicos: dirección y provincia. El costo de envío sale de la tabla de zonas: un único precio por pedido según la zona y la empresa, sin importar la cantidad, porque todo entra en un sobre tamaño carta **(criterio propio)**.
+   - Si la zona tiene tarifa de las dos empresas, el comprador elige con cuál se lo mandan; arranca marcada la más barata. El servidor valida la empresa y toma el precio de su propia cotización.
    - Si son todos digitales: sin envío.
 3. Elige el medio de pago. Se crea el pedido en `pendiente_pago` y **se descuenta el stock** (reserva).
 4. **Mercado Pago:**
@@ -204,18 +204,18 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
    - Reserva de **48 horas**.
    - **Subir el comprobante es obligatorio** (imagen o PDF, hasta 5 MB, bucket privado), desde el link del pedido o desde la cuenta. Al subirlo, el pedido pasa a `en_revision` y Noah recibe aviso.
    - El navegador sube el comprobante directo a Storage con una URL firmada que arma el servidor, porque Vercel no acepta cuerpos de más de 4,5 MB. Después el servidor lo lee, valida el tipo por contenido (no por extensión) y el tamaño, y recién ahí cambia el pedido; si el archivo no sirve, lo borra **(criterio propio)**. Noah lo ve con un link firmado de 5 minutos.
-   - A las 24 horas sin comprobante, el cliente recibe un recordatorio **(decisión de Agustín)**. Supabase Cron corre cada 15 minutos, así que el aviso sale a las 24 horas (más 15 minutos como mucho). Mientras solo existía el cron diario el umbral fue de 12 horas. El umbral es la constante `PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`.
+   - A las 24 horas sin comprobante, el cliente recibe un recordatorio **(decisión del proyecto)**. Supabase Cron corre cada 15 minutos, así que el aviso sale a las 24 horas (más 15 minutos como mucho). Mientras solo existía el cron diario el umbral fue de 12 horas. El umbral es la constante `PLAZOS.recordatorioTransferenciaMs` en `core/pedidos/reglas.ts`.
    - A las 48 horas sin comprobante, el pedido se cancela y se devuelve el stock.
    - Si el comprobante se subió a tiempo, el pedido **no se cancela solo**: espera a que Noah confirme o rechace **(criterio propio)**.
    - Noah confirma (pasa a `pagado`) o rechaza con un motivo (vuelve a `pendiente_pago`).
-   - **Rechazo (decisión de Agustín):** el motivo es obligatorio. El pedido vuelve a `pendiente_pago` dentro del mismo plazo de 48 h desde la compra, sin extenderlo; el stock sigue reservado. El comprobante rechazado queda guardado en el historial y el comprador puede subir otro. Le llega el email "No pudimos confirmar tu pago" (`pago_no_confirmado`) con el motivo, los datos para transferir y el link al pedido. Si no paga a tiempo, el vencimiento automático lo cancela como a cualquier reserva. Cada comprobante rechazado abre otra ronda de emails de comprobante (`emails_pedido.ronda`), así el segundo comprobante también recibe su "Recibimos tu comprobante".
+   - **Rechazo (decisión del proyecto):** el motivo es obligatorio. El pedido vuelve a `pendiente_pago` dentro del mismo plazo de 48 h desde la compra, sin extenderlo; el stock sigue reservado. El comprobante rechazado queda guardado en el historial y el comprador puede subir otro. Le llega el email "No pudimos confirmar tu pago" (`pago_no_confirmado`) con el motivo, los datos para transferir y el link al pedido. Si no paga a tiempo, el vencimiento automático lo cancela como a cualquier reserva. Cada comprobante rechazado abre otra ronda de emails de comprobante (`emails_pedido.ronda`), así el segundo comprobante también recibe su "Recibimos tu comprobante".
 6. **Al pasar a `pagado`:**
    - Email de confirmación al cliente.
    - Se habilitan las descargas digitales.
    - Evento de compra al servidor de GA4 y Meta.
 
 ### 7.2 Despacho
-1. Noah marca el pedido como `despachado` y carga el número de seguimiento. El cliente recibe un email con el link de seguimiento de Andreani.
+1. Noah marca el pedido como `despachado` y carga el número de seguimiento (y, si hace falta, cambia la empresa). El cliente recibe un email con la empresa, el número y la página de esa empresa donde seguirlo (andreani.com o correoargentino.com.ar); el link directo se suma cuando esté confirmado el formato de cada empresa.
 2. Para pasar a `entregado`, Noah lo marca a mano o se marca solo a los 15 días del despacho **(criterio propio)**. Con el pedido entregado, el cliente puede dejar una reseña.
 
 ### 7.3 Cuentas
@@ -271,20 +271,20 @@ Cualquier estado previo a pagado ──▶ cancelado (vencimiento, rechazo o a m
 **Acceso:** rol `admin`. El panel se puede instalar como PWA para recibir los avisos push.
 
 **Secciones:**
-- **Inicio:** comprobantes por revisar, pedidos pagados para despachar, transferencias que vencen en las próximas 24 horas, pagos de Mercado Pago para revisar (monto distinto al total, o pago aprobado sobre un pedido cancelado que ya no tenía stock) y productos con stock bajo. **Stock bajo (decisión de Agustín):** 3 unidades o menos, configurable en `ConfigTienda.umbralStockBajo` (un solo número, 3 por defecto).
+- **Inicio:** comprobantes por revisar, pedidos pagados para despachar, transferencias que vencen en las próximas 24 horas, pagos de Mercado Pago para revisar (monto distinto al total, o pago aprobado sobre un pedido cancelado que ya no tenía stock) y productos con stock bajo. **Stock bajo (decisión del proyecto):** 3 unidades o menos, configurable en `ConfigTienda.umbralStockBajo` (un solo número, 3 por defecto).
 - **Pedidos:**
   - Lista con filtros por estado, búsqueda por número, email o nombre, y paginación (20 por página).
   - Detalle con ítems, envío, comprobante (link firmado de 5 minutos) e historial de estados.
   - Acciones: confirmar o rechazar transferencia, despachar con número de seguimiento, marcar entregado, cancelar. Rechazar y cancelar piden un motivo, que le llega al comprador por email.
-  - **Cancelar a mano (decisión de Agustín):** solo antes del pago (`pendiente_pago` o `en_revision`). Libera el stock y manda el email de cancelado con el motivo. Por ahora no hay devoluciones de pedidos pagados.
-  - **Marcar entregado a mano (decisión de Agustín):** para pedidos despachados, además del automático a los 15 días.
-  - **Pago de Mercado Pago revisado (decisión de Agustín):** cuando Noah resuelve un pago marcado para revisar, lo marca revisado con una nota opcional. Se le saca la marca (deja de contar en el inicio) y queda un evento en el historial con autor y nota, sin cambiar el estado. Si el mismo pago vuelve a notificarse, no se marca de nuevo.
-  - **Comprobantes rechazados (decisión de Agustín):** el detalle los lista con su motivo, fecha y un link firmado de 5 minutos; el link se renueva con la misma acción que el del comprobante actual.
+  - **Cancelar a mano (decisión del proyecto):** solo antes del pago (`pendiente_pago` o `en_revision`). Libera el stock y manda el email de cancelado con el motivo. Por ahora no hay devoluciones de pedidos pagados.
+  - **Marcar entregado a mano (decisión del proyecto):** para pedidos despachados, además del automático a los 15 días.
+  - **Pago de Mercado Pago revisado (decisión del proyecto):** cuando Noah resuelve un pago marcado para revisar, lo marca revisado con una nota opcional. Se le saca la marca (deja de contar en el inicio) y queda un evento en el historial con autor y nota, sin cambiar el estado. Si el mismo pago vuelve a notificarse, no se marca de nuevo.
+  - **Comprobantes rechazados (decisión del proyecto):** el detalle los lista con su motivo, fecha y un link firmado de 5 minutos; el link se renueva con la misma acción que el del comprobante actual.
   - **Historial con auditoría (criterio propio):** cada cambio de estado queda en `eventos_pedido`, en la misma transacción que el cambio, con quién lo hizo (comprador, Mercado Pago, automático o el admin con su email) y cuándo.
 - **Productos:** alta, edición, fotos (arrastrar para ordenar), formatos, precio, stock, visible, destacado y orden.
 - **Categorías.**
 - **Mail club:** ediciones (cargar, publicar u ocultar) y banner.
-- **Envíos:** tabla de zonas.
+- **Zonas de envío** (Panel > Zonas): provincias o códigos postales de cada zona, y el precio y el plazo de cada empresa.
 - **Newsletter:** suscriptores, envíos y programados.
 - **Reseñas:** aprobar o rechazar.
 - **Configuración:** alias, CBU, titular, email y teléfono de avisos.
@@ -297,21 +297,21 @@ El rol `desarrollador` además ve integraciones y módulos. Los colores y textos
 - **Referencias:**
   - enteoria.mitiendanube.com: cómo organiza los productos.
   - Snaily Mail Club: presentación de la artista y del mail club.
-- **Proceso:** el diseño visual se trabaja en un chat aparte (ver `docs/contexto/contexto-chat-visual.md`).
+- **Proceso:** el diseño visual se trabaja aparte, con maquetas en `docs/visual/`.
   1. Maquetas para que Noah apruebe.
   2. Sistema de diseño (tokens y componentes) en el código, dentro de `app/` y con los valores de marca en `cliente/`.
 
 ## 10. Organización del trabajo
 
-| Chat | Qué hace | Qué entrega |
+| Área | Qué hace | Qué entrega |
 |---|---|---|
-| **Planificador (orquestador)** | Hace de Product Owner y Scrum Master. Decide, prioriza el backlog, planifica los sprints, lanza y coordina los otros chats, y mantiene ClickUp, este documento y el Google Doc de respaldo. No programa | Diseño aprobado, documentos de contexto, backlog y sprints |
-| **Visual** | Maquetas, sistema de diseño, pantallas con datos de prueba que siguen el modelo de la sección 6 | Rama propia y PR a `DEV` |
+| **Planificación** | Product Owner y Scrum Master: decide el alcance, prioriza el backlog, planifica los sprints y mantiene ClickUp, este documento y el documento de respaldo | Diseño aprobado, backlog y sprints |
+| **Frontend** | Maquetas, sistema de diseño, pantallas con datos de prueba que siguen el modelo de la sección 6 | Rama propia y PR a `DEV` |
 | **Backend** | `core/`, `infra/`, Prisma, pagos, envíos, emails, panel funcional | Rama propia y PR a `DEV` |
 
-- Cada chat trabaja en su propia rama desde `DEV` y no toca carpetas del otro. El visual es dueño de los componentes y estilos; el backend, de `core/`, `infra/` y `prisma/`.
-- Cualquier decisión nueva que tome un chat vuelve al planificador, que la anota acá y en el Google Doc.
-- El proyecto Next.js lo crea el chat backend en el sprint 1. El visual empieza con maquetas, que no necesitan el proyecto.
+- Cada área trabaja en su propia rama desde `DEV` y no toca carpetas de la otra. El frontend es dueño de los componentes y estilos; el backend, de `core/`, `infra/` y `prisma/`.
+- Cualquier decisión nueva vuelve a planificación, que la anota acá y en el documento de respaldo.
+- El proyecto Next.js se crea desde el backend en el sprint 1. El frontend empieza con maquetas, que no necesitan el proyecto.
 
 ### Seguimiento con Scrum en ClickUp
 
@@ -321,7 +321,7 @@ El rol `desarrollador` además ve integraciones y módulos. Los colores y textos
   - por hacer
   - en progreso
   - en revisión (PR abierto)
-  - bloqueado (espera a Noah o a Agustín)
+  - bloqueado (espera una decisión o un dato externo)
   - hecho (PR mergeado)
 - **Nombres:** cada tarea empieza con su epic entre corchetes, por ejemplo `[Pagos] ...`.
 - **Etiquetas:** `visual`, `backend`, `planificación`, `noah`, `legal`.
@@ -341,4 +341,4 @@ El rol `desarrollador` además ve integraciones y módulos. Los colores y textos
   - Si puede abrir cuenta en Andreani con DNI.
 - **De ustedes:** nombre de dominio y hosting de producción (antes de abrir).
 - **Textos legales:** términos y condiciones, política de privacidad, política de cambios y devoluciones (brief 6.3). Hacen falta antes de abrir.
-- **Zonas de envío y precios reales:** los carga Noah con el cotizador de Andreani.
+- **Zonas de envío y precios reales:** los carga Noah en Panel > Zonas, con los cotizadores de Andreani y de Correo Argentino.

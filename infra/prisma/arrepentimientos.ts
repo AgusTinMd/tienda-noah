@@ -35,12 +35,31 @@ export class ArrepentimientosPrisma implements RepositorioArrepentimientos {
     await this.db.solicitudArrepentimiento.update({ where: { id }, data: { avisoNoahEn: en } });
   }
 
+  async marcarEnResumen(ids: readonly string[], en: Date) {
+    await this.db.solicitudArrepentimiento.updateMany({
+      where: { id: { in: [...ids] } },
+      data: { avisoNoahEn: en },
+    });
+  }
+
+  /** Las limitadas solo se marcan al salir en un resumen: la marca más nueva es el último. */
+  async ultimoResumen() {
+    const r = await this.db.solicitudArrepentimiento.aggregate({
+      where: { limitada: true },
+      _max: { avisoNoahEn: true },
+    });
+    return r._max.avisoNoahEn;
+  }
+
   pendientesDeEnvio(creadasDesde: Date) {
     return this.db.solicitudArrepentimiento.findMany({
       where: {
-        creadaEn: { gte: creadasDesde },
         OR: [
-          { limitada: false, OR: [{ emailCompradorEn: null }, { avisoNoahEn: null }] },
+          {
+            limitada: false,
+            creadaEn: { gte: creadasDesde },
+            OR: [{ emailCompradorEn: null }, { avisoNoahEn: null }],
+          },
           { limitada: true, avisoNoahEn: null },
         ],
       },

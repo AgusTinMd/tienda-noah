@@ -201,7 +201,7 @@ export async function ingresarConGoogle(
 }
 
 /**
- * Da el rol admin a una cuenta existente (lo corre Agustín con un script, nunca la web).
+ * Da el rol admin a una cuenta existente (se corre con un script de administración, nunca desde la web).
  * Exige el email verificado (haber entrado una vez con Google): sin verificación de email,
  * cualquiera pudo registrar ese email con contraseña. `aunqueNoEsteVerificado` lo saltea a
  * propósito.
