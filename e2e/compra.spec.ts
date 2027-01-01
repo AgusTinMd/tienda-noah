@@ -31,10 +31,6 @@ const CLAVE: Record<NombreEmpresa, "andreani" | "correo"> = {
   Andreani: "andreani",
   "Correo Argentino": "correo",
 };
-const EMPRESA_EN_BASE: Record<NombreEmpresa, string> = {
-  Andreani: "andreani",
-  "Correo Argentino": "correo_argentino",
-};
 
 test.use({ storageState: SESION.comprador });
 
@@ -87,7 +83,8 @@ for (const empresa of ["Andreani", "Correo Argentino"] as const) {
     const antes = await pedidoPorToken(token);
     expect(antes).toMatchObject({
       estado: "pendiente_pago",
-      empresaEnvio: EMPRESA_EN_BASE[empresa],
+      // La base guarda el nombre de la empresa (ver prisma/schema.prisma).
+      empresaEnvio: empresa,
       costoEnvio: NOA[clave].precio,
       total,
       usuarioId: COMPRADOR.id,
