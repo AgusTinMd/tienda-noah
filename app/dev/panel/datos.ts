@@ -29,6 +29,12 @@ export const resumenDePrueba: ResumenPanel = {
       texto: "Pago confirmado, al comprador",
       creadoEn: hace(50),
     },
+    {
+      pedidoId: "p9",
+      numero: "NS-0009",
+      texto: "Aviso de stock bajo, a la tienda",
+      creadoEn: hace(74),
+    },
   ],
 };
 
