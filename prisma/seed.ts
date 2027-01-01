@@ -103,31 +103,32 @@ async function main() {
     {
       nombre: "Tucumán",
       provincias: ["Tucumán"],
-      precio: 300000,
-      plazoEstimado: "2 a 4 días hábiles",
       orden: 1,
+      tarifas: [{ precio: 300000, plazoEstimado: "2 a 4 días hábiles" }],
     },
     {
       nombre: "NOA",
       provincias: noa,
-      precio: 500000,
-      plazoEstimado: "3 a 6 días hábiles",
       orden: 2,
+      tarifas: [{ precio: 500000, plazoEstimado: "3 a 6 días hábiles" }],
     },
     {
       nombre: "Resto del país",
       provincias: PROVINCIAS.filter((p) => p !== "Tucumán" && !noa.includes(p)),
-      precio: 650000,
-      plazoEstimado: "4 a 8 días hábiles",
       orden: 3,
+      tarifas: [{ precio: 650000, plazoEstimado: "4 a 8 días hábiles" }],
     },
   ];
-  for (const zona of zonas) {
+  for (const { tarifas, ...zona } of zonas) {
+    const filas = tarifas.map((t) => ({ empresa: "andreani" as const, ...t }));
     const existente = await prisma.zonaEnvio.findFirst({ where: { nombre: zona.nombre } });
     if (existente) {
-      await prisma.zonaEnvio.update({ where: { id: existente.id }, data: zona });
+      await prisma.zonaEnvio.update({
+        where: { id: existente.id },
+        data: { ...zona, tarifas: { deleteMany: {}, create: filas } },
+      });
     } else {
-      await prisma.zonaEnvio.create({ data: zona });
+      await prisma.zonaEnvio.create({ data: { ...zona, tarifas: { create: filas } } });
     }
   }
 
