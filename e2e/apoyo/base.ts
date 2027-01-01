@@ -108,8 +108,6 @@ async function sembrar(db: PrismaClient): Promise<void> {
         nombre: z.nombre,
         provincias: z.provincias ? [...z.provincias] : PROVINCIAS.filter((p) => !conZona.has(p)),
         orden: z.orden,
-        precio: z.andreani.precio,
-        plazoEstimado: z.andreani.plazoEstimado,
         tarifas: {
           create: [
             { empresa: "andreani", ...z.andreani },
