@@ -25,14 +25,17 @@ export async function agregarDesdeCatalogo(
   await page.getByRole("link", { name: producto.nombre }).first().click();
   await expect(page).toHaveURL(new RegExp(`/tienda/${producto.slug}$`));
   await expect(page.getByRole("heading", { level: 1, name: producto.nombre })).toBeVisible();
-  if (formato) {
+  const agregar = page.getByRole("button", { name: "Agregar al carrito" });
+  await expect(agregar).toBeEnabled();
+  // Con un solo formato a la venta (p. ej. el digital todavía sin archivo) no hay selector.
+  const radio = page.getByRole("radio", { name: new RegExp(`^${formato}`) });
+  if (formato && (await radio.count()) > 0) {
     // El radio va oculto a la vista (sr-only) y se elige tocando su tarjeta: se le manda el
     // clic directo, como el de la etiqueta.
-    const radio = page.getByRole("radio", { name: new RegExp(`^${formato}`) });
     if (!(await radio.isChecked())) await radio.dispatchEvent("click");
     await expect(radio).toBeChecked();
   }
-  await page.getByRole("button", { name: "Agregar al carrito" }).click();
+  await agregar.click();
   await expect(
     page.getByRole("status").getByText("¡Listo! Lo agregaste al carrito."),
   ).toBeVisible();
