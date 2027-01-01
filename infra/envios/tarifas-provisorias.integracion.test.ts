@@ -19,7 +19,6 @@ beforeEach(async () => {
       data: {
         nombre: z.nombre,
         provincias: [],
-        precio: z.precio,
         orden: i + 1,
         tarifas: {
           create: [{ empresa: "andreani", precio: z.precio, plazoEstimado: z.plazo }],
