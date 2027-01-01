@@ -15,7 +15,7 @@ const tarifas = () =>
 
 describe("zonas de ejemplo del seed", () => {
   it("en una base vacía crea las tres zonas con su tarifa de Andreani", async () => {
-    expect(await sembrarZonasDeEjemplo(db)).toEqual({ zonasCreadas: 3, tarifasCreadas: 3 });
+    expect(await sembrarZonasDeEjemplo(db)).toEqual({ zonasCreadas: 3 });
     expect((await tarifas()).map((t) => t.zona.nombre)).toEqual([
       "Tucumán",
       "NOA",
@@ -39,31 +39,24 @@ describe("zonas de ejemplo del seed", () => {
     });
     const antes = await tarifas();
 
-    expect(await sembrarZonasDeEjemplo(db)).toEqual({ zonasCreadas: 0, tarifasCreadas: 0 });
+    expect(await sembrarZonasDeEjemplo(db)).toEqual({ zonasCreadas: 0 });
     expect(await tarifas()).toEqual(antes);
     expect(
       (await db.zonaEnvio.findUniqueOrThrow({ where: { id: tucuman.id } })).provincias,
     ).toEqual(["Tucumán", "Salta"]);
   });
 
-  it("a una zona existente sin tarifa de Andreani se la agrega", async () => {
-    const noa = await db.zonaEnvio.create({
+  it("si ya hay alguna zona, aunque esté renombrada, no crea ninguna", async () => {
+    await db.zonaEnvio.create({
       data: {
-        nombre: "NOA",
-        provincias: ["Salta"],
-        tarifas: { create: [{ empresa: "correo_argentino", precio: 450000 }] },
+        nombre: "Tucumán y alrededores",
+        provincias: ["Tucumán"],
+        tarifas: { create: [{ empresa: "correo_argentino", precio: 270000 }] },
       },
     });
-    expect(await sembrarZonasDeEjemplo(db)).toEqual({ zonasCreadas: 2, tarifasCreadas: 3 });
-    expect(
-      await db.tarifaEnvio.findMany({
-        where: { zonaId: noa.id },
-        select: { empresa: true, precio: true },
-        orderBy: { empresa: "asc" },
-      }),
-    ).toEqual([
-      { empresa: "andreani", precio: 500000 },
-      { empresa: "correo_argentino", precio: 450000 },
-    ]);
+    const antes = await tarifas();
+    expect(await sembrarZonasDeEjemplo(db)).toEqual({ zonasCreadas: 0 });
+    expect(await db.zonaEnvio.count()).toBe(1);
+    expect(await tarifas()).toEqual(antes);
   });
 });
