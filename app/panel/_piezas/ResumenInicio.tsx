@@ -15,6 +15,7 @@ import { Insignia } from "@/componentes/Insignia";
 import { Tarjeta, type TonoTarjeta } from "@/componentes/Tarjeta";
 import { fechaConHora } from "@/componentes/tiempo";
 import type { EmailPerdidoPanel, ResumenPanel } from "@/app/acciones/tipos";
+import { PANEL } from "@/core/pedidos/panel";
 import { secciones } from "../navegacion";
 import { hrefPedido, hrefPedidos } from "../pedidos/filtros";
 
@@ -74,7 +75,10 @@ function Aviso({
 export const eraParaElComprador = (e: Pick<EmailPerdidoPanel, "texto">) =>
   e.texto.endsWith("al comprador");
 
-/** Emails de pedidos que no salieron después de todos los reintentos: hay que avisar a mano. */
+/**
+ * Emails de pedidos que no salieron y ya no se reintentan (se agotaron los intentos, o el error
+ * era definitivo desde el primero): hay que avisar a mano.
+ */
 function EmailsPerdidos({ emails }: { emails: EmailPerdidoPanel[] }) {
   const alComprador = emails.some(eraParaElComprador);
   const aLaTienda = emails.some((e) => !eraParaElComprador(e));
@@ -92,19 +96,27 @@ function EmailsPerdidos({ emails }: { emails: EmailPerdidoPanel[] }) {
         <h2 id="titulo-emails-perdidos" className="flex-1 text-xl">
           {plural(emails.length, "Un email no se pudo enviar", "Emails que no se pudieron enviar")}
         </h2>
-        <span className="font-titulos text-3xl leading-none font-bold" aria-hidden="true">
+        {/* El resumen trae hasta el tope: con la lista llena puede haber más. */}
+        <span className="shrink-0 font-titulos text-3xl leading-none font-bold">
           {emails.length}
+          {emails.length >= PANEL.maxEmailsPerdidos ? (
+            <span className="text-xl"> o más</span>
+          ) : null}
         </span>
       </div>
       <p className="mt-2 text-sm leading-relaxed md:text-[0.95rem]">
-        Probamos varias veces y {plural(emails.length, "no salió", "no salieron")}.{" "}
+        {plural(
+          emails.length,
+          "No se pudo enviar y no se va a reintentar.",
+          "No se pudieron enviar y no se van a reintentar.",
+        )}{" "}
         {alComprador ? (
           <>
             <strong>Quien compró no se enteró:</strong> entrá al pedido y escribile vos.{" "}
           </>
         ) : null}
         {aLaTienda ? "Los avisos a la tienda eran para vos: alcanza con mirar el pedido. " : null}
-        Se dejan de mostrar a los 7 días.
+        Acá ves solo los emails de los últimos 7 días.
       </p>
       <ul className="mt-3">
         {emails.map((e) => (

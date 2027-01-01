@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { EmailPerdidoPanel, ResumenPanel } from "@/app/acciones/tipos";
 import { NOMBRES_EMAIL } from "@/core/emails/tipos";
+import { PANEL } from "@/core/pedidos/panel";
 import { eraParaElComprador, hayPendientes, pendientesDe, ResumenInicio } from "./ResumenInicio";
 
 // El dibujo es un .png importado: fuera de Next no trae su tamaño.
@@ -58,6 +59,7 @@ describe("emails que no se pudieron enviar, en el inicio del panel", () => {
     const h = html([alComprador]);
     expect(h).not.toContain("Todo al día");
     expect(h).toContain("Un email no se pudo enviar");
+    expect(h).toContain("No se pudo enviar y no se va a reintentar.");
     expect(h).toContain("Pago confirmado, al comprador");
     expect(h).toContain("7 de diciembre");
     expect(h).toContain("escribile vos");
@@ -75,9 +77,17 @@ describe("emails que no se pudieron enviar, en el inicio del panel", () => {
   it("con varios, respeta el orden que llega y explica los dos casos", () => {
     const h = html([alComprador, aLaTienda]);
     expect(h).toContain("Emails que no se pudieron enviar");
+    expect(h).toContain("No se pudieron enviar y no se van a reintentar.");
     expect(h.indexOf("NS-0012")).toBeLessThan(h.indexOf("NS-0009"));
     expect(h).toContain("escribile vos");
     expect(h).toContain("Los avisos a la tienda eran para vos");
+  });
+
+  it("con la lista llena dice que puede haber más", () => {
+    const lista = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ ...alComprador, pedidoId: `p${i}` }));
+    expect(html(lista(PANEL.maxEmailsPerdidos))).toContain("o más");
+    expect(html(lista(PANEL.maxEmailsPerdidos - 1))).not.toContain("o más");
   });
 
   it("reconoce para quién era cada email: si cambia un nombre, hay que revisar esto", () => {
