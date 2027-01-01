@@ -82,9 +82,9 @@ test("la compradora se arrepiente y el admin lo pasa a en curso desde el panel",
     await panel.getByRole("combobox", { name: "Estado" }).selectOption({ label: "En curso" });
     await panel.getByLabel("Nota interna (opcional)").fill("Le escribí para coordinar el envío.");
     await panel.getByRole("button", { name: "Guardar" }).click();
-    await expect(
-      panel.getByRole("status").filter({ hasText: "Guardado. Estado: en curso." }),
-    ).toBeVisible();
+    const guardado = panel.getByRole("status").filter({ hasText: "Guardado. Estado: en curso." });
+    await expect(guardado).toBeVisible();
+    await expect(guardado).toBeFocused();
 
     const [despues] = await consultarBase<{ estado: string; nota: string }>(
       "SELECT estado, nota FROM solicitudes_arrepentimiento WHERE codigo = $1",

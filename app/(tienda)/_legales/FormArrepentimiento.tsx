@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { solicitarArrepentimiento } from "@/app/acciones/arrepentimiento";
 import { Boton } from "@/componentes/Boton";
 import { Campo, CampoTexto } from "@/componentes/Campo";
@@ -32,6 +32,16 @@ export function FormArrepentimiento({
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState<{ codigo: string; email: string } | null>(null);
   const [enviando, iniciar] = useTransition();
+  // A dónde va el foco después de la revisión o la respuesta: al primer campo marcado o a la
+  // confirmación. En un efecto, después de que React pinta: un requestAnimationFrame dentro de
+  // la transición puede llegar antes y no encontrar el elemento.
+  const [foco, setFoco] = useState<{ a: "error" | "listo"; vez: number } | null>(null);
+  useEffect(() => {
+    if (foco?.a === "listo") confirmacion.current?.focus();
+    else if (foco?.a === "error")
+      formulario.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [foco]);
+  const enfocar = (a: "error" | "listo") => setFoco((f) => ({ a, vez: (f?.vez ?? 0) + 1 }));
 
   function alEnviar(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -42,11 +52,7 @@ export function FormArrepentimiento({
       nombre: String(f.get("nombre") ?? "").trim(),
       motivo: String(f.get("motivo") ?? "").trim(),
     };
-    const enfocarError = () => {
-      requestAnimationFrame(() =>
-        formulario.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      );
-    };
+    const enfocarError = () => enfocar("error");
     const e = revisarArrepentimiento(datos);
     setErrores(e);
     setError(null);
@@ -63,7 +69,7 @@ export function FormArrepentimiento({
         return setError(r.mensaje);
       }
       setListo({ codigo: r.codigo, email: datos.email });
-      requestAnimationFrame(() => confirmacion.current?.focus());
+      enfocar("listo");
     });
   }
 
