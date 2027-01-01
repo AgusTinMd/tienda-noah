@@ -149,7 +149,7 @@ build no necesita la base. Los tests de integración necesitan una base y se cor
 
 ## Documentación
 
-- [Diseño](docs/superpowers/specs/2026-12-04-tienda-noah-design.md): requisitos y decisiones.
+- [Diseño](docs/diseno.md): requisitos y decisiones.
 - [Referencia técnica](docs/referencia-tecnica.md): cada módulo (catálogo, checkout, pagos,
   cuentas, Mi cuenta, newsletter, reseñas, emails, panel, crons, Storage).
 - [Guía de operación](docs/operacion.md): variables de entorno y configuración de Mercado Pago,

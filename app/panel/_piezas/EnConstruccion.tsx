@@ -13,7 +13,7 @@ export function EnConstruccion({ titulo }: { titulo: string }) {
         <h2 className="text-2xl">Lo estamos armando</h2>
         <p className="mt-2 mb-4 leading-relaxed">
           Esta parte del panel todavía no está lista. Por ahora, si necesitás cambiar algo de acá,
-          pedíselo a Agustín.
+          pedíselo a quien administra la tienda.
         </p>
         <Boton href={hrefPanel} variante="contorno">
           Volver al inicio

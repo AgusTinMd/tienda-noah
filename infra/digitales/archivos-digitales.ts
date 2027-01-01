@@ -1,6 +1,6 @@
 /**
  * Archivos de los productos digitales (bucket privado, carpeta digitales/). Hasta que exista el
- * panel, Agustín los carga con este script:
+ * panel, se cargan con este script:
  *   npm run digital:archivos -- subir <slug> <archivo> [nombre con el que se descarga]
  *   npm run digital:archivos -- listar <slug>
  *   npm run digital:archivos -- quitar <id del archivo>

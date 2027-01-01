@@ -1,5 +1,5 @@
 /**
- * Contrato entre las pantallas (chat Visual) y las acciones de servidor de `app/acciones/`.
+ * Contrato entre las pantallas (la capa de presentación) y las acciones de servidor de `app/acciones/`.
  *
  * Reglas para todas las acciones:
  * - Se importan desde componentes cliente o de servidor: `import { agregarAlCarrito } from
