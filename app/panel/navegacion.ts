@@ -41,7 +41,7 @@ export const secciones = {
     "Stickers, prints, pins y llaveros",
   ),
   mailClub: seccion("mail-club", "Mail club", "mail-club", "Las cartas de cada mes"),
-  zonas: seccion("zonas", "Zonas de envío", "zonas", "Precios de Andreani por provincia"),
+  zonas: seccion("zonas", "Zonas de envío", "zonas", "Precios de envío por provincia y empresa"),
   resenas: seccion("resenas", "Reseñas", "resenas", "Aprobar o rechazar las nuevas"),
   arrepentimientos: seccion(
     "arrepentimientos",
