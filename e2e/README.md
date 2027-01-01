@@ -16,7 +16,7 @@ Las pruebas vacían la base y la vuelven a sembrar. Nunca corren contra la base 
 - **CI:** el Postgres descartable del job (`DATABASE_URL` en localhost).
 - **Local:** siempre el esquema `pruebas` de `DIRECT_URL` (el mismo de los tests de
   integración; no correr las dos cosas a la vez), aunque la URL diga localhost: `public` sin
-  esquema solo se usa con el Postgres del CI. `e2e/apoyo/entorno.ts` rechaza además los
+  esquema solo se usa con el Postgres del job de GitHub Actions (`CI` y `GITHUB_ACTIONS`). `e2e/apoyo/entorno.ts` rechaza además los
   parámetros `host`, `hostaddr` y `options` en la cadena de conexión.
 
 El setup global (`e2e/setup-global.ts`) aplica las migraciones, vacía las tablas y carga el seed

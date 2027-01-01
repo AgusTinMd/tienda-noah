@@ -31,7 +31,8 @@ const PARAMETROS_PROHIBIDOS = ["host", "hostaddr", "options"];
 
 /**
  * La base de las pruebas, que las pruebas vacían antes de empezar:
- * - En CI (env.CI), DATABASE_URL del job: un Postgres descartable en localhost, en `public`.
+ * - En GitHub Actions, DATABASE_URL del job: un Postgres descartable en localhost, en `public`.
+ *   Se exigen CI y GITHUB_ACTIONS: CI sola la puede tener definida cualquier terminal.
  * - En cualquier otro caso, siempre el esquema `pruebas`, aunque la URL diga localhost: un
  *   túnel o una redirección de localhost:5432 podría llevar a la base compartida.
  * Cualquier otra combinación se rechaza.
@@ -40,7 +41,8 @@ export function baseE2E(env: Record<string, string | undefined> = process.env): 
   url: string;
   esquema: string | undefined;
 } {
-  const url = env.E2E_DATABASE_URL ?? (env.CI ? env.DATABASE_URL : env.DIRECT_URL);
+  const enGitHub = !!env.CI && env.GITHUB_ACTIONS === "true";
+  const url = env.E2E_DATABASE_URL ?? (enGitHub ? env.DATABASE_URL : env.DIRECT_URL);
   if (!url)
     throw new Error("Falta la base de las pruebas: DATABASE_URL en CI o DIRECT_URL en local.");
   const conexion = new URL(url);
@@ -51,7 +53,7 @@ export function baseE2E(env: Record<string, string | undefined> = process.env): 
       );
     }
   }
-  const baseDelCI = !!env.CI && HOSTS_LOCALES.has(conexion.hostname);
+  const baseDelCI = enGitHub && HOSTS_LOCALES.has(conexion.hostname);
   if (baseDelCI) return { url, esquema: env.E2E_ESQUEMA || undefined };
   const esquema = env.E2E_ESQUEMA ?? "pruebas";
   if (esquema !== "pruebas") {
